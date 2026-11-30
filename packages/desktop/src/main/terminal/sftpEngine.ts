@@ -141,6 +141,8 @@ export class SftpManager {
   ): Promise<void> {
     const fileName = path.posix.basename(remotePath)
     const transferId = `down_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`
+    // Download into a sibling .tmp file first so failed/aborted transfers never overwrite existing files
+    const tempPath = `${localPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
 
     return new Promise((resolve, reject) => {
       let lastTime = Date.now()
@@ -148,7 +150,7 @@ export class SftpManager {
 
       sftp.fastGet(
         remotePath,
-        localPath,
+        tempPath,
         {
           step: (transferred: number, _chunk: number, total: number) => {
             const now = Date.now()
@@ -181,6 +183,7 @@ export class SftpManager {
         },
         (err: any) => {
           if (err) {
+            void fs.promises.unlink(tempPath).catch(() => {})
             onProgress({
               id: transferId,
               type: 'download',
@@ -198,21 +201,43 @@ export class SftpManager {
             return reject(err)
           }
 
-          onProgress({
-            id: transferId,
-            type: 'download',
-            localPath,
-            remotePath,
-            fileName,
-            name: fileName,
-            totalBytes: 0,
-            transferredBytes: 0,
-            percent: 100,
-            speedFormatted: '完成',
-            status: 'completed'
-          })
+          fs.promises.rename(tempPath, localPath).then(
+            () => {
+              onProgress({
+                id: transferId,
+                type: 'download',
+                localPath,
+                remotePath,
+                fileName,
+                name: fileName,
+                totalBytes: 0,
+                transferredBytes: 0,
+                percent: 100,
+                speedFormatted: '完成',
+                status: 'completed'
+              })
 
-          resolve()
+              resolve()
+            },
+            (renameErr: any) => {
+              void fs.promises.unlink(tempPath).catch(() => {})
+              onProgress({
+                id: transferId,
+                type: 'download',
+                localPath,
+                remotePath,
+                fileName,
+                name: fileName,
+                totalBytes: 0,
+                transferredBytes: 0,
+                percent: 0,
+                speedFormatted: '0 B/s',
+                status: 'error',
+                error: renameErr?.message || String(renameErr)
+              })
+              reject(renameErr)
+            }
+          )
         }
       )
     })

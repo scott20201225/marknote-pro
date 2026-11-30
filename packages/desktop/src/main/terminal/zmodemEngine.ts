@@ -19,6 +19,35 @@ const DRAIN_MIN_MS = 250
 const DRAIN_QUIET_MS = 320
 const DRAIN_MAX_MS = 2500
 
+function buildTempDownloadPath(targetPath: string): string {
+  return `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+}
+
+async function closeStreamAndDeleteTemp(stream: fs.WriteStream | null, tempPath: string | null): Promise<void> {
+  if (stream) {
+    await new Promise<void>((resolve) => {
+      if (stream.closed) {
+        resolve()
+        return
+      }
+      const timer = setTimeout(resolve, 500)
+      stream.once('close', () => {
+        clearTimeout(timer)
+        resolve()
+      })
+      try {
+        stream.destroy()
+      } catch {
+        clearTimeout(timer)
+        resolve()
+      }
+    })
+  }
+  if (tempPath) {
+    await fs.promises.unlink(tempPath).catch(() => {})
+  }
+}
+
 function hasZmodemBinaryNoise(chunk: Buffer): boolean {
   for (let i = 0; i < chunk.length; i++) {
     const b = chunk[i]
@@ -57,7 +86,7 @@ export class ZModemSessionHandler {
   private isActive = false
   private activeSession: any = null
   private sessionGeneration = 0
-  private activeWriteStreams = new Set<fs.WriteStream>()
+  private activeDownloads = new Map<fs.WriteStream, string>()
   private abortWaiters = new Set<() => void>()
   private utf8Decoder = new StringDecoder('utf8')
 
@@ -288,6 +317,7 @@ export class ZModemSessionHandler {
 
   private async receiveFile(xfer: any, zsession: any, gen: number): Promise<void> {
     let writeStream: fs.WriteStream | null = null
+    let tempPath: string | null = null
     try {
       const details = xfer.get_details()
       const defaultName = details.name || 'download.bin'
@@ -337,14 +367,21 @@ export class ZModemSessionHandler {
 
       this.onTerminalData(`\r\x1b[2K\x1b[36m${t('terminal.zmodem.startReceive', { name: defaultName, size: this.formatBytes(details.size || 0) })}\x1b[0m\r\n`)
 
-      writeStream = fs.createWriteStream(filePath)
+      // Write to a sibling .tmp file first so aborted/failed downloads never corrupt or overwrite existing target files
+      const stagedPath = buildTempDownloadPath(filePath)
+      tempPath = stagedPath
+      writeStream = fs.createWriteStream(stagedPath)
       const activeStream = writeStream
-      this.activeWriteStreams.add(activeStream)
-      const cleanupStreamRef = (): void => {
-        this.activeWriteStreams.delete(activeStream)
+      let writeError: Error | null = null
+      this.activeDownloads.set(activeStream, stagedPath)
+      const cleanupDownloadRef = (): void => {
+        this.activeDownloads.delete(activeStream)
       }
-      activeStream.once('close', cleanupStreamRef)
-      activeStream.once('error', cleanupStreamRef)
+      activeStream.once('close', cleanupDownloadRef)
+      activeStream.on('error', (err: Error) => {
+        if (!writeError) writeError = err
+        cleanupDownloadRef()
+      })
 
       let receivedBytes = 0
       let lastReport = Date.now()
@@ -352,7 +389,7 @@ export class ZModemSessionHandler {
       await Promise.race([
         xfer.accept({
           on_input: (chunk: Uint8Array | number[]) => {
-            if (gen !== this.sessionGeneration || activeStream.destroyed) {
+            if (gen !== this.sessionGeneration || activeStream.destroyed || writeError) {
               return
             }
             const buf = Buffer.from(chunk)
@@ -370,29 +407,48 @@ export class ZModemSessionHandler {
         this.waitForSessionAbort(gen)
       ])
 
+      if (writeError) {
+        throw writeError
+      }
+
       if (gen !== this.sessionGeneration || zsession._aborted) {
-        try {
-          activeStream.destroy()
-        } catch {
-          // ignore
-        }
+        this.activeDownloads.delete(activeStream)
+        await closeStreamAndDeleteTemp(activeStream, stagedPath)
+        tempPath = null
         return
       }
 
-      await new Promise<void>((resStream) => {
-        activeStream.once('error', () => resStream())
-        activeStream.end(() => resStream())
+      await new Promise<void>((resStream, rejStream) => {
+        let settled = false
+        const finish = (err?: Error): void => {
+          if (settled) return
+          settled = true
+          if (err) rejStream(err)
+          else resStream()
+        }
+        activeStream.once('error', (e) => finish(e))
+        activeStream.once('close', () => finish())
+        activeStream.end()
       })
+
+      if (gen !== this.sessionGeneration || zsession._aborted) {
+        this.activeDownloads.delete(activeStream)
+        await closeStreamAndDeleteTemp(null, stagedPath)
+        tempPath = null
+        return
+      }
+
+      await fs.promises.rename(stagedPath, filePath)
+      this.activeDownloads.delete(activeStream)
+      tempPath = null
 
       this.onTerminalData(`\r\n\x1b[32;1m${t('terminal.zmodem.complete', { path: filePath })}\x1b[0m\r\n`)
     } catch (err: any) {
-      if (writeStream && !writeStream.destroyed) {
-        try {
-          writeStream.destroy()
-        } catch {
-          // ignore
-        }
+      if (writeStream) {
+        this.activeDownloads.delete(writeStream)
       }
+      await closeStreamAndDeleteTemp(writeStream, tempPath)
+      tempPath = null
       if (gen !== this.sessionGeneration) {
         return
       }
@@ -540,14 +596,10 @@ export class ZModemSessionHandler {
     const session = this.activeSession
     this.activeSession = null
 
-    for (const stream of Array.from(this.activeWriteStreams)) {
-      try {
-        stream.destroy()
-      } catch {
-        // ignore
-      }
+    for (const [stream, tempPath] of Array.from(this.activeDownloads.entries())) {
+      this.activeDownloads.delete(stream)
+      void closeStreamAndDeleteTemp(stream, tempPath)
     }
-    this.activeWriteStreams.clear()
 
     if (session) {
       try {

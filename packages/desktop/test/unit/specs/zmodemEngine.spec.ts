@@ -1,9 +1,15 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+
+const mockShowSaveDialog = vi.fn().mockResolvedValue({ canceled: true })
+const mockShowOpenDialog = vi.fn().mockResolvedValue({ canceled: true, filePaths: [] })
 
 vi.mock('electron', () => ({
   dialog: {
-    showSaveDialog: vi.fn().mockResolvedValue({ canceled: true }),
-    showOpenDialog: vi.fn().mockResolvedValue({ canceled: true, filePaths: [] })
+    showSaveDialog: (...args: any[]) => mockShowSaveDialog(...args),
+    showOpenDialog: (...args: any[]) => mockShowOpenDialog(...args)
   },
   BrowserWindow: {
     getFocusedWindow: vi.fn(() => null),
@@ -15,10 +21,13 @@ vi.mock('electron', () => ({
 }))
 
 import { ZModemSessionHandler } from '../../../src/main/terminal/zmodemEngine'
+import { SftpManager } from '../../../src/main/terminal/sftpEngine'
 
 describe('ZModemSessionHandler', () => {
   beforeEach(() => {
     vi.useFakeTimers()
+    mockShowSaveDialog.mockReset().mockResolvedValue({ canceled: true })
+    mockShowOpenDialog.mockReset().mockResolvedValue({ canceled: true, filePaths: [] })
   })
 
   afterEach(() => {
@@ -117,5 +126,154 @@ describe('ZModemSessionHandler', () => {
     // Subsequent normal terminal text flows cleanly
     handler.consume(Buffer.from('user@host:~$ ', 'utf-8'))
     expect(terminalChunks.join('')).toContain('user@host:~$ ')
+  })
+
+  it('stages sz downloads in a .tmp file, preserves existing target & cleans .tmp on abort', async () => {
+    vi.useRealTimers()
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'zmodem-tmp-abort-'))
+    const targetPath = path.join(tmpDir, 'report.bin')
+    await fs.promises.writeFile(targetPath, 'original-intact-content', 'utf-8')
+
+    try {
+      mockShowSaveDialog.mockResolvedValue({ canceled: false, filePath: targetPath })
+
+      const handler = new ZModemSessionHandler({
+        onTerminalData: () => {},
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+
+      ;(handler as any).isActive = true
+      const fakeSession = {
+        _aborted: false,
+        _sender: () => {},
+        abort() {
+          this._aborted = true
+        }
+      }
+      ;(handler as any).activeSession = fakeSession
+
+      let acceptStartedResolve!: () => void
+      const acceptStarted = new Promise<void>((resolve) => {
+        acceptStartedResolve = resolve
+      })
+
+      const fakeXfer = {
+        get_details: () => ({ name: 'report.bin', size: 100 }),
+        skip: vi.fn(),
+        accept: vi.fn((opts: { on_input: (chunk: Buffer) => void }) => {
+          opts.on_input(Buffer.from('partial-corrupt-bytes'))
+          acceptStartedResolve()
+          // Never resolves unless aborted via abortWaiters
+          return new Promise<void>(() => {})
+        })
+      }
+
+      const receivePromise = (handler as any).receiveFile(fakeXfer, fakeSession, 0)
+      await acceptStarted
+
+      // Wait briefly so the .tmp WriteStream creates the temp file before abort
+      await new Promise((r) => setTimeout(r, 40))
+
+      handler.abort({ skipDrain: true, sendCancelSequence: false, silent: true })
+      await receivePromise
+      await new Promise((r) => setTimeout(r, 40))
+
+      expect(await fs.promises.readFile(targetPath, 'utf-8')).toBe('original-intact-content')
+      const files = await fs.promises.readdir(tmpDir)
+      expect(files).toEqual(['report.bin'])
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('atomically renames .tmp to target path after clean sz completion', async () => {
+    vi.useRealTimers()
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'zmodem-tmp-ok-'))
+    const targetPath = path.join(tmpDir, 'report.bin')
+    await fs.promises.writeFile(targetPath, 'old-version', 'utf-8')
+
+    try {
+      mockShowSaveDialog.mockResolvedValue({ canceled: false, filePath: targetPath })
+
+      const handler = new ZModemSessionHandler({
+        onTerminalData: () => {},
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+
+      ;(handler as any).isActive = true
+      const fakeSession = { _aborted: false }
+      ;(handler as any).activeSession = fakeSession
+
+      const fakeXfer = {
+        get_details: () => ({ name: 'report.bin', size: 11 }),
+        skip: vi.fn(),
+        accept: vi.fn(async (opts: { on_input: (chunk: Buffer) => void }) => {
+          opts.on_input(Buffer.from('new-version'))
+        })
+      }
+
+      await (handler as any).receiveFile(fakeXfer, fakeSession, 0)
+
+      expect(await fs.promises.readFile(targetPath, 'utf-8')).toBe('new-version')
+      const files = await fs.promises.readdir(tmpDir)
+      expect(files).toEqual(['report.bin'])
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('SftpManager.downloadFile atomic .tmp behavior', () => {
+  it('preserves existing local file and deletes .tmp when fastGet fails midway', async () => {
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-tmp-err-'))
+    const localPath = path.join(tmpDir, 'archive.tar.gz')
+    await fs.promises.writeFile(localPath, 'existing-good-data', 'utf-8')
+
+    try {
+      const fakeSftp = {
+        fastGet: (_remote: string, dest: string, _opts: any, cb: (err?: Error) => void) => {
+          fs.writeFileSync(dest, 'half-downloaded-garbage')
+          cb(new Error('Connection reset by peer'))
+        }
+      }
+
+      await expect(SftpManager.downloadFile(fakeSftp, '/remote/archive.tar.gz', localPath, () => {})).rejects.toThrow(
+        'Connection reset by peer'
+      )
+
+      // Allow fire-and-forget unlink to finish
+      await new Promise((r) => setTimeout(r, 30))
+
+      expect(await fs.promises.readFile(localPath, 'utf-8')).toBe('existing-good-data')
+      const files = await fs.promises.readdir(tmpDir)
+      expect(files).toEqual(['archive.tar.gz'])
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true })
+    }
+  })
+
+  it('atomically replaces existing local file once fastGet succeeds', async () => {
+    const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-tmp-ok-'))
+    const localPath = path.join(tmpDir, 'archive.tar.gz')
+    await fs.promises.writeFile(localPath, 'existing-old-data', 'utf-8')
+
+    try {
+      const fakeSftp = {
+        fastGet: (_remote: string, dest: string, _opts: any, cb: (err?: Error) => void) => {
+          fs.writeFileSync(dest, 'fresh-complete-data')
+          cb()
+        }
+      }
+
+      await SftpManager.downloadFile(fakeSftp, '/remote/archive.tar.gz', localPath, () => {})
+
+      expect(await fs.promises.readFile(localPath, 'utf-8')).toBe('fresh-complete-data')
+      const files = await fs.promises.readdir(tmpDir)
+      expect(files).toEqual(['archive.tar.gz'])
+    } finally {
+      await fs.promises.rm(tmpDir, { recursive: true, force: true })
+    }
   })
 })
