@@ -2,80 +2,31 @@
 
 All notable changes to **MarkNotePro** are documented in this file.
 
-## [1.3.6] - 2026-11-27
+## [1.3.7] - 2026-11-30
 
-### 🐛 Bug Fixes & Improvements (macOS Screenshot & MarkShare UX)
-- **macOS 拖拽与全局截图热键冲突修复 / Drag + Screenshot Deadlock Fix**：
-  - 修复 macOS 下拖拽文件过程中触发内置截图热键导致工具栏按钮失灵、屏幕被冻结遮挡且无法按 `ESC` 退出的严重问题（移除 `CGShieldingWindowLevel()` 全屏遮罩锁定、等待鼠标左键释放后再激活截图窗口、为 `HoverButton` 增加 `acceptsFirstMouse`、增加全局 `ESC` 热键与 Space 切换自动退出兜底，以及截屏关闭时同步隐藏 MarkShare 投放雷达）。
-- **MarkShare 侧边栏与拖拽投放雷达体验优化 / MarkShare UX & Drop Radar Polish**：
-  - 清理 `LAN Share` 侧边栏底部的重复 MarkShare 设备区；移除开关旁“（临时开启）”冗余字样，并在 MarkShare 侧边栏新增使用说明提示卡片（明确支持从访达等工作区外部拖拽文件与文件夹分享）。
-  - 修复浮窗换行时设备圆形图标纵向挤压变形，增加拖拽上下边缘热区平滑自动滚动（带 `▲`/`▼` 方向提示与高刷屏帧率自适应），同时恢复自适应宽高并全面锁定横向零滚动条溢出防御。
+### ✨ 新功能（New Features）
+- **MarkShare 局域网近场点对点加密快传**：
+  - 同局域网基于 UDP / mDNS 自动发现设备（采用 `deviceId:appType` 隔离与 `Ev1:` 加密持久化，避免同机双开或多网卡冲突），支持从访达/桌面或侧边栏拖拽文件与文件夹至底部**悬浮投放雷达**（覆盖 **Markdown、Draw.io、GeoGebra、MindMap、PDF、KDBX、终端、GitHub 工作区与欢迎页** 全页面场景），也支持在侧边栏右键菜单向**单台或多台**设备群发；全程采用 X25519 + HKDF-SHA256 + AES-256-GCM 端到端加密与 4 位安全校验码（SAS）核验，提供 60 秒等待确认超时保护，确认后支持无限时大文件与多层文件夹传输。
+  - **跨应用无缝互通与交互打磨**：支持 `MarkNotePro` 与 `MarkTextPro` 相互发现并加密互传；收发记录按会话（`offerId`）合并展示文件/文件夹数量并支持「打开目录」定位；侧边栏新增使用提示卡片，投放雷达支持自适应列宽/高度、正圆图标锁定、拖拽上下边缘热区平滑自动滚动与横向零溢出防御。
+- **LAN Share 局域网网页共享**：
+  - 支持本地工作区/分区与文档一键开启局域网共享并生成标准二维码，内置「无密码快速分享」模式、密码保护及完整 GFM Markdown 在线阅读器（支持任务列表与表格），清晰区分「我的分享 / 他人分享」权限，并清理重复侧边栏区域。
+- **统一目录结构、重名冲突策略与工作区迁移合并**：
+  - `LAN Share` 与 `MarkShare` 接收端统一提供“**目录结构**（保留路径信息 [默认] / 所有文件放在一个文件夹）”与“**重名冲突**（自动重命名 / 跳过 / 覆盖）”策略并结合目标路径实时预览冲突数量（采用 `.tmp.<hex>.part` 原子写入）；修复分享文件夹路径压平问题并自动按规范归档（`MarkTextPro → MarkNotePro` 自动转换 `AREA_` / `GROUP_` 层级；默认接收目录文件夹归入 `GROUP_Dump/GROUP_Folders`，单文件归入 `GROUP_Dump/AREA_Downloads`）。
+  - 升级「切换工作区」统一弹窗（同屏展示当前/Git/历史工作区、键盘上下键/回车操作、`已被删除`路径自动重建、仅删历史记录不删磁盘）；工作区自动/手动迁移支持「不迁移 / 自动重命名 / 跳过 / 覆盖」策略（`Attachments/` 始终直接合并覆盖免误报，非结构化普通目录后台自动转换）。
 
-## [1.3.5] - 2026-11-27
+### 🐛 缺陷修复与体验优化（Bug Fixes & Improvements）
+- **全平台自动更新多架构清单合并修复**：
+  - 修复 GitHub Release 发布流水线合并产物时同名 `latest-mac.yml` / `latest.yml` 互相覆盖导致 Apple Silicon Mac 在线更新误拉取 Intel（`x64`）包的问题；现已完整合并并严格校验输出全架构更新清单，确保 ARM64（M 系列）与 Intel（`x64`）设备均获取对应原生架构安装包。
+- **macOS 原生截图与全屏浮窗全面修复**：
+  - 彻底解决拖拽文件期间触发截图热键导致工具栏失灵、屏幕被遮罩冻结且 `ESC` 无法退出的冲突问题（移除 `CGShieldingWindowLevel()` 遮罩锁定、等待鼠标左键释放后再激活窗口、补充 `HoverButton` 首次点击响应、`ESC` 全局与局部兜底退出、Space 切换自动关闭及同步隐藏 MarkShare 雷达）。
+  - 支持可见窗口智能高亮吸附与 4px 平滑转框选、双行自适应智能工具栏（避让屏幕底边与刘海安全区、支持拖拽）、消除初始揭示黑屏闪屏并保留源色彩空间，修复底部命中偏移与 Pin 释放崩溃。
+  - 修复 macOS 原生全屏模式下 `MarkShareHudOverlay` 被系统横向拉伸的问题（启用 `type: 'panel'` 并锁定窗口最小/最大尺寸）。
+- **GitHub 视图、Draw.io 与 11 国多语言完善**：
+  - 修复 GitHub 视图下切换/迁移工作区弹窗遮挡、Toast 截断、设置为工作区确定切换与摘要/描述框编辑快捷键路由；偏好设置重选工作区后即时切换刷新；修复 Draw.io 手动/自动保存丢失文本选区与光标位置问题；修复二维码复制按钮残留高亮。
+  - 补全 `LAN Share` 与 `MarkShare` 在 `de / es / fr / it / ja / ko / pt / tr` 中的全部 266 个键值，并将主进程弹窗、通知、HUD 与 Web 阅读页接入 11 国动态本地化。
 
-### ✨ Features & Improvements (LAN Share / MarkShare & Migration)
-- **统一目录结构与重名冲突策略 / Unified Path Layout & Conflict Resolution Policy**：
-  - `LAN Share` 与 `MarkShare` 接收端统一提供“**目录结构**（保留路径信息 [默认] / 所有文件放在一个文件夹）”与“**重名冲突**（自动重命名 / 跳过 / 覆盖）”选项，并结合所选目标路径与目录策略实时预览冲突文件数量；所有文件写入均采用 `.tmp.<hex>.part` + 原子重命名。
-  - 修复 `LAN Share` 分享文件夹时顶层目录名丢失导致的路径压平问题，保持与 `MarkShare` 一致的目录层级策略（`MarkTextPro → MarkNotePro` 自动转换 `AREA_` / `GROUP_` / 同级 `AREA_+GROUP_`；默认接收目录文件夹归入 `GROUP_Dump/GROUP_Folders`，单文件归入 `GROUP_Dump/AREA_Downloads`）。
-  - 工作区迁移（手动合并与切换自动迁移）新增“重命名”冲突策略，附件目录 `Attachments/` 始终直接合并覆盖且不再误报同名冲突提示，并自动在后台转换非 `MarkNotePro` 普通目录。
-- **MarkShare 历史记录与交互优化 / Transfer Records & UI Fixes**：
-  - 将 MarkShare 传输记录按每次会话（`offerId`）合并为单条记录，准确区分并展示「文件 / 文件夹」标识与文件总数；同时支持“发送记录”与“接收记录”点击“打开目录”快速定位文件或目录（带上级目录回退）。
-  - 修复二维码弹窗“复制提取密码”按钮点击失焦后背景异常残留高亮的问题。
-
-### 🐛 Bug Fixes & i18n
-- **macOS 全屏模式 MarkShare 浮窗修复 / Fullscreen HUD Overlay Fix**：
-  - 为 macOS 下 `MarkShareHudOverlay` 启用 `type: 'panel'`、禁用全屏平铺并锁定窗口最小/最大尺寸，避免主窗口处于原生全屏空间时右下角传输小卡片被系统横向拉伸为顶部整行长条。
-- **全量 11 国多语言本地化补全 / Full 11-Locale i18n Completion**：
-  - 补全 `LAN Share` 与 `MarkShare` 在 `de / es / fr / it / ja / ko / pt / tr` 中的全部缺译键值（共 266 个键全面覆盖），并将主进程弹窗、错误提示、桌面通知、HUD 结果横幅以及局域网分享 Web 门户/在线阅读页接入动态本地化。
-
-## [1.3.4] - 2026-11-26
-
-### ✨ New Features (MarkShare 局域网近场互传)
-- **拖拽 MarkShare 分享 / Drag-and-Drop MarkShare Sharing**：
-  - 从系统访达/桌面或左侧目录树拖拽文件与文件夹至应用窗口，自动唤起底部大卡片悬浮投放雷达（支持 **Markdown、Draw.io、GeoGebra、MindMap、PDF、KDBX、终端、GitHub 工作区与欢迎页** 全页面场景），清晰显示目标设备别名、系统类型、IP 与目标应用标识（`MarkNotePro` / `MarkTextPro`），悬停松手即可发起传输。
-- **右键 MarkShare 分享 / Context Menu MarkShare Sharing**：
-  - 在侧边栏文件或文件夹右键菜单新增 **MarkShare** 分享入口，支持选择一台或多台在线设备快速发起加密传输。
-- **双端跨应用加密互传与全链路体验完善**：
-  - 支持 `MarkNotePro` 与 `MarkTextPro` 基于独立 UDP 发现与传输通道互相发现并安全互传；传输会话全链路采用 X25519 + HKDF-SHA256 + AES-256-GCM 端到端加密与 4 位安全校验码（SAS）核验，提供 60 秒等待确认超时保护，确认后支持无限时大文件及多层文件夹传输。
-  - 采用基于 `deviceId:appType` 的唯一设备标识并将设备 ID 以 `Ev1:` 格式加密持久化，规避多网卡切换或同机双开冲突；双端配置、设备别名及收发记录完全隔离；接收确认按工作区下载目录自动预设路径并支持切换，支持原生跨视图浮卡/通知提示及收发记录左右方向与状态分离展示。
-
-### 🐛 Bug Fixes & Improvements (macOS Native Capture)
-- **macOS 原生截图全屏置顶与防遮挡 / Fullscreen Shielding & Toolbar Layout**：
-  - 将截图遮罩窗口从 `NSPanel` 调整为 `NSWindow` 并提升至 `CGShieldingWindowLevel()`，覆写 `constrainFrameRect:`，完整覆盖 macOS 菜单栏与 Dock 栏区域并修复关闭/贴图时的双重释放崩溃。
-  - 升级截图工具栏为双行自适应智能布局，自动避让屏幕底部边缘与刘海屏安全区（`safeAreaInsets.top`），并支持按住手柄或工具栏背景拖拽移动。
-  - 修复贴近屏幕底部截图时工具栏右侧按钮命中测试偏移导致的无响应及贴图异常退出问题。
-- **macOS 智能窗口识别与零闪屏优化 / Smart Window Detection & Zero-Flash Rendering**：
-  - 在截取前通过 `CGWindowListCopyWindowInfo` 预采集可见窗口并支持悬停高亮与单击自动吸附选中，拖拽超过 4px 时平滑切换为自由框选。
-  - 禁用截图窗口揭示动画，先透明挂载并在 `CATransaction` 中强制完成首帧纹理提交后再原子显现并保留原图色彩空间，彻底消除启动黑屏闪屏（Windows / Linux 截屏逻辑未受任何影响）。
-
-### 📚 Documentation
-- 精简中英文 README，新增 25 帧功能演示 GIF 与最新对比截图，并清理非公开网盘链接。
-
-## [1.3.3] - 2026-11-25
-
-### ✨ Features & Improvements
-- **工作区统一管理弹窗 / Unified Switch Workspace Modal**：
-  - 将“切换 Git 工作区”升级为“**切换工作区**”，同屏展示当前工作区（排在首位并默认选中）、Git 工作区列表与历史工作区列表，并支持直接选择 Windows / macOS / Linux 系统本地文件夹。
-  - 自动检测工作区目录存在性：对已删除路径标记“**工作区已被删除**”，仍允许选中并在切换时自动重建目录；非 Git 历史工作区支持悬停提示“移除该工作区历史记录”并仅清理历史记录而不删除磁盘文件夹。
-  - 新增键盘交互支持：`ArrowUp` / `ArrowDown` 循环切换选中项并自动滚动定位，`Enter` 直接确认切换。
-- **工作区智能迁移合并 / Workspace Migration Workflow**：
-  - 无 Git 非空原工作区切换至 Git 工作区时自动弹窗询问，默认勾选并首位展示“**不迁移**”（*不迁移原工作区数据，仅切换工作区*），其次为“跳过”与“覆盖”；当目标工作区同样无 Git 时跳过提示直接切换。
-  - 从侧边栏手动触发“合并其他工作区至此工作区”时隐藏“不迁移”选项，默认“跳过（默认推荐）”，源目录改为纯手动浏览选择不预填默认值。
-- **GitHub 视图与多语言体验增强 / GitHub Desktop UX & i18n**：
-  - 修复在 GitHub 视图下弹出“切换 / 迁移工作区”与“设置为工作区”弹窗被 `BrowserView` 遮挡及 Toast 被截断的问题；点击“设置为工作区”精简为“确定 / 取消”并修复确定后立即切换生效与完整分支切换链路。
-  - 在“偏好设置 → 通用”重新选择工作区目录后，即时刷新并切换当前主窗口工作区。
-  - 修复 GitHub 视图下摘要与描述输入框的复制、粘贴、剪切、全选、撤销/重做快捷键路由；补全提交按钮（如 `Commit N files to main`）与文件变更操作（`Create / Delete / Update`）等 11 国语言动态翻译。
-
-## [1.3.2] - 2026-11-25
-
-### ✨ Features & Improvements
-- **局域网零配置分享（LAN Share）/ Zero-Config LAN File Sharing**：
-  - 新增本地笔记局域网一键分享能力与标准二维码展示，支持 11 种语言界面适配。
-  - 升级在线 Markdown 阅读器为完整 GFM 解析器（支持任务列表与表格渲染）。
-  - 新增“无密码快速分享”快捷按钮并修复侧边栏 Tooltip 与分享弹窗多语言细节。
-
-### 🐛 Bug Fixes
-- **Draw.io 编辑器**：修复手动保存与自动保存期间丢失当前文字选区与光标位置的问题。
+### 📚 文档与展示（Documentation）
+- 明确中英文 README 及简介产品定位（**MarkNotePro：本地结构化笔记** / **MarkTextPro：本地开放式文档**），更新 27 帧全功能演示 GIF（纳入 MarkShare 拖拽雷达与接收确认界面）及最新双产品视图对比截图，并清理非公开网盘链接。
 
 ## [1.3.1] - 2026-11-23
 
