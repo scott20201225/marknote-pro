@@ -137,6 +137,8 @@ export class SshEngineSession {
   public status: ITerminalSessionInfo['status'] = 'connecting'
   public has2fa = false
   public zmodemHandler: ZModemSessionHandler | null = null
+  private currentCols = 80
+  private currentRows = 24
 
   private onDataCallback: (data: string) => void
   private onStatusCallback: (info: ITerminalSessionInfo) => void
@@ -166,6 +168,10 @@ export class SshEngineSession {
   }
 
   public async connect(cols = 80, rows = 24): Promise<void> {
+    if (cols > 0 && rows > 0) {
+      this.currentCols = cols
+      this.currentRows = rows
+    }
     if (this.client) {
       try {
         this.client.removeAllListeners()
@@ -274,7 +280,7 @@ export class SshEngineSession {
         this.onStatusCallback(this.getSessionInfo())
 
         // 1. Open Shell channel
-        this.client.shell({ term: 'xterm-256color', cols, rows }, (err, stream) => {
+        this.client.shell({ term: 'xterm-256color', cols: this.currentCols, rows: this.currentRows }, (err, stream) => {
           if (err) {
             console.error('[Terminal/SSH] Failed to open shell channel:', err)
             if (!isResolved) {
@@ -285,6 +291,10 @@ export class SshEngineSession {
           }
 
           this.shellStream = stream
+          // Apply any window resize that arrived during SSH/2FA handshake after shell channel creation
+          if (stream.setWindow) {
+            stream.setWindow(this.currentRows, this.currentCols, 0, 0)
+          }
 
           this.zmodemHandler = new ZModemSessionHandler({
             onTerminalData: (text) => this.onDataCallback(text),
@@ -373,8 +383,12 @@ export class SshEngineSession {
   }
 
   public resize(cols: number, rows: number): void {
-    if (this.shellStream && this.shellStream.setWindow) {
-      this.shellStream.setWindow(rows, cols, 0, 0)
+    if (cols > 0 && rows > 0) {
+      this.currentCols = cols
+      this.currentRows = rows
+    }
+    if (this.shellStream && this.shellStream.setWindow && this.currentCols > 0 && this.currentRows > 0) {
+      this.shellStream.setWindow(this.currentRows, this.currentCols, 0, 0)
     }
   }
 

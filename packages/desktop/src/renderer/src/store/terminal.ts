@@ -19,6 +19,7 @@ export const useTerminalStore = defineStore('terminal', () => {
   const activeSessionId = ref<string>('')
   const savedServers = ref<ITerminalConnectionConfig[]>([])
   const sessionStats = ref<Record<string, IHardwareStats>>({})
+  const sessionDimensions = new Map<string, { cols: number; rows: number }>()
   const pending2fa = ref<ITwoFactorPrompt | null>(null)
   const is2faDialogOpen = ref(false)
 
@@ -171,10 +172,14 @@ export const useTerminalStore = defineStore('terminal', () => {
     return window.electron.ipcRenderer.invoke('mt::terminal:test-latency', host, port)
   }
 
-  async function connect(config: ITerminalConnectionConfig, cols = 80, rows = 24, existingSessionId?: string): Promise<ITerminalSessionInfo> {
+  async function connect(config: ITerminalConnectionConfig, cols?: number, rows?: number, existingSessionId?: string): Promise<ITerminalSessionInfo> {
     initIpcListeners()
     const cleanConfig = JSON.parse(JSON.stringify(config))
-    const sessionInfo = await window.electron.ipcRenderer.invoke('mt::terminal:connect', cleanConfig, cols, rows, existingSessionId)
+    const cachedDims = existingSessionId ? sessionDimensions.get(existingSessionId) : undefined
+    const targetCols = cols && cols > 0 ? cols : cachedDims?.cols ?? 80
+    const targetRows = rows && rows > 0 ? rows : cachedDims?.rows ?? 24
+    const sessionInfo = await window.electron.ipcRenderer.invoke('mt::terminal:connect', cleanConfig, targetCols, targetRows, existingSessionId)
+    sessionDimensions.set(sessionInfo.id, { cols: targetCols, rows: targetRows })
     if (existingSessionId) {
       const idx = sessions.value.findIndex((s) => s.id === existingSessionId)
       if (idx >= 0) {
@@ -194,7 +199,8 @@ export const useTerminalStore = defineStore('terminal', () => {
     if (!session) return
     session.status = 'connecting'
     session.error = undefined
-    return connect(session.config, 80, 24, sessionId)
+    const cachedDims = sessionDimensions.get(sessionId)
+    return connect(session.config, cachedDims?.cols, cachedDims?.rows, sessionId)
   }
 
   function write(sessionId: string, data: string): void {
@@ -202,6 +208,9 @@ export const useTerminalStore = defineStore('terminal', () => {
   }
 
   function resize(sessionId: string, cols: number, rows: number): void {
+    if (cols > 0 && rows > 0) {
+      sessionDimensions.set(sessionId, { cols, rows })
+    }
     window.electron.ipcRenderer.send('mt::terminal:resize', { sessionId, cols, rows })
   }
 
@@ -214,6 +223,7 @@ export const useTerminalStore = defineStore('terminal', () => {
         sessions.value.splice(index, 1)
       }
       delete sessionStats.value[sessionId]
+      sessionDimensions.delete(sessionId)
       dataListeners.delete(sessionId)
 
       if (activeSessionId.value === sessionId) {

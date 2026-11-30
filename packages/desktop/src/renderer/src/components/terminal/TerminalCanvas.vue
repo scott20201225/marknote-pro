@@ -117,6 +117,21 @@ function applyTheme(): void {
   }
 }
 
+function fitAndSyncSize(forceResize = false): void {
+  if (!fitAddon || !term) return
+  try {
+    const prevCols = term.cols
+    const prevRows = term.rows
+    fitAddon.fit()
+    const changed = term.cols !== prevCols || term.rows !== prevRows
+    if (forceResize && !changed) {
+      terminalStore.resize(props.session.id, term.cols, term.rows)
+    }
+  } catch {
+    // ignore fit errors when container is hidden/unmounted
+  }
+}
+
 function initTerminal(): void {
   if (!xtermRef.value) return
 
@@ -131,7 +146,9 @@ function initTerminal(): void {
     cursorBlink: terminalStore.cursorBlink,
     scrollback: terminalStore.scrollback,
     allowProposedApi: true,
-    convertEol: true,
+    // Interactive PTY sessions (SSH / Telnet) manage CR vs LF on the remote host;
+    // translating bare LF (\n) into CRLF breaks readline/TUI line-wrap & cursor movement.
+    convertEol: props.session.type === 'serial' || props.session.type === 'rawSocket',
     cursorStyle: 'block',
     theme: buildXtermTheme(initialTheme)
   })
@@ -203,10 +220,16 @@ function initTerminal(): void {
       // would write the clipboard a second time (123 -> 123123 on Windows/Linux).
       event.preventDefault()
       suppressNativePaste = true
-      window.setTimeout(() => { suppressNativePaste = false }, 0)
+      if (suppressNativePasteTimer !== null) {
+        window.clearTimeout(suppressNativePasteTimer)
+      }
+      suppressNativePasteTimer = window.setTimeout(() => {
+        suppressNativePaste = false
+        suppressNativePasteTimer = null
+      }, 50)
       void window.electron.clipboard.readText().then((text) => {
-        if (text) {
-          terminalStore.write(props.session.id, text)
+        if (text && term) {
+          term.paste(text)
         }
       })
       return false
@@ -251,11 +274,7 @@ function initTerminal(): void {
   // Observe container size
   resizeObserver = new ResizeObserver(() => {
     if (props.isActive && fitAddon && term) {
-      try {
-        fitAddon.fit()
-      } catch (err) {
-        // ignore
-      }
+      fitAndSyncSize()
     }
   })
   if (containerRef.value) {
@@ -264,8 +283,7 @@ function initTerminal(): void {
 
   nextTick(() => {
     if (fitAddon && term) {
-      fitAddon.fit()
-      terminalStore.resize(props.session.id, term.cols, term.rows)
+      fitAndSyncSize(true)
       term.focus()
     }
   })
@@ -289,8 +307,8 @@ async function openContextMenu(e: MouseEvent): Promise<void> {
       window.electron.clipboard.writeText(selection)
     }
   } else if (action === 'paste') {
-    if (clipboardText) {
-      terminalStore.write(props.session.id, clipboardText)
+    if (clipboardText && term) {
+      term.paste(clipboardText)
     }
   } else if (action === 'selectAll') {
     term?.selectAll()
@@ -339,7 +357,7 @@ watch(
     if (active && fitAddon && term) {
       nextTick(() => {
         try {
-          fitAddon?.fit()
+          fitAndSyncSize()
           term?.focus()
           if (containerRef.value?.contains(document.activeElement)) {
             notifyTerminalFocus(true)
@@ -347,6 +365,18 @@ watch(
         } catch {
           // ignore
         }
+      })
+    }
+  }
+)
+
+// Re-sync PTY size once SSH/Telnet reaches connected state
+watch(
+  () => props.session.status,
+  (status) => {
+    if (status === 'connected' && fitAddon && term) {
+      nextTick(() => {
+        fitAndSyncSize(true)
       })
     }
   }
@@ -369,12 +399,13 @@ watch(
     term.options.fontSize = terminalStore.fontSize
     term.options.cursorBlink = terminalStore.cursorBlink
     term.options.scrollback = terminalStore.scrollback
-    fitAddon?.fit()
+    fitAndSyncSize()
   }
 )
 
 let themeObserver: MutationObserver | null = null
 let suppressNativePaste = false
+let suppressNativePasteTimer: number | null = null
 
 // Tell the main process whether the terminal itself owns keyboard focus. The
 // menu accelerators are released only while this is true, so shortcuts keep
@@ -420,6 +451,10 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  if (suppressNativePasteTimer !== null) {
+    window.clearTimeout(suppressNativePasteTimer)
+    suppressNativePasteTimer = null
+  }
   const container = containerRef.value
   if (container) {
     container.removeEventListener('focusin', onTerminalFocusIn)
@@ -447,7 +482,7 @@ onBeforeUnmount(() => {
 
 defineExpose({
   focus: () => term?.focus(),
-  fit: () => fitAddon?.fit(),
+  fit: () => fitAndSyncSize(true),
   toggleSearch: () => {
     showSearch.value = !showSearch.value
   },
@@ -460,6 +495,8 @@ defineExpose({
   position: relative;
   width: 100%;
   height: 100%;
+  padding: 6px 10px;
+  box-sizing: border-box;
   overflow: hidden;
   display: flex;
   flex-direction: column;
@@ -470,8 +507,9 @@ defineExpose({
   flex: 1;
   width: 100%;
   height: 100%;
-  padding: 6px 10px;
-  box-sizing: border-box;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
   background-color: transparent;
 }
 
