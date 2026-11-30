@@ -2,6 +2,15 @@
 
 All notable changes to **MarkNotePro** are documented in this file.
 
+## [1.3.8] - 2026-11-30
+
+### 🐛 缺陷修复与体验优化（Bug Fixes & Improvements）
+- **SSH 终端输入、换行与粘贴修复**：
+  - 修复 SSH/2FA 握手期间早期 `resize` 丢失导致远端 PTY 长期卡在 `80×24`、重连未复用真实行列数及连接建立后未重同步尺寸的问题；
+  - 仅为 `serial` / `rawSocket` 非 PTY 会话保留 `convertEol`，为 `ssh` 与 `telnet` 关闭 `convertEol` 防止将远端裸 `\n` 误转成 `\r\n` 破坏长命令换行与光标编辑；
+  - 将快捷键与右键菜单粘贴统一改为 `term.paste(text)`，完整支持 Bracketed Paste 与换行规范化；
+  - 将终端容器内边距移至外层容器，避免 `FitAddon` 计算列宽时因未扣除 padding 多算列数导致右缘截断。
+
 ## [1.3.7] - 2026-11-30
 
 ### ✨ 新功能（New Features）
