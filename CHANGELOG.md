@@ -10,6 +10,11 @@ All notable changes to **MarkNotePro** are documented in this file.
   - 仅为 `serial` / `rawSocket` 非 PTY 会话保留 `convertEol`，为 `ssh` 与 `telnet` 关闭 `convertEol` 防止将远端裸 `\n` 误转成 `\r\n` 破坏长命令换行与光标编辑；
   - 将快捷键与右键菜单粘贴统一改为 `term.paste(text)`，完整支持 Bracketed Paste 与换行规范化；
   - 将终端容器内边距移至外层容器，避免 `FitAddon` 计算列宽时因未扣除 padding 多算列数导致右缘截断。
+- **ZMODEM (`sz`/`rz`) 中止与大文件传输、UTF-8 及快捷键修复**：
+  - 修复 `sz` 下载期间按 `Ctrl+C`（及协议报错）导致在途二进制数据灌入终端引发满屏乱码、卡死输入/退出的问题：中止后立即销毁写入流与挂起会话、重建 `Sentry`、启用在途二进制排空保护并在收敛后复位终端状态并刷新 Shell 提示符；
+  - 修复 `rz` 上传同步读入全量文件及微任务死锁事件循环问题，改为 8KB 流式分块上传并响应 `Ctrl+C` 即时中止；
+  - 采用有状态 `StringDecoder('utf8')` 解码，消除多字节中文跨 SSH 数据包分片导致的替换字符（`U+FFFD`）乱码；
+  - 将 `Ctrl+W`、`Ctrl+P`、`Ctrl+N`、`Ctrl+[`、`Ctrl+]`、`Ctrl+I`、`Ctrl+M` 加入终端快捷键白名单，并补充 Telnet `NAWS` 窗口尺寸协商。
 
 ## [1.3.7] - 2026-11-30
 
