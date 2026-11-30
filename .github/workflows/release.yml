@@ -215,15 +215,19 @@ jobs:
           ref: ${{ github.sha }}
           fetch-depth: 0
 
-      # upload-artifact@v4 treats `dist/` as the common-ancestor root and
-      # stores files flat inside each artifact (no `dist/` prefix). Downloading
-      # with `path: dist` + `merge-multiple` recreates `./dist/<file>` across
-      # all platforms.
+      # Download each platform artifact into its own subdirectory so per-arch
+      # latest*.yml manifests do not overwrite one another, then merge them.
       - name: Download all platform artifacts
         uses: actions/download-artifact@v4.3.0
         with:
-          path: dist
-          merge-multiple: true
+          path: raw_artifacts
+
+      - name: Merge platform artifacts and update manifests
+        run: |
+          python3 .github/scripts/merge-release-artifacts.py \
+            --input-dir raw_artifacts \
+            --output-dir dist
+          rm -rf raw_artifacts
 
       - name: Generate SHA256SUMS.txt
         working-directory: dist
