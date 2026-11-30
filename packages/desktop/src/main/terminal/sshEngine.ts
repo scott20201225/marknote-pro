@@ -1,5 +1,6 @@
 import { BrowserWindow } from 'electron'
 import * as dgram from 'dgram'
+import { StringDecoder } from 'string_decoder'
 import { Client, type ClientChannel, type ConnectConfig } from 'ssh2'
 import { t } from '../i18n'
 import { generateTotp } from '../../shared/totp'
@@ -139,6 +140,7 @@ export class SshEngineSession {
   public zmodemHandler: ZModemSessionHandler | null = null
   private currentCols = 80
   private currentRows = 24
+  private utf8Decoder = new StringDecoder('utf8')
 
   private onDataCallback: (data: string) => void
   private onStatusCallback: (info: ITerminalSessionInfo) => void
@@ -303,20 +305,27 @@ export class SshEngineSession {
                 this.shellStream.write(data)
               }
             },
-            getWindow: () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
+            getWindow: () => BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0],
+            onAbortDrainComplete: () => {
+              // Refresh shell prompt after ZMODEM abort drain settles
+              if (this.shellStream && this.shellStream.writable) {
+                this.shellStream.write('\x03')
+              }
+            }
           })
 
           stream.on('data', (chunk: Buffer) => {
             if (this.zmodemHandler) {
               this.zmodemHandler.consume(chunk)
             } else {
-              this.onDataCallback(chunk.toString('utf-8'))
+              const text = this.utf8Decoder.write(chunk)
+              if (text) this.onDataCallback(text)
             }
           })
 
           stream.on('close', () => {
             console.log('[Terminal/SSH] Shell stream closed')
-            this.zmodemHandler?.abort()
+            this.zmodemHandler?.abort({ silent: true, sendCancelSequence: false, skipDrain: true })
             this.status = 'disconnected'
             this.onStatusCallback(this.getSessionInfo())
           })
@@ -368,8 +377,8 @@ export class SshEngineSession {
 
   public write(data: string): void {
     if (data === '\x03') {
-      this.zmodemHandler?.abort()
-      if (this.shellStream && this.shellStream.writable) {
+      const abortedZmodem = this.zmodemHandler?.abort() ?? false
+      if (!abortedZmodem && this.shellStream && this.shellStream.writable) {
         this.shellStream.write(data)
       }
       return
@@ -467,7 +476,7 @@ export class SshEngineSession {
 
   public cleanup(): void {
     if (this.zmodemHandler) {
-      this.zmodemHandler.abort()
+      this.zmodemHandler.abort({ silent: true, sendCancelSequence: false, skipDrain: true })
       this.zmodemHandler = null
     }
     if (this.probe) {

@@ -117,6 +117,13 @@ class Keybindings {
       'ctrl+shift+j',
       'ctrl+t',
       'ctrl+shift+t',
+      'ctrl+w',
+      'ctrl+p',
+      'ctrl+n',
+      'ctrl+[',
+      'ctrl+]',
+      'ctrl+i',
+      'ctrl+m',
       // macOS terminal editing/navigation shortcuts must reach xterm instead of
       // being consumed by the editor's menu accelerators.
       'command+c',

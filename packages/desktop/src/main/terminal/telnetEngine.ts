@@ -1,4 +1,5 @@
 import * as net from 'net'
+import { StringDecoder } from 'string_decoder'
 import { t } from '../i18n'
 import type { ITerminalConnectionConfig, ITerminalSessionInfo } from '../../shared/types/terminal'
 
@@ -7,6 +8,9 @@ const DONT = 254
 const DO = 253
 const WONT = 252
 const WILL = 251
+const SB = 250
+const SE = 240
+const OPT_NAWS = 31
 
 export class TelnetEngineSession {
   public id: string
@@ -16,6 +20,10 @@ export class TelnetEngineSession {
 
   private onDataCallback: (data: string) => void
   private onStatusCallback: (info: ITerminalSessionInfo) => void
+  private currentCols = 80
+  private currentRows = 24
+  private nawsEnabled = false
+  private utf8Decoder = new StringDecoder('utf8')
 
   constructor(
     id: string,
@@ -31,7 +39,14 @@ export class TelnetEngineSession {
     this.onStatusCallback = callbacks.onStatus
   }
 
-  public async connect(): Promise<void> {
+  public async connect(cols = 80, rows = 24): Promise<void> {
+    if (cols > 0 && rows > 0) {
+      this.currentCols = cols
+      this.currentRows = rows
+    }
+    this.nawsEnabled = false
+    this.utf8Decoder = new StringDecoder('utf8')
+
     return new Promise<void>((resolve, reject) => {
       let isResolved = false
       const socket = new net.Socket()
@@ -51,7 +66,8 @@ export class TelnetEngineSession {
       socket.on('data', (chunk: Buffer) => {
         const clean = this.processTelnetOptions(chunk)
         if (clean.length > 0) {
-          this.onDataCallback(clean.toString('utf-8'))
+          const text = this.utf8Decoder.write(clean)
+          if (text) this.onDataCallback(text)
         }
       })
 
@@ -60,7 +76,7 @@ export class TelnetEngineSession {
 
       socket.on('error', (err) => {
         this.status = 'error'
-        this.onDataCallback(`\r\n\x1b[31;1m${t('terminal.connectionFailed', { error: err.message || err })}\x1b[0m\r\n`)
+        this.onDataCallback(`\r\n\x1b[31;1m${t('terminal.connectionFailed', { error: err.message || String(err) })}\x1b[0m\r\n`)
         this.onStatusCallback({ ...this.getSessionInfo(), error: err.message })
         if (!isResolved) {
           isResolved = true
@@ -82,8 +98,27 @@ export class TelnetEngineSession {
     }
   }
 
-  public resize(_cols: number, _rows: number): void {
-    // Telnet NAWS (Negotiate About Window Size) can be emitted if needed
+  public resize(cols: number, rows: number): void {
+    if (cols > 0 && rows > 0) {
+      this.currentCols = cols
+      this.currentRows = rows
+    }
+    if (this.nawsEnabled) {
+      this.sendNaws()
+    }
+  }
+
+  private sendNaws(): void {
+    if (!this.socket || !this.socket.writable) return
+    const cols = Math.max(1, Math.min(65535, this.currentCols))
+    const rows = Math.max(1, Math.min(65535, this.currentRows))
+    const bytes: number[] = [IAC, SB, OPT_NAWS]
+    for (const val of [(cols >> 8) & 0xff, cols & 0xff, (rows >> 8) & 0xff, rows & 0xff]) {
+      bytes.push(val)
+      if (val === IAC) bytes.push(IAC)
+    }
+    bytes.push(IAC, SE)
+    this.socket.write(Buffer.from(bytes))
   }
 
   public getSessionInfo(): ITerminalSessionInfo {
@@ -114,8 +149,12 @@ export class TelnetEngineSession {
       if (buf[i] === IAC && i + 2 < buf.length) {
         const cmd = buf[i + 1]
         const opt = buf[i + 2]
-        // Reply WONT/DONT to avoid blocking
-        if (cmd === DO) {
+        // Support NAWS (window resize) and refuse unsupported options to avoid blocking
+        if (cmd === DO && opt === OPT_NAWS) {
+          this.socket?.write(Buffer.from([IAC, WILL, OPT_NAWS]))
+          this.nawsEnabled = true
+          this.sendNaws()
+        } else if (cmd === DO) {
           this.socket?.write(Buffer.from([IAC, WONT, opt]))
         } else if (cmd === WILL) {
           this.socket?.write(Buffer.from([IAC, DONT, opt]))

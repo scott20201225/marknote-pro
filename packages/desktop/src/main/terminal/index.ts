@@ -122,6 +122,8 @@ export class TerminalManager {
         Promise.resolve().then(() => {
           if (config.type === 'ssh') {
             return (session as SshEngineSession).connect(cols, rows)
+          } else if (config.type === 'telnet') {
+            return (session as TelnetEngineSession).connect(cols, rows)
           } else {
             return session.connect()
           }
