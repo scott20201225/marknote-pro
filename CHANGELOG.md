@@ -2,6 +2,18 @@
 
 All notable changes to **MarkNotePro** are documented in this file.
 
+## [1.3.9] - 2026-12-02
+
+### 🔒 隐私安全升级（Privacy & Security）
+- **剪贴板历史默认关闭与风险确认（macOS / Windows / Linux 全平台）**：
+  - 剪贴板历史默认保持关闭，未开启时彻底停止监听；打开剪贴板面板显示未开启状态提示与风险说明，点击右下角「开启剪贴板历史」勾选框（或偏好设置开关）需二次确认隐私风险后才会启用。
+  - 启动检测若功能未开启，立即自动清空历史记录（`history.json`）与 `~/.mark-suite/clipboard/images/` 下的全部本地截图，并移除原生截图标注绕过主进程直接落盘截图的路径。
+- **本地加密存储与精细化自动清理**：
+  - `history.json` 采用 **AES-256-GCM** 加密保存（密钥通过 Electron `safeStorage` 系统钥匙串加密包裹，升级旧版明文历史且开启时自动重加密迁移）；macOS 原生辅助面板通过内存信道同步展示，不在磁盘明文落盘。
+  - 新增并默认勾选两项隐私清理控制：**程序关闭清空剪切板历史** 与 **清理超过 `N`（1–60 可选，默认 10）分钟的剪切历史**（并在「通用设置 → 剪贴板历史（隐私设置）」提供完整配置与 11 国多语言、深浅主题适配）。
+- **macOS 下 Windows 版剪贴板调试入口**：
+  - 当 macOS 启动时检测到 `~/Downloads/isTestWindows.json` 存在，本次启动期间剪贴板历史切换为 Electron 弹窗实现以便在 macOS 下测试 Windows/Linux 界面（完全不影响 Windows/Linux 原有行为）。
+
 ## [1.3.8] - 2026-11-30
 
 ### 🐛 缺陷修复与体验优化（Bug Fixes & Improvements）
