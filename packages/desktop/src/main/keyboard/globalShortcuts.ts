@@ -7,6 +7,7 @@ import log from 'electron-log'
 import { getCaptureWindowManager } from '../windows/captureWindow'
 import { getClipboardModalWindow } from '../windows/clipboardModal'
 import { getMacNativeHelper } from '../windows/macNativeHelper'
+import { isMacTestingWindowsClipboard } from '../clipboard'
 import { isOsx } from '../config'
 
 const PID_DIR = path.join(os.homedir(), '.mark-suite', 'running')
@@ -176,10 +177,10 @@ export const registerGlobalShortcuts = (): void => {
               return
             }
             log.info(`[GlobalShortcut] 🔥 MarkNotePro triggered clipboard modal via: ${shortcut} (isOsx=${isOsx})`)
-            if (isOsx) {
+            if (isOsx && !isMacTestingWindowsClipboard()) {
               getMacNativeHelper().toggleClipboard()
             } else {
-              clipboardModal.toggle(false)
+              void clipboardModal.toggle(false)
             }
           })
         }

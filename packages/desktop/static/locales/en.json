@@ -783,6 +783,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Clipboard History (Privacy)",
+        "enable": "Enable clipboard history",
+        "enableNotes": "Off by default for privacy; stored text is encrypted locally",
+        "autoClear": "Clear clipboard history on quit (or when disabled)",
+        "autoExpire": "Automatically clean expired clipboard history",
+        "autoExpireMinutes": "Clean clipboard items older than",
+        "minutesUnit": "min",
+        "riskConfirmTitle": "Privacy Risk Warning",
+        "riskConfirmMessage": "Clipboard items frequently contain passwords, verification codes, or sensitive screenshots. Recording them carries privacy risks. Stored text is encrypted locally. Enable anyway?",
+        "riskConfirmOk": "Enable",
+        "riskConfirmCancel": "Not Now"
       }
     },
     "editor": {

@@ -5,6 +5,8 @@ import readline from 'readline'
 import { app, BrowserWindow, globalShortcut, ipcMain, nativeTheme } from 'electron'
 import log from 'electron-log'
 import { isOsx } from '../config'
+import { getClipboardService } from '../clipboard'
+import type { ClipboardItemRecord } from '@shared/types/clipboard'
 
 export interface MacPinPayload {
   pinId: string
@@ -36,6 +38,7 @@ export class MacNativeHelper {
   private _eventListeners = new Set<MacPinEventHandler>()
   private _isCapturingNative = false
   private _registeredEscapeShortcut = false
+  private _pendingClipboardToggle = false
 
   private constructor() {
     if (isOsx) {
@@ -73,8 +76,13 @@ export class MacNativeHelper {
       const prefFile = path.join(app.getPath('userData'), 'preferences.json')
       if (fs.existsSync(prefFile)) {
         const data = JSON.parse(fs.readFileSync(prefFile, 'utf-8'))
+        const resolvedTheme = data.followSystemTheme
+          ? nativeTheme.shouldUseDarkColors
+            ? data.darkModeTheme || 'dark'
+            : data.lightModeTheme || 'light'
+          : data.theme || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
         return {
-          theme: data.theme || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light'),
+          theme: resolvedTheme,
           lang: data.language || 'zh-CN'
         }
       }
@@ -201,7 +209,29 @@ export class MacNativeHelper {
         const pin = this._pendingPins.shift()!
         this.sendPin(pin)
       }
+      if (this._pendingClipboardToggle) {
+        this._pendingClipboardToggle = false
+        void this.toggleClipboard()
+      } else {
+        this.syncClipboardState()
+      }
       return
+    }
+
+    if (msg.event === 'clipboard-set-config') {
+      const clipboardService = getClipboardService()
+      void clipboardService.updateConfig({
+        enabled: typeof msg.enabled === 'boolean' ? msg.enabled : undefined,
+        autoClearEnabled: typeof msg.autoClearEnabled === 'boolean' ? msg.autoClearEnabled : undefined,
+        autoExpireEnabled: typeof msg.autoExpireEnabled === 'boolean' ? msg.autoExpireEnabled : undefined,
+        autoExpireMinutes: typeof msg.autoExpireMinutes === 'number' ? msg.autoExpireMinutes : undefined
+      })
+    } else if (msg.event === 'clipboard-delete-item' && typeof msg.id === 'string') {
+      void getClipboardService().deleteItem(msg.id)
+    } else if (msg.event === 'clipboard-clear-history') {
+      void getClipboardService().clearHistory()
+    } else if (msg.event === 'clipboard_copied' && msg.item?.hash) {
+      getClipboardService().markHashSeen(String(msg.item.hash))
     }
 
     if (msg.event === 'capture-started') {
@@ -292,15 +322,60 @@ export class MacNativeHelper {
     }
   }
 
-  public toggleClipboard(): boolean {
+  private buildNativeClipboardPayload(action: 'clipboard' | 'clipboard-sync'): Record<string, unknown> {
+    const { theme, lang } = this.getCurrentThemeAndLanguage()
+    const clipboardService = getClipboardService()
+    const config = clipboardService.getConfig()
+    const history = config.enabled
+      ? clipboardService.history.map((item: ClipboardItemRecord) => {
+          // Omit large base64 thumbnail when imagePath exists on disk so stdin JSON stays fast
+          if (item.imagePath && fs.existsSync(item.imagePath)) {
+            const { imageDataUrl: _omit, ...rest } = item
+            return rest
+          }
+          return item
+        })
+      : []
+
+    return {
+      action,
+      theme,
+      lang,
+      clipboardConfig: config,
+      history
+    }
+  }
+
+  public syncClipboardState(): boolean {
+    if (!isOsx || !this._isReady || !this._proc || !this._proc.stdin) return false
+    try {
+      const cmd = JSON.stringify(this.buildNativeClipboardPayload('clipboard-sync'))
+      this._proc.stdin.write(cmd + '\n')
+      return true
+    } catch (err) {
+      log.warn('[MacNativeHelper] Failed to sync clipboard state:', err)
+      return false
+    }
+  }
+
+  public async toggleClipboard(): Promise<boolean> {
     if (!isOsx) return false
     this.ensureRunning()
+    if (!this._isReady) {
+      this._pendingClipboardToggle = true
+      return true
+    }
     if (!this._proc || !this._proc.stdin) return false
     try {
-      const { theme, lang } = this.getCurrentThemeAndLanguage()
-      log.info(`[MacNativeHelper] Sending clipboard action to native helper (theme=${theme}, lang=${lang})`)
-      const cmd = JSON.stringify({ action: 'clipboard', theme, lang })
-      this._proc.stdin.write(cmd + '\n')
+      const clipboardService = getClipboardService()
+      if (clipboardService.getConfig().enabled) {
+        await clipboardService.checkClipboardNow()
+      }
+      const payload = this.buildNativeClipboardPayload('clipboard')
+      log.info(
+        `[MacNativeHelper] Sending clipboard action to native helper (theme=${payload.theme}, lang=${payload.lang}, enabled=${(payload.clipboardConfig as any)?.enabled})`
+      )
+      this._proc.stdin.write(JSON.stringify(payload) + '\n')
       return true
     } catch (err) {
       log.error('[MacNativeHelper] Error sending clipboard action:', err)

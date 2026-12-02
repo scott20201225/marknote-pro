@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Pano Geçmişi (Gizlilik)",
+        "enable": "Pano geçmişini etkinleştir",
+        "enableNotes": "Gizlilik için varsayılan olarak kapalıdır; metin yerel olarak şifrelenir",
+        "autoClear": "Uygulama kapanırken pano geçmişini temizle (veya devre dışı bırakıldığında)",
+        "autoExpire": "Süresi dolan pano geçmişini otomatik temizle",
+        "autoExpireMinutes": "Belirtilen dakikadan eski öğeleri temizle",
+        "minutesUnit": "dk",
+        "riskConfirmTitle": "Gizlilik Riski Uyarısı",
+        "riskConfirmMessage": "Panoda sıkça şifreler veya hassas ekran görüntüleri bulunur; kaydedilmesi gizlilik riski taşır. Metin yerel olarak şifrelenir. Etkinleştirilsin mi?",
+        "riskConfirmOk": "Etkinleştir",
+        "riskConfirmCancel": "İptal"
       }
     },
     "editor": {

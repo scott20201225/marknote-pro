@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "클립보드 기록 (개인정보 설정)",
+        "enable": "클립보드 기록 켜기",
+        "enableNotes": "개인정보 보호를 위해 기본 꺼짐; 텍스트는 로컬에 암호화 저장됩니다",
+        "autoClear": "프로그램 종료 시 클립보드 기록 비우기 (또는 비활성화 시)",
+        "autoExpire": "만료된 클립보드 기록 자동 정리",
+        "autoExpireMinutes": "지정 시간(분)이 지난 기록 정리",
+        "minutesUnit": "분",
+        "riskConfirmTitle": "개인정보 위험 경고",
+        "riskConfirmMessage": "클립보드에는 비밀번호나 민감한 스크린샷이 포함될 수 있어 기록 시 유출 위험이 있습니다. 텍스트는 로컬에 암호화 저장됩니다. 켜시겠습니까?",
+        "riskConfirmOk": "켜기",
+        "riskConfirmCancel": "취소"
       }
     },
     "editor": {

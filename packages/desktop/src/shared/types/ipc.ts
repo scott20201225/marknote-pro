@@ -18,7 +18,12 @@
  */
 
 import type { IKeyboardLayoutInfo, IKeyboardMapping } from 'native-keymap'
-import type { ClipboardItemRecord, PinWindowPayload, ScreenCaptureDisplayInfo } from './clipboard'
+import type {
+  ClipboardItemRecord,
+  ClipboardPrivacyConfig,
+  PinWindowPayload,
+  ScreenCaptureDisplayInfo
+} from './clipboard'
 import type {
   LanShareConflictPreview,
   LanShareConflictPreviewRequest,
@@ -148,6 +153,14 @@ export interface DrawioExportPayload {
 
 export interface IpcInvokeChannels {
   'mt::clipboard-get-history': { args: []; ret: ClipboardItemRecord[] }
+  'mt::clipboard-get-state': {
+    args: []
+    ret: { history: ClipboardItemRecord[]; config: ClipboardPrivacyConfig }
+  }
+  'mt::clipboard-set-config': {
+    args: [patch: Partial<ClipboardPrivacyConfig>]
+    ret: ClipboardPrivacyConfig
+  }
   'mt::clipboard-delete-item': { args: [id: string]; ret: boolean }
   'mt::clipboard-clear-history': { args: []; ret: boolean }
   'mt::clipboard-copy-item': { args: [item: ClipboardItemRecord]; ret: boolean }
@@ -597,8 +610,13 @@ export interface IpcSyncChannels {
 // =================================================================
 
 export interface IpcMainEventChannels {
-  'mt::clipboard-modal-show': [history: ClipboardItemRecord[]]
+  'mt::clipboard-modal-show': [
+    payload:
+      | ClipboardItemRecord[]
+      | { history: ClipboardItemRecord[]; config?: ClipboardPrivacyConfig; isDark?: boolean; lang?: string }
+  ]
   'mt::clipboard-history-updated': [history: ClipboardItemRecord[]]
+  'mt::clipboard-config-updated': [config: ClipboardPrivacyConfig]
   'mt::capture-data-ready': [info: ScreenCaptureDisplayInfo]
   'mt::pin-window-data': [payload: PinWindowPayload]
   'mt::pin-edit-action': [payload: any]

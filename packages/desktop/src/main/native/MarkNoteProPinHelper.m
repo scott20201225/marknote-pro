@@ -16,12 +16,18 @@
 @end
 
 static ClipboardPanel *gClipboardPanel = nil;
+static NSMutableArray<NSDictionary *> *gClipboardHistoryItems = nil;
+static BOOL gClipboardEnabled = NO;
+static BOOL gClipboardAutoClearEnabled = YES;
+static BOOL gClipboardAutoExpireEnabled = YES;
+static NSInteger gClipboardAutoExpireMinutes = 10;
 
 static void sendEvent(NSDictionary *dict);
 static void createPin(NSDictionary *dict);
 static void showCaptureOverlay(NSScreen *screen, NSImage *screenshot, NSArray<DetectedWindowItem *> *detectedWindows);
 static void startNativeCapture(NSString *passedImagePath);
 static void toggleClipboardPanel(void);
+static void applyClipboardSyncPayload(NSDictionary *dict, BOOL togglePanel);
 static NSImage *getSvgIcon(NSString *iconId);
 
 static void sendEvent(NSDictionary *dict) {
@@ -117,7 +123,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"复制图片 (⌘C)",
                 @"saveImage": @"保存图片 (⌘S)",
                 @"closePin": @"关闭贴图 (Esc)",
-                @"clickToSelect": @"单击直接选取"
+                @"clickToSelect": @"单击直接选取",
+                @"disabledTitle": @"未开启剪贴板历史功能",
+                @"disabledDesc": @"剪贴板常包含密码、验证码或敏感截图，持续记录存在隐私泄露风险，因此默认关闭。开启后文本将本地加密存储，并支持定时与退出自动清理。",
+                @"disabledBottomRightHint": @"↘ 请在右下角勾选「开启剪贴板历史」",
+                @"autoClearLabel": @"程序关闭清空剪切板历史",
+                @"autoExpirePrefix": @"清理超过",
+                @"autoExpireSuffix": @"分钟的剪切历史",
+                @"enableClipboardHistory": @"开启剪贴板历史",
+                @"statusDisabled": @"未开启",
+                @"statusEnabled": @"已开启",
+                @"toggleOff": @"关闭",
+                @"toggleOn": @"开启",
+                @"riskConfirmTitle": @"隐私风险提示",
+                @"riskConfirmDesc": @"剪贴板内容常包含密码、验证码或敏感截图，持续记录存在隐私泄露风险。开启后文本将在本地加密存储，您也可随时关闭。确认开启吗？",
+                @"riskCancelBtn": @"暂不开启",
+                @"riskConfirmBtn": @"确认开启"
             },
             @"zh-TW": @{
                 @"toolbarDrag": @"拖曳移動工具列",
@@ -183,7 +204,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"複製圖片 (⌘C)",
                 @"saveImage": @"儲存圖片 (⌘S)",
                 @"closePin": @"關閉貼圖 (Esc)",
-                @"clickToSelect": @"單擊直接選取"
+                @"clickToSelect": @"單擊直接選取",
+                @"disabledTitle": @"未開啟剪貼簿歷史功能",
+                @"disabledDesc": @"剪貼簿常包含密碼、驗證碼或敏感截圖，持續記錄存在隱私外洩風險，因此預設關閉。開啟後文字將於本地加密儲存，並支援定時與結束時自動清理。",
+                @"disabledBottomRightHint": @"↘ 請在右下角勾選「開啟剪貼簿歷史」",
+                @"autoClearLabel": @"程式關閉清空剪貼簿歷史",
+                @"autoExpirePrefix": @"清理超過",
+                @"autoExpireSuffix": @"分鐘的剪貼歷史",
+                @"enableClipboardHistory": @"開啟剪貼簿歷史",
+                @"statusDisabled": @"未開啟",
+                @"statusEnabled": @"已開啟",
+                @"toggleOff": @"關閉",
+                @"toggleOn": @"開啟",
+                @"riskConfirmTitle": @"隱私風險提示",
+                @"riskConfirmDesc": @"剪貼簿內容常包含密碼、驗證碼或敏感截圖，持續記錄存在隱私外洩風險。開啟後文字將於本地加密儲存，您也可隨時關閉。確認開啟嗎？",
+                @"riskCancelBtn": @"暫不開啟",
+                @"riskConfirmBtn": @"確認開啟"
             },
             @"en": @{
                 @"toolbarDrag": @"Drag Toolbar",
@@ -249,7 +285,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"Copy Image (⌘C)",
                 @"saveImage": @"Save Image (⌘S)",
                 @"closePin": @"Close Pin (Esc)",
-                @"clickToSelect": @"Click to select"
+                @"clickToSelect": @"Click to select",
+                @"disabledTitle": @"Clipboard History Is Disabled",
+                @"disabledDesc": @"Copied items often contain passwords, codes, or sensitive screenshots, so history is off by default to prevent leaks. Text is encrypted locally when enabled.",
+                @"disabledBottomRightHint": @"↘ Check \"Enable Clipboard History\" at the bottom-right",
+                @"autoClearLabel": @"Clear history on quit",
+                @"autoExpirePrefix": @"Clean >",
+                @"autoExpireSuffix": @"min",
+                @"enableClipboardHistory": @"Enable Clipboard History",
+                @"statusDisabled": @"Off",
+                @"statusEnabled": @"On",
+                @"toggleOff": @"Off",
+                @"toggleOn": @"On",
+                @"riskConfirmTitle": @"Privacy Risk Warning",
+                @"riskConfirmDesc": @"Clipboard items frequently include passwords or sensitive data, carrying privacy risks. Stored text is encrypted locally and can be turned off anytime. Enable anyway?",
+                @"riskCancelBtn": @"Not Now",
+                @"riskConfirmBtn": @"Enable"
             },
             @"ja": @{
                 @"toolbarDrag": @"ツールバーをドラッグ",
@@ -315,7 +366,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"画像をコピー (⌘C)",
                 @"saveImage": @"画像を保存 (⌘S)",
                 @"closePin": @"ピンを閉じる (Esc)",
-                @"clickToSelect": @"クリックで選択"
+                @"clickToSelect": @"クリックで選択",
+                @"disabledTitle": @"クリップボード履歴は無効です",
+                @"disabledDesc": @"コピー内容にはパスワードや機密画像が含まれる場合があるため、漏洩防止として既定では無効です。有効時はローカルで暗号化保存されます。",
+                @"disabledBottomRightHint": @"↘ 右下の「クリップボード履歴を有効にする」にチェック",
+                @"autoClearLabel": @"終了時に履歴を消去",
+                @"autoExpirePrefix": @"経過",
+                @"autoExpireSuffix": @"分超を削除",
+                @"enableClipboardHistory": @"クリップボード履歴を有効にする",
+                @"statusDisabled": @"無効",
+                @"statusEnabled": @"有効",
+                @"toggleOff": @"オフ",
+                @"toggleOn": @"オン",
+                @"riskConfirmTitle": @"プライバシーリスク警告",
+                @"riskConfirmDesc": @"クリップボードにはパスワード等が含まれることがあり、記録には漏洩リスクが伴います。テキストは暗号化されいつでも停止できます。有効にしますか？",
+                @"riskCancelBtn": @"キャンセル",
+                @"riskConfirmBtn": @"有効にする"
             },
             @"ko": @{
                 @"toolbarDrag": @"툴바 이동",
@@ -381,7 +447,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"이미지 복사 (⌘C)",
                 @"saveImage": @"이미지 저장 (⌘S)",
                 @"closePin": @"핀 닫기 (Esc)",
-                @"clickToSelect": @"클릭하여 선택"
+                @"clickToSelect": @"클릭하여 선택",
+                @"disabledTitle": @"클립보드 기록 기능이 꺼져 있습니다",
+                @"disabledDesc": @"클립보드에는 비밀번호나 민감한 스크린샷이 포함될 수 있어 유출 방지를 위해 기본적으로 꺼져 있습니다. 켜면 로컬에 암호화되어 저장됩니다.",
+                @"disabledBottomRightHint": @"↘ 오른쪽 아래의 \"클립보드 기록 켜기\"를 체크하세요",
+                @"autoClearLabel": @"종료 시 기록 비우기",
+                @"autoExpirePrefix": @"경과",
+                @"autoExpireSuffix": @"분 초과 삭제",
+                @"enableClipboardHistory": @"클립보드 기록 켜기",
+                @"statusDisabled": @"꺼짐",
+                @"statusEnabled": @"켜짐",
+                @"toggleOff": @"끄기",
+                @"toggleOn": @"켜기",
+                @"riskConfirmTitle": @"개인정보 위험 경고",
+                @"riskConfirmDesc": @"클립보드에는 비밀번호나 개인정보가 포함되어 기록 시 유출 위험이 있습니다. 텍스트는 로컬에 암호화 저장되며 언제든 끌 수 있습니다. 켜시겠습니까?",
+                @"riskCancelBtn": @"취소",
+                @"riskConfirmBtn": @"켜기"
             },
             @"de": @{
                 @"toolbarDrag": @"Symbolleiste verschieben",
@@ -447,7 +528,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"Bild kopieren (⌘C)",
                 @"saveImage": @"Bild speichern (⌘S)",
                 @"closePin": @"Pin schließen (Esc)",
-                @"clickToSelect": @"Klicken zum Auswählen"
+                @"clickToSelect": @"Klicken zum Auswählen",
+                @"disabledTitle": @"Zwischenablage-Verlauf deaktiviert",
+                @"disabledDesc": @"Kopierte Inhalte enthalten oft Passwörter oder sensible Daten. Zum Schutz vor Datenlecks ist diese Funktion standardmäßig aus. Text wird lokal verschlüsselt.",
+                @"disabledBottomRightHint": @"↘ Unten rechts „Zwischenablage-Verlauf aktivieren“ wählen",
+                @"autoClearLabel": @"Beim Beenden leeren",
+                @"autoExpirePrefix": @"Älter >",
+                @"autoExpireSuffix": @"Min.",
+                @"enableClipboardHistory": @"Zwischenablage-Verlauf aktivieren",
+                @"statusDisabled": @"Aus",
+                @"statusEnabled": @"An",
+                @"toggleOff": @"Aus",
+                @"toggleOn": @"An",
+                @"riskConfirmTitle": @"Datenschutz-Risikohinweis",
+                @"riskConfirmDesc": @"Die Zwischenablage enthält häufig Passwörter oder vertrauliche Daten. Das Aufzeichnen birgt Datenschutzrisiken. Texte werden lokal verschlüsselt. Aktivieren?",
+                @"riskCancelBtn": @"Abbrechen",
+                @"riskConfirmBtn": @"Aktivieren"
             },
             @"fr": @{
                 @"toolbarDrag": @"Déplacer la barre d'outils",
@@ -513,7 +609,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"Copier l'image (⌘C)",
                 @"saveImage": @"Enregistrer (⌘S)",
                 @"closePin": @"Fermer l'épingle (Esc)",
-                @"clickToSelect": @"Cliquer pour sélectionner"
+                @"clickToSelect": @"Cliquer pour sélectionner",
+                @"disabledTitle": @"Historique du presse-papiers désactivé",
+                @"disabledDesc": @"Le presse-papiers contient souvent des mots de passe ou captures sensibles. Par sécurité, l'historique est désactivé par défaut. Le texte est chiffré localement.",
+                @"disabledBottomRightHint": @"↘ Cochez « Activer l'historique » en bas à droite",
+                @"autoClearLabel": @"Effacer à la fermeture",
+                @"autoExpirePrefix": @"Nettoyer >",
+                @"autoExpireSuffix": @"min",
+                @"enableClipboardHistory": @"Activer l'historique",
+                @"statusDisabled": @"Désactivé",
+                @"statusEnabled": @"Activé",
+                @"toggleOff": @"Désactivé",
+                @"toggleOn": @"Activé",
+                @"riskConfirmTitle": @"Avertissement de confidentialité",
+                @"riskConfirmDesc": @"Le presse-papiers contient fréquemment des mots de passe, ce qui présente un risque de fuite. Le texte sera chiffré localement. Activer quand même ?",
+                @"riskCancelBtn": @"Annuler",
+                @"riskConfirmBtn": @"Activer"
             },
             @"es": @{
                 @"toolbarDrag": @"Arrastrar barra",
@@ -579,7 +690,22 @@ static NSDictionary<NSString *, NSDictionary<NSString *, NSString *> *> *gI18nDi
                 @"copyImage": @"Copiar imagen (⌘C)",
                 @"saveImage": @"Guardar imagen (⌘S)",
                 @"closePin": @"Cerrar fijado (Esc)",
-                @"clickToSelect": @"Clic para seleccionar"
+                @"clickToSelect": @"Clic para seleccionar",
+                @"disabledTitle": @"Historial del portapapeles desactivado",
+                @"disabledDesc": @"El portapapeles suele contener contraseñas o capturas sensibles, por lo que está desactivado por defecto para evitar fugas. El texto se cifra localmente.",
+                @"disabledBottomRightHint": @"↘ Marque «Activar historial» en la esquina inferior derecha",
+                @"autoClearLabel": @"Limpiar al salir",
+                @"autoExpirePrefix": @"Limpiar >",
+                @"autoExpireSuffix": @"min",
+                @"enableClipboardHistory": @"Activar historial",
+                @"statusDisabled": @"Desactivado",
+                @"statusEnabled": @"Activado",
+                @"toggleOff": @"Desactivado",
+                @"toggleOn": @"Activado",
+                @"riskConfirmTitle": @"Aviso de riesgo de privacidad",
+                @"riskConfirmDesc": @"El portapapeles suele guardar contraseñas o datos confidenciales, implicando riesgos de privacidad. El texto se cifrará localmente. ¿Desea activarlo?",
+                @"riskCancelBtn": @"Cancelar",
+                @"riskConfirmBtn": @"Activar"
             }
         };
     }
@@ -810,7 +936,13 @@ static AppTheme *gCurrentAppTheme = nil;
         if (data) {
             NSDictionary *dict = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if (dict) {
-                if (dict[@"theme"]) [AppTheme setCurrentThemeWithName:dict[@"theme"]];
+                NSString *resolvedTheme = dict[@"theme"];
+                if ([dict[@"followSystemTheme"] boolValue]) {
+                    NSAppearanceName matched = [[NSApp effectiveAppearance] bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
+                    BOOL isSysDark = [matched isEqualToString:NSAppearanceNameDarkAqua];
+                    resolvedTheme = isSysDark ? (dict[@"darkModeTheme"] ?: @"dark") : (dict[@"lightModeTheme"] ?: @"light");
+                }
+                if (resolvedTheme) [AppTheme setCurrentThemeWithName:resolvedTheme];
                 if (dict[@"language"]) [I18N setCurrentLanguage:dict[@"language"]];
                 return;
             }
@@ -6036,18 +6168,6 @@ static void cleanupCaptureMonitors(void) {
         [pb clearContents];
         [pb writeObjects:@[img]];
 
-        dispatch_async(dispatch_get_global_queue(DISPATCH_QUEUE_PRIORITY_BACKGROUND, 0), ^{
-            NSString *home = NSHomeDirectory();
-            NSString *imgDir = [home stringByAppendingPathComponent:@".mark-suite/clipboard/images"];
-            [[NSFileManager defaultManager] createDirectoryAtPath:imgDir withIntermediateDirectories:YES attributes:nil error:nil];
-            NSString *fileId = [NSString stringWithFormat:@"capture_%ld.png", (long)[[NSDate date] timeIntervalSince1970]];
-            NSString *fullPath = [imgDir stringByAppendingPathComponent:fileId];
-
-            NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[img TIFFRepresentation]];
-            NSData *pngData = [rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}];
-            [pngData writeToFile:fullPath atomically:YES];
-        });
-
         sendEvent(@{ @"event": @"captured-and-copied" });
     }
     [self cancelAction];
@@ -6817,10 +6937,18 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 @property (nonatomic, strong) HoverButton *clipboardCopyBtn;
 @property (nonatomic, strong) HoverButton *closeButton;
 @property (nonatomic, strong) HoverButton *clearAllButton;
+@property (nonatomic, strong) NSButton *autoClearCheckbox;
+@property (nonatomic, strong) NSButton *autoExpireCheckbox;
+@property (nonatomic, strong) NSPopUpButton *expireMinutesPopup;
+@property (nonatomic, strong) NSTextField *autoExpireSuffixLabel;
+@property (nonatomic, strong) NSButton *enableCheckbox;
+@property (nonatomic, strong) NSView *disabledOverlayView;
+@property (nonatomic, strong) NSView *riskOverlayView;
 @property (nonatomic, strong) NSView *confirmOverlayView;
 @property (nonatomic, assign) NSInteger selectedIndex;
 
 - (void)loadHistoryData;
+- (void)syncWithMemory;
 - (void)applyFilter;
 - (void)closeAction;
 - (void)clearAllHistoryAction;
@@ -6828,6 +6956,12 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 - (void)dismissClearConfirmOverlay;
 - (void)confirmClearAllHistoryAction;
 - (void)performClearAllHistory;
+- (void)showRiskConfirmOverlay;
+- (void)dismissRiskConfirmOverlay;
+- (void)confirmEnableRiskAction;
+- (void)emitPrivacyConfig;
+- (void)updateDisabledOverlayVisibility;
+- (void)updatePrivacyControlsState;
 @end
 
 @implementation ClipboardPanel
@@ -6980,9 +7114,10 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     [self addSubview:sep];
 
     // 2. Left List Table (Width: 330px)
+    CGFloat footerH = 74.0;
     CGFloat listW = 330.0;
-    CGFloat bodyH = bounds.size.height - 57 - 40;
-    _scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 40, listW, bodyH)];
+    CGFloat bodyH = bounds.size.height - 57 - footerH;
+    _scrollView = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, footerH, listW, bodyH)];
     _scrollView.hasVerticalScroller = YES;
     _scrollView.drawsBackground = NO;
 
@@ -7008,14 +7143,14 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
                                                object:[_scrollView contentView]];
     [self addSubview:_scrollView];
 
-    NSBox *vSep = [[NSBox alloc] initWithFrame:NSMakeRect(listW, 40, 1, bodyH)];
+    NSBox *vSep = [[NSBox alloc] initWithFrame:NSMakeRect(listW, footerH, 1, bodyH)];
     vSep.boxType = NSBoxSeparator;
     [self addSubview:vSep];
 
     // 3. Right Preview Pane
     CGFloat prevX = listW + 1;
     CGFloat prevW = bounds.size.width - prevX;
-    _previewContainer = [[NSView alloc] initWithFrame:NSMakeRect(prevX, 40, prevW, bodyH)];
+    _previewContainer = [[NSView alloc] initWithFrame:NSMakeRect(prevX, footerH, prevW, bodyH)];
     _previewContainer.wantsLayer = YES;
 
     NSView *actionHeader = [[NSView alloc] initWithFrame:NSMakeRect(0, bodyH - 46, prevW, 46)];
@@ -7101,11 +7236,80 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 
     [self addSubview:_previewContainer];
 
-    // 4. Bottom Footer (Shortcut Tips + Clear All History Button)
-    NSView *footer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, bounds.size.width, 40)];
+    // Disabled state privacy overlay covering body (leaves header & bottom-right toggle interactive)
+    _disabledOverlayView = [[NSView alloc] initWithFrame:NSMakeRect(1, footerH, bounds.size.width - 2, bodyH)];
+    _disabledOverlayView.wantsLayer = YES;
+    _disabledOverlayView.layer.backgroundColor = [AppTheme.currentTheme.bgColor CGColor];
+
+    CGFloat dCardW = 460.0;
+    CGFloat dCardH = 196.0;
+    NSView *dCard = [[NSView alloc] initWithFrame:NSMakeRect((_disabledOverlayView.bounds.size.width - dCardW) / 2.0, (_disabledOverlayView.bounds.size.height - dCardH) / 2.0, dCardW, dCardH)];
+    dCard.wantsLayer = YES;
+    dCard.layer.cornerRadius = 12.0;
+    dCard.layer.borderWidth = 1.0;
+    if (AppTheme.currentTheme.isDark) {
+        dCard.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.04] CGColor];
+        dCard.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.10] CGColor];
+    } else {
+        dCard.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.72] CGColor];
+        dCard.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.10] CGColor];
+    }
+
+    NSTextField *lockLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(0, dCardH - 54, dCardW, 34)];
+    lockLabel.bezeled = NO;
+    lockLabel.drawsBackground = NO;
+    lockLabel.editable = NO;
+    lockLabel.alignment = NSTextAlignmentCenter;
+    lockLabel.font = [NSFont systemFontOfSize:28];
+    lockLabel.stringValue = @"🔒";
+    [dCard addSubview:lockLabel];
+
+    NSTextField *disTitle = [[NSTextField alloc] initWithFrame:NSMakeRect(24, dCardH - 86, dCardW - 48, 24)];
+    disTitle.bezeled = NO;
+    disTitle.drawsBackground = NO;
+    disTitle.editable = NO;
+    disTitle.alignment = NSTextAlignmentCenter;
+    disTitle.font = [NSFont systemFontOfSize:15 weight:NSFontWeightSemibold];
+    disTitle.textColor = AppTheme.currentTheme.textColor;
+    disTitle.stringValue = [I18N tr:@"disabledTitle"];
+    [dCard addSubview:disTitle];
+
+    NSTextField *disDesc = [[NSTextField alloc] initWithFrame:NSMakeRect(24, dCardH - 148, dCardW - 48, 54)];
+    disDesc.bezeled = NO;
+    disDesc.drawsBackground = NO;
+    disDesc.editable = NO;
+    disDesc.alignment = NSTextAlignmentCenter;
+    disDesc.font = [NSFont systemFontOfSize:12];
+    disDesc.textColor = AppTheme.currentTheme.secondaryTextColor;
+    disDesc.lineBreakMode = NSLineBreakByWordWrapping;
+    disDesc.maximumNumberOfLines = 4;
+    disDesc.stringValue = [I18N tr:@"disabledDesc"];
+    [dCard addSubview:disDesc];
+
+    NSTextField *disHint = [[NSTextField alloc] initWithFrame:NSMakeRect(20, 14, dCardW - 40, 22)];
+    disHint.bezeled = NO;
+    disHint.drawsBackground = NO;
+    disHint.editable = NO;
+    disHint.alignment = NSTextAlignmentCenter;
+    disHint.font = [NSFont systemFontOfSize:12 weight:NSFontWeightMedium];
+    disHint.textColor = AppTheme.currentTheme.isDark
+        ? [NSColor colorWithSRGBRed:0.38 green:0.65 blue:0.98 alpha:1.0]
+        : [NSColor colorWithSRGBRed:0.14 green:0.39 blue:0.92 alpha:1.0];
+    disHint.stringValue = [I18N tr:@"disabledBottomRightHint"];
+    [dCard addSubview:disHint];
+
+    [_disabledOverlayView addSubview:dCard];
+    [self addSubview:_disabledOverlayView];
+
+    NSBox *footerSep = [[NSBox alloc] initWithFrame:NSMakeRect(0, footerH, bounds.size.width, 1)];
+    footerSep.boxType = NSBoxSeparator;
+    [self addSubview:footerSep];
+
+    // 4. Bottom Two-Row Footer (Row 1: Shortcut Tips + Clear All; Row 2: Auto-Clear / Auto-Expire + Bottom-Right Switch)
+    NSView *footer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, bounds.size.width, footerH)];
     footer.wantsLayer = YES;
 
-    NSTextField *tips = [[NSTextField alloc] initWithFrame:NSMakeRect(16, 10, bounds.size.width - 160, 20)];
+    NSTextField *tips = [[NSTextField alloc] initWithFrame:NSMakeRect(16, 44, bounds.size.width - 160, 20)];
     tips.bezeled = NO;
     tips.drawsBackground = NO;
     tips.textColor = AppTheme.currentTheme.secondaryTextColor;
@@ -7114,7 +7318,7 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     tips.editable = NO;
     [footer addSubview:tips];
 
-    _clearAllButton = [[HoverButton alloc] initWithFrame:NSMakeRect(bounds.size.width - 130, 8, 116, 24)];
+    _clearAllButton = [[HoverButton alloc] initWithFrame:NSMakeRect(bounds.size.width - 134, 42, 118, 24)];
     _clearAllButton.wantsLayer = YES;
     _clearAllButton.layer.cornerRadius = 4.0;
     NSMutableParagraphStyle *clearStyle = [[NSMutableParagraphStyle alloc] init];
@@ -7129,25 +7333,267 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     _clearAllButton.action = @selector(clearAllHistoryAction);
     [footer addSubview:_clearAllButton];
 
+    NSBox *rowDiv = [[NSBox alloc] initWithFrame:NSMakeRect(16, 37, bounds.size.width - 32, 1)];
+    rowDiv.boxType = NSBoxSeparator;
+    [footer addSubview:rowDiv];
+
+    // Row 2: Baseline-aligned horizontal stack (Left: Auto-Clear & Auto-Expire; Right: Enable Clipboard History checkbox)
+    NSStackView *row2Stack = [[NSStackView alloc] initWithFrame:NSMakeRect(16, 4, bounds.size.width - 32, 30)];
+    row2Stack.orientation = NSUserInterfaceLayoutOrientationHorizontal;
+    row2Stack.alignment = NSLayoutAttributeFirstBaseline;
+    row2Stack.spacing = 5.0;
+
+    _autoClearCheckbox = [NSButton checkboxWithTitle:[I18N tr:@"autoClearLabel"] target:self action:@selector(autoClearCheckboxChanged:)];
+    _autoClearCheckbox.font = [NSFont systemFontOfSize:11.5];
+    _autoClearCheckbox.attributedTitle = [[NSAttributedString alloc] initWithString:[I18N tr:@"autoClearLabel"] attributes:@{
+        NSForegroundColorAttributeName: AppTheme.currentTheme.secondaryTextColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:11.5]
+    }];
+
+    _autoExpireCheckbox = [NSButton checkboxWithTitle:[I18N tr:@"autoExpirePrefix"] target:self action:@selector(autoExpireCheckboxChanged:)];
+    _autoExpireCheckbox.font = [NSFont systemFontOfSize:11.5];
+    _autoExpireCheckbox.attributedTitle = [[NSAttributedString alloc] initWithString:[I18N tr:@"autoExpirePrefix"] attributes:@{
+        NSForegroundColorAttributeName: AppTheme.currentTheme.secondaryTextColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:11.5]
+    }];
+
+    _expireMinutesPopup = [[NSPopUpButton alloc] initWithFrame:NSZeroRect pullsDown:NO];
+    _expireMinutesPopup.controlSize = NSControlSizeSmall;
+    _expireMinutesPopup.font = [NSFont systemFontOfSize:11.5];
+    for (NSInteger m = 1; m <= 60; m++) {
+        [_expireMinutesPopup addItemWithTitle:[NSString stringWithFormat:@"%ld", (long)m]];
+    }
+    _expireMinutesPopup.target = self;
+    _expireMinutesPopup.action = @selector(expireMinutesChanged:);
+
+    _autoExpireSuffixLabel = [NSTextField labelWithString:[I18N tr:@"autoExpireSuffix"]];
+    _autoExpireSuffixLabel.font = [NSFont systemFontOfSize:11.5];
+    _autoExpireSuffixLabel.textColor = AppTheme.currentTheme.secondaryTextColor;
+
+    NSView *row2Spacer = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 10, 1)];
+    [row2Spacer setContentHuggingPriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+    [row2Spacer setContentCompressionResistancePriority:1 forOrientation:NSLayoutConstraintOrientationHorizontal];
+
+    _enableCheckbox = [NSButton checkboxWithTitle:[I18N tr:@"enableClipboardHistory"] target:self action:@selector(enableCheckboxChanged:)];
+    _enableCheckbox.font = [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium];
+
+    [row2Stack addArrangedSubview:_autoClearCheckbox];
+    [row2Stack addArrangedSubview:_autoExpireCheckbox];
+    [row2Stack addArrangedSubview:_expireMinutesPopup];
+    [row2Stack addArrangedSubview:_autoExpireSuffixLabel];
+    [row2Stack addArrangedSubview:row2Spacer];
+    [row2Stack addArrangedSubview:_enableCheckbox];
+    [row2Stack setCustomSpacing:16.0 afterView:_autoClearCheckbox];
+    [row2Stack setCustomSpacing:5.0 afterView:_autoExpireCheckbox];
+    [row2Stack setCustomSpacing:5.0 afterView:_expireMinutesPopup];
+    [footer addSubview:row2Stack];
+
     [self addSubview:footer];
+    [self updatePrivacyControlsState];
+    [self updateDisabledOverlayVisibility];
 }
 
 - (void)loadHistoryData {
-    NSString *home = NSHomeDirectory();
-    NSString *jsonPath = [home stringByAppendingPathComponent:@".mark-suite/clipboard/history.json"];
-    if (![[NSFileManager defaultManager] fileExistsAtPath:jsonPath]) return;
+    [self syncWithMemory];
+}
 
-    NSData *data = [NSData dataWithContentsOfFile:jsonPath];
-    if (!data) return;
-
-    NSError *err = nil;
-    NSArray *arr = [NSJSONSerialization JSONObjectWithData:data options:0 error:&err];
-    if (arr && !err) {
-        [_historyItems removeAllObjects];
-        [_historyItems addObjectsFromArray:arr];
-        [self updateCategoryLabels];
-        [self applyFilter];
+- (void)syncWithMemory {
+    [_historyItems removeAllObjects];
+    if (gClipboardEnabled && gClipboardHistoryItems) {
+        [_historyItems addObjectsFromArray:gClipboardHistoryItems];
     }
+    [self updatePrivacyControlsState];
+    [self updateDisabledOverlayVisibility];
+    [self updateCategoryLabels];
+    [self applyFilter];
+}
+
+- (void)updateDisabledOverlayVisibility {
+    _disabledOverlayView.hidden = gClipboardEnabled;
+}
+
+- (void)updatePrivacyControlsState {
+    _autoClearCheckbox.state = gClipboardAutoClearEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+    _autoExpireCheckbox.state = gClipboardAutoExpireEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+    NSInteger clampedMin = MAX(1, MIN(60, gClipboardAutoExpireMinutes));
+    [_expireMinutesPopup selectItemAtIndex:clampedMin - 1];
+    _expireMinutesPopup.enabled = gClipboardAutoExpireEnabled;
+
+    _enableCheckbox.state = gClipboardEnabled ? NSControlStateValueOn : NSControlStateValueOff;
+    NSColor *enableColor = gClipboardEnabled
+        ? (AppTheme.currentTheme.isDark
+            ? [NSColor colorWithSRGBRed:0.20 green:0.82 blue:0.44 alpha:1.0]
+            : [NSColor colorWithSRGBRed:0.08 green:0.58 blue:0.24 alpha:1.0])
+        : AppTheme.currentTheme.secondaryTextColor;
+    _enableCheckbox.attributedTitle = [[NSAttributedString alloc] initWithString:[I18N tr:@"enableClipboardHistory"] attributes:@{
+        NSForegroundColorAttributeName: enableColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:11.5 weight:NSFontWeightMedium]
+    }];
+}
+
+- (void)emitPrivacyConfig {
+    sendEvent(@{
+        @"event": @"clipboard-set-config",
+        @"enabled": @(gClipboardEnabled),
+        @"autoClearEnabled": @(gClipboardAutoClearEnabled),
+        @"autoExpireEnabled": @(gClipboardAutoExpireEnabled),
+        @"autoExpireMinutes": @(MAX(1, MIN(60, gClipboardAutoExpireMinutes)))
+    });
+}
+
+- (void)autoClearCheckboxChanged:(NSButton *)sender {
+    gClipboardAutoClearEnabled = (sender.state == NSControlStateValueOn);
+    [self updatePrivacyControlsState];
+    [self emitPrivacyConfig];
+}
+
+- (void)autoExpireCheckboxChanged:(NSButton *)sender {
+    gClipboardAutoExpireEnabled = (sender.state == NSControlStateValueOn);
+    [self updatePrivacyControlsState];
+    [self emitPrivacyConfig];
+}
+
+- (void)expireMinutesChanged:(NSPopUpButton *)sender {
+    NSInteger val = sender.indexOfSelectedItem + 1;
+    gClipboardAutoExpireMinutes = MAX(1, MIN(60, val));
+    [self updatePrivacyControlsState];
+    [self emitPrivacyConfig];
+}
+
+- (void)enableCheckboxChanged:(NSButton *)sender {
+    if (!gClipboardEnabled) {
+        sender.state = NSControlStateValueOff;
+        [self showRiskConfirmOverlay];
+    } else {
+        gClipboardEnabled = NO;
+        [gClipboardHistoryItems removeAllObjects];
+        [_historyItems removeAllObjects];
+        [_filteredItems removeAllObjects];
+        [self updatePrivacyControlsState];
+        [self updateDisabledOverlayVisibility];
+        [self updateCategoryLabels];
+        [_tableView reloadData];
+        [self updatePreviewForIndex:-1];
+        [self emitPrivacyConfig];
+    }
+}
+
+- (void)showRiskConfirmOverlay {
+    if (_riskOverlayView) {
+        [_riskOverlayView removeFromSuperview];
+        _riskOverlayView = nil;
+    }
+
+    NSRect bounds = self.bounds;
+    _riskOverlayView = [[NSView alloc] initWithFrame:bounds];
+    _riskOverlayView.wantsLayer = YES;
+    _riskOverlayView.layer.cornerRadius = 14.0;
+    _riskOverlayView.layer.masksToBounds = YES;
+    _riskOverlayView.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.65] CGColor];
+
+    CGFloat cardW = 420.0;
+    CGFloat cardH = 200.0;
+    NSView *card = [[NSView alloc] initWithFrame:NSMakeRect((bounds.size.width - cardW) / 2.0, (bounds.size.height - cardH) / 2.0, cardW, cardH)];
+    card.wantsLayer = YES;
+    card.layer.cornerRadius = 12.0;
+    card.layer.borderWidth = 1.0;
+    if (AppTheme.currentTheme.isDark) {
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.19 alpha:0.98] CGColor];
+        card.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.18] CGColor];
+    } else {
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.98 green:0.98 blue:0.99 alpha:0.98] CGColor];
+        card.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.15] CGColor];
+    }
+
+    NSTextField *warnIcon = [[NSTextField alloc] initWithFrame:NSMakeRect((cardW - 36) / 2.0, cardH - 48, 36, 32)];
+    warnIcon.bezeled = NO;
+    warnIcon.drawsBackground = NO;
+    warnIcon.editable = NO;
+    warnIcon.alignment = NSTextAlignmentCenter;
+    warnIcon.font = [NSFont systemFontOfSize:24];
+    warnIcon.stringValue = @"⚠️";
+    [card addSubview:warnIcon];
+
+    NSTextField *titleLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(20, cardH - 78, cardW - 40, 24)];
+    titleLabel.bezeled = NO;
+    titleLabel.drawsBackground = NO;
+    titleLabel.editable = NO;
+    titleLabel.alignment = NSTextAlignmentCenter;
+    titleLabel.font = [NSFont systemFontOfSize:14.5 weight:NSFontWeightBold];
+    titleLabel.textColor = AppTheme.currentTheme.textColor;
+    titleLabel.stringValue = [I18N tr:@"riskConfirmTitle"];
+    [card addSubview:titleLabel];
+
+    NSTextField *descLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(24, cardH - 140, cardW - 48, 54)];
+    descLabel.bezeled = NO;
+    descLabel.drawsBackground = NO;
+    descLabel.editable = NO;
+    descLabel.alignment = NSTextAlignmentCenter;
+    descLabel.font = [NSFont systemFontOfSize:12];
+    descLabel.textColor = AppTheme.currentTheme.secondaryTextColor;
+    descLabel.lineBreakMode = NSLineBreakByWordWrapping;
+    descLabel.maximumNumberOfLines = 4;
+    descLabel.stringValue = [I18N tr:@"riskConfirmDesc"];
+    [card addSubview:descLabel];
+
+    CGFloat btnW = 152.0;
+    CGFloat btnH = 32.0;
+    CGFloat btnSpacing = 14.0;
+    CGFloat btnsStartX = (cardW - (btnW * 2 + btnSpacing)) / 2.0;
+
+    HoverButton *cancelBtn = [[HoverButton alloc] initWithFrame:NSMakeRect(btnsStartX, 16, btnW, btnH)];
+    NSMutableParagraphStyle *cancelStyle = [[NSMutableParagraphStyle alloc] init];
+    cancelStyle.alignment = NSTextAlignmentCenter;
+    cancelBtn.attributedTitle = [[NSAttributedString alloc] initWithString:[I18N tr:@"riskCancelBtn"] attributes:@{
+        NSForegroundColorAttributeName: AppTheme.currentTheme.textColor,
+        NSFontAttributeName: [NSFont systemFontOfSize:12.5 weight:NSFontWeightMedium],
+        NSParagraphStyleAttributeName: cancelStyle
+    }];
+    cancelBtn.wantsLayer = YES;
+    cancelBtn.layer.cornerRadius = 6.0;
+    cancelBtn.layer.borderWidth = 1.0;
+    cancelBtn.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
+    cancelBtn.customNormalBgColor = AppTheme.currentTheme.isDark ? [NSColor colorWithWhite:1.0 alpha:0.08] : [NSColor colorWithWhite:0.0 alpha:0.05];
+    cancelBtn.customHoverColor = AppTheme.currentTheme.buttonHoverColor;
+    cancelBtn.target = self;
+    cancelBtn.action = @selector(dismissRiskConfirmOverlay);
+    [cancelBtn updateAppearance];
+    [card addSubview:cancelBtn];
+
+    HoverButton *confirmBtn = [[HoverButton alloc] initWithFrame:NSMakeRect(btnsStartX + btnW + btnSpacing, 16, btnW, btnH)];
+    NSMutableParagraphStyle *confirmStyle = [[NSMutableParagraphStyle alloc] init];
+    confirmStyle.alignment = NSTextAlignmentCenter;
+    confirmBtn.attributedTitle = [[NSAttributedString alloc] initWithString:[I18N tr:@"riskConfirmBtn"] attributes:@{
+        NSForegroundColorAttributeName: [NSColor whiteColor],
+        NSFontAttributeName: [NSFont systemFontOfSize:12.5 weight:NSFontWeightSemibold],
+        NSParagraphStyleAttributeName: confirmStyle
+    }];
+    confirmBtn.wantsLayer = YES;
+    confirmBtn.layer.cornerRadius = 6.0;
+    confirmBtn.customNormalBgColor = [NSColor colorWithSRGBRed:0.85 green:0.25 blue:0.25 alpha:0.92];
+    confirmBtn.customHoverColor = [NSColor colorWithSRGBRed:0.95 green:0.3 blue:0.3 alpha:1.0];
+    confirmBtn.target = self;
+    confirmBtn.action = @selector(confirmEnableRiskAction);
+    [confirmBtn updateAppearance];
+    [card addSubview:confirmBtn];
+
+    [_riskOverlayView addSubview:card];
+    [self addSubview:_riskOverlayView positioned:NSWindowAbove relativeTo:nil];
+}
+
+- (void)dismissRiskConfirmOverlay {
+    if (_riskOverlayView) {
+        [_riskOverlayView removeFromSuperview];
+        _riskOverlayView = nil;
+    }
+}
+
+- (void)confirmEnableRiskAction {
+    [self dismissRiskConfirmOverlay];
+    gClipboardEnabled = YES;
+    [self updatePrivacyControlsState];
+    [self updateDisabledOverlayVisibility];
+    [self emitPrivacyConfig];
 }
 
 - (void)updateCategoryLabels {
@@ -7331,19 +7777,17 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     NSInteger row = sender.tag;
     if (row >= 0 && row < _filteredItems.count) {
         NSDictionary *item = _filteredItems[row];
-
-        NSString *imgPath = item[@"imagePath"];
-        if (imgPath && [[NSFileManager defaultManager] fileExistsAtPath:imgPath]) {
-            [[NSFileManager defaultManager] removeItemAtPath:imgPath error:nil];
-        }
+        NSString *itemId = item[@"id"];
 
         [_historyItems removeObject:item];
         [_filteredItems removeObjectAtIndex:row];
+        if (gClipboardHistoryItems) {
+            [gClipboardHistoryItems removeObject:item];
+        }
 
-        NSString *home = NSHomeDirectory();
-        NSString *jsonPath = [home stringByAppendingPathComponent:@".mark-suite/clipboard/history.json"];
-        NSData *data = [NSJSONSerialization dataWithJSONObject:_historyItems options:NSJSONWritingPrettyPrinted error:nil];
-        [data writeToFile:jsonPath atomically:YES];
+        if (itemId) {
+            sendEvent(@{ @"event": @"clipboard-delete-item", @"id": itemId });
+        }
 
         [self updateCategoryLabels];
         [_tableView reloadData];
@@ -7485,18 +7929,11 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 - (void)performClearAllHistory {
     [_historyItems removeAllObjects];
     [_filteredItems removeAllObjects];
-
-    NSString *home = NSHomeDirectory();
-    NSString *jsonPath = [home stringByAppendingPathComponent:@".mark-suite/clipboard/history.json"];
-    NSData *emptyData = [@"[]" dataUsingEncoding:NSUTF8StringEncoding];
-    [emptyData writeToFile:jsonPath atomically:YES];
-
-    NSString *imgDir = [home stringByAppendingPathComponent:@".mark-suite/clipboard/images"];
-    NSArray *files = [[NSFileManager defaultManager] contentsOfDirectoryAtPath:imgDir error:nil];
-    for (NSString *f in files) {
-        NSString *fp = [imgDir stringByAppendingPathComponent:f];
-        [[NSFileManager defaultManager] removeItemAtPath:fp error:nil];
+    if (gClipboardHistoryItems) {
+        [gClipboardHistoryItems removeAllObjects];
     }
+
+    sendEvent(@{ @"event": @"clipboard-clear-history" });
 
     [self updateCategoryLabels];
     [_tableView reloadData];
@@ -7621,6 +8058,8 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
         [pb setString:text forType:NSPasteboardTypeString];
     }
 
+    sendEvent(@{ @"event": @"clipboard_copied", @"item": item });
+
     // Visual feedback
     NSMutableParagraphStyle *copiedStyle = [[NSMutableParagraphStyle alloc] init];
     copiedStyle.alignment = NSTextAlignmentCenter;
@@ -7656,6 +8095,10 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
         return YES;
     }
     if (commandSelector == @selector(insertNewline:)) {
+        if (_riskOverlayView) {
+            [self confirmEnableRiskAction];
+            return YES;
+        }
         if (_confirmOverlayView) {
             [self confirmClearAllHistoryAction];
             return YES;
@@ -7664,6 +8107,10 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
         return YES;
     }
     if (commandSelector == @selector(cancelOperation:)) {
+        if (_riskOverlayView) {
+            [self dismissRiskConfirmOverlay];
+            return YES;
+        }
         if (_confirmOverlayView) {
             [self dismissClearConfirmOverlay];
             return YES;
@@ -7701,19 +8148,27 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
         }
         return;
     } else if (event.keyCode == 53) {
+        if (_riskOverlayView) {
+            [self dismissRiskConfirmOverlay];
+            return;
+        }
         if (_confirmOverlayView) {
             [self dismissClearConfirmOverlay];
             return;
         }
         [self closeAction];
     } else if (event.keyCode == 36) {
+        if (_riskOverlayView) {
+            [self confirmEnableRiskAction];
+            return;
+        }
         if (_confirmOverlayView) {
             [self confirmClearAllHistoryAction];
             return;
         }
         [self copySelectedAction];
     } else if ([event.charactersIgnoringModifiers isEqualToString:@"p"] || [event.charactersIgnoringModifiers isEqualToString:@"P"]) {
-        if (_confirmOverlayView) return;
+        if (_riskOverlayView || _confirmOverlayView) return;
         [self pinSelectedAction];
     } else {
         [super keyDown:event];
@@ -7744,7 +8199,7 @@ static void toggleClipboardPanel(void) {
         }
 
         CGFloat winW = 760.0;
-        CGFloat winH = 510.0;
+        CGFloat winH = 544.0;
         NSRect screenFrame = screen.visibleFrame;
         CGFloat x = screenFrame.origin.x + (screenFrame.size.width - winW) / 2.0;
         CGFloat y = screenFrame.origin.y + (screenFrame.size.height - winH) / 2.0;
@@ -7800,6 +8255,39 @@ static void closeAllPins(void) {
     });
 }
 
+static void applyClipboardSyncPayload(NSDictionary *dict, BOOL togglePanel) {
+    dispatch_async(dispatch_get_main_queue(), ^{
+        if (!gClipboardHistoryItems) {
+            gClipboardHistoryItems = [NSMutableArray array];
+        }
+        NSDictionary *cfg = dict[@"clipboardConfig"];
+        if ([cfg isKindOfClass:[NSDictionary class]]) {
+            if (cfg[@"enabled"]) {
+                gClipboardEnabled = [cfg[@"enabled"] boolValue];
+            }
+            if (cfg[@"autoClearEnabled"]) {
+                gClipboardAutoClearEnabled = [cfg[@"autoClearEnabled"] boolValue];
+            }
+            if (cfg[@"autoExpireEnabled"]) {
+                gClipboardAutoExpireEnabled = [cfg[@"autoExpireEnabled"] boolValue];
+            }
+            if (cfg[@"autoExpireMinutes"]) {
+                gClipboardAutoExpireMinutes = MAX(1, MIN(60, [cfg[@"autoExpireMinutes"] integerValue]));
+            }
+        }
+        NSArray *history = dict[@"history"];
+        [gClipboardHistoryItems removeAllObjects];
+        if (gClipboardEnabled && [history isKindOfClass:[NSArray class]]) {
+            [gClipboardHistoryItems addObjectsFromArray:history];
+        }
+        if (togglePanel) {
+            toggleClipboardPanel();
+        } else if (gClipboardPanel && gClipboardPanel.isVisible && gClipboardPanel.contentV) {
+            [gClipboardPanel.contentV syncWithMemory];
+        }
+    });
+}
+
 static void processLine(NSString *line) {
     if (!line || line.length == 0) return;
     NSData *data = [line dataUsingEncoding:NSUTF8StringEncoding];
@@ -7832,7 +8320,9 @@ static void processLine(NSString *line) {
             }
         });
     } else if ([action isEqualToString:@"clipboard"]) {
-        toggleClipboardPanel();
+        applyClipboardSyncPayload(dict, YES);
+    } else if ([action isEqualToString:@"clipboard-sync"]) {
+        applyClipboardSyncPayload(dict, NO);
     } else if ([action isEqualToString:@"theme"]) {
         sendEvent(@{ @"event": @"theme-applied", @"theme": AppTheme.currentTheme.name, @"lang": I18N.currentLanguage });
     } else if ([action isEqualToString:@"close"]) {

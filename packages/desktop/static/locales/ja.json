@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "クリップボード履歴（プライバシー）",
+        "enable": "クリップボード履歴を有効にする",
+        "enableNotes": "プライバシー保護のため既定では無効。保存テキストは暗号化されます",
+        "autoClear": "終了時にクリップボード履歴を消去（または無効化時）",
+        "autoExpire": "期限切れのクリップボード履歴を自動削除",
+        "autoExpireMinutes": "指定分数を超えた履歴を削除",
+        "minutesUnit": "分",
+        "riskConfirmTitle": "プライバシーリスク警告",
+        "riskConfirmMessage": "クリップボードにはパスワードや個人情報が含まれることがあり、記録には漏洩リスクが伴います。テキストはローカルで暗号化保存されます。有効にしますか？",
+        "riskConfirmOk": "有効にする",
+        "riskConfirmCancel": "キャンセル"
       }
     },
     "editor": {

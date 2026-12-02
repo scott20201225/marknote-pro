@@ -1,5 +1,12 @@
 export type ClipboardContentType = 'text' | 'image' | 'code' | 'html'
 
+export interface ClipboardPrivacyConfig {
+  enabled: boolean
+  autoClearEnabled: boolean
+  autoExpireEnabled: boolean
+  autoExpireMinutes: number
+}
+
 export interface ClipboardItemRecord {
   id: string
   type: ClipboardContentType

@@ -393,6 +393,28 @@
     "maximum": 60,
     "default": 5
   },
+  "clipboardHistoryEnabled": {
+    "description": "Clipboard--Whether clipboard history monitoring and storage is enabled.",
+    "type": "boolean",
+    "default": false
+  },
+  "clipboardAutoClearEnabled": {
+    "description": "Clipboard--Whether to automatically clear clipboard history and screenshots on quit.",
+    "type": "boolean",
+    "default": true
+  },
+  "clipboardAutoExpireEnabled": {
+    "description": "Clipboard--Whether to automatically clean clipboard history items older than N minutes.",
+    "type": "boolean",
+    "default": true
+  },
+  "clipboardAutoExpireMinutes": {
+    "description": "Clipboard--Auto clean clipboard history older than N minutes (1-60).",
+    "type": "integer",
+    "minimum": 1,
+    "maximum": 60,
+    "default": 10
+  },
   "watcherUsePolling": {
     "description": "Watcher--Whether to use polling. Polling may leads to high CPU utilization but is necessary to watch files over a network.--internal",
     "type": "boolean",

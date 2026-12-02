@@ -783,6 +783,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "剪贴板历史（隐私设置）",
+        "enable": "开启剪贴板历史",
+        "enableNotes": "默认关闭；剪贴板可能含敏感信息，开启后本地加密存储",
+        "autoClear": "程序关闭清空剪切板历史（或关闭功能开关时）",
+        "autoExpire": "自动清理过期剪贴历史",
+        "autoExpireMinutes": "清理超过指定分钟数的剪贴历史",
+        "minutesUnit": "分钟",
+        "riskConfirmTitle": "隐私风险提示",
+        "riskConfirmMessage": "剪贴板内容常包含密码、验证码或敏感截图，持续记录存在隐私泄露风险。开启后文本将在本地加密存储，确定开启吗？",
+        "riskConfirmOk": "确认开启",
+        "riskConfirmCancel": "暂不开启"
       }
     },
     "editor": {

@@ -599,6 +599,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "剪貼簿歷史（隱私設定）",
+        "enable": "開啟剪貼簿歷史",
+        "enableNotes": "預設關閉；剪貼簿可能含敏感資訊，開啟後本地加密儲存",
+        "autoClear": "程式關閉清空剪貼簿歷史（或關閉功能開關時）",
+        "autoExpire": "自動清理過期剪貼歷史",
+        "autoExpireMinutes": "清理超過指定分鐘數的剪貼歷史",
+        "minutesUnit": "分鐘",
+        "riskConfirmTitle": "隱私風險提示",
+        "riskConfirmMessage": "剪貼簿內容常包含密碼、驗證碼或敏感截圖，持續記錄存在隱私外洩風險。開啟後文字將於本地加密儲存，確定開啟嗎？",
+        "riskConfirmOk": "確認開啟",
+        "riskConfirmCancel": "暫不開啟"
       }
     },
     "editor": {

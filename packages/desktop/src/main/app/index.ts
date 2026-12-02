@@ -32,6 +32,7 @@ import { isKdbxFile, openKdbxFile } from '../kdbx'
 import { isPdfFile } from '../pdf'
 import { zoomIn, zoomOut } from '../windows/utils'
 import { setLanguage } from '../i18n'
+import { getClipboardService } from '../clipboard'
 import { getNativeThemeSource, isDarkApplicationTheme } from './nativeTheme'
 import type Accessor from './accessor'
 import type WindowManager from './windowManager'
@@ -248,6 +249,9 @@ class App {
     if (language) {
       setLanguage(language)
     }
+
+    // Initialize clipboard service with user preferences (defaults to disabled + clears legacy records/screenshots on startup)
+    void getClipboardService().initializeWithPreferences(preferences)
 
     if (args._.length) {
       for (const pathname of args._) {

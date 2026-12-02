@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Historial del portapapeles (Privacidad)",
+        "enable": "Activar historial del portapapeles",
+        "enableNotes": "Desactivado por defecto por seguridad; el texto se cifra localmente",
+        "autoClear": "Limpiar historial del portapapeles al salir (o al desactivar)",
+        "autoExpire": "Limpiar automáticamente historial expirado",
+        "autoExpireMinutes": "Limpiar elementos con más de",
+        "minutesUnit": "min",
+        "riskConfirmTitle": "Aviso de riesgo de privacidad",
+        "riskConfirmMessage": "El portapapeles suele guardar contraseñas o capturas sensibles, lo que implica riesgos de privacidad. El texto se cifrará localmente. ¿Desea activarlo?",
+        "riskConfirmOk": "Activar",
+        "riskConfirmCancel": "Cancelar"
       }
     },
     "editor": {

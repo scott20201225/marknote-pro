@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Cronologia appunti (Privacy)",
+        "enable": "Attiva cronologia appunti",
+        "enableNotes": "Disattivata per sicurezza; il testo salvato è crittografato localmente",
+        "autoClear": "Cancella cronologia appunti alla chiusura (o alla disattivazione)",
+        "autoExpire": "Pulisci automaticamente gli elementi scaduti",
+        "autoExpireMinutes": "Pulisci elementi più vecchi di",
+        "minutesUnit": "min",
+        "riskConfirmTitle": "Avviso sul rischio privacy",
+        "riskConfirmMessage": "Gli appunti contengono spesso password o screenshot sensibili, con rischi per la privacy. Il testo viene crittografato localmente. Attivare comunque?",
+        "riskConfirmOk": "Attiva",
+        "riskConfirmCancel": "Annulla"
       }
     },
     "editor": {

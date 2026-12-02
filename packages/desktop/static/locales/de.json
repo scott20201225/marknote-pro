@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Zwischenablage-Verlauf (Datenschutz)",
+        "enable": "Zwischenablage-Verlauf aktivieren",
+        "enableNotes": "Aus Datenschutzgründen standardmäßig aus; Text wird lokal verschlüsselt",
+        "autoClear": "Zwischenablage-Verlauf beim Beenden leeren (oder beim Deaktivieren)",
+        "autoExpire": "Abgelaufene Einträge automatisch bereinigen",
+        "autoExpireMinutes": "Einträge älter als Minuten bereinigen",
+        "minutesUnit": "Min.",
+        "riskConfirmTitle": "Datenschutz-Risikohinweis",
+        "riskConfirmMessage": "Die Zwischenablage enthält häufig Passwörter oder vertrauliche Daten. Das Aufzeichnen birgt Datenschutzrisiken. Texte werden lokal verschlüsselt. Trotzdem aktivieren?",
+        "riskConfirmOk": "Aktivieren",
+        "riskConfirmCancel": "Abbrechen"
       }
     },
     "editor": {

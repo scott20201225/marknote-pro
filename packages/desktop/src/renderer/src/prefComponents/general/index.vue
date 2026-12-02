@@ -126,6 +126,43 @@
     <compound>
       <template #head>
         <h6 class="title">
+          {{ t('preferences.general.clipboard.title') }}
+        </h6>
+      </template>
+      <template #children>
+        <bool
+          :key="`clipboard-enable-${clipboardSwitchVersion}`"
+          :description="t('preferences.general.clipboard.enable')"
+          :notes="t('preferences.general.clipboard.enableNotes')"
+          :bool="clipboardHistoryEnabled"
+          :on-change="onClipboardEnabledChange"
+        />
+        <bool
+          :description="t('preferences.general.clipboard.autoClear')"
+          :bool="clipboardAutoClearEnabled"
+          :on-change="(value) => onSelectChange('clipboardAutoClearEnabled', value)"
+        />
+        <bool
+          :description="t('preferences.general.clipboard.autoExpire')"
+          :bool="clipboardAutoExpireEnabled"
+          :on-change="(value) => onSelectChange('clipboardAutoExpireEnabled', value)"
+        />
+        <range
+          :description="t('preferences.general.clipboard.autoExpireMinutes')"
+          :value="clipboardAutoExpireMinutes"
+          :min="1"
+          :max="60"
+          :unit="t('preferences.general.clipboard.minutesUnit')"
+          :step="1"
+          :disable="!clipboardAutoExpireEnabled"
+          :on-change="(value) => onSelectChange('clipboardAutoExpireMinutes', value)"
+        />
+      </template>
+    </compound>
+
+    <compound>
+      <template #head>
+        <h6 class="title">
           {{ t('preferences.general.misc.title') }}
         </h6>
       </template>
@@ -142,8 +179,10 @@
 </template>
 
 <script setup lang="ts">
+import { ref } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { ElMessageBox } from 'element-plus'
 import { usePreferencesStore } from '@/store/preferences'
 import type { PreferencesState } from '@/store/preferences'
 import Compound from '../common/compound/index.vue'
@@ -177,11 +216,38 @@ const {
   fileSortBy,
   fileSortOrder,
   language,
-  openedFilesInSidebar
+  openedFilesInSidebar,
+  clipboardHistoryEnabled,
+  clipboardAutoClearEnabled,
+  clipboardAutoExpireEnabled,
+  clipboardAutoExpireMinutes
 } = storeToRefs(preferenceStore)
+
+const clipboardSwitchVersion = ref(0)
 
 const onSelectChange = (type: keyof PreferencesState, value: unknown): void => {
   preferenceStore.SET_SINGLE_PREFERENCE({ type, value })
+}
+
+const onClipboardEnabledChange = async (value: boolean): Promise<void> => {
+  if (value && !clipboardHistoryEnabled.value) {
+    try {
+      await ElMessageBox.confirm(
+        t('preferences.general.clipboard.riskConfirmMessage'),
+        t('preferences.general.clipboard.riskConfirmTitle'),
+        {
+          confirmButtonText: t('preferences.general.clipboard.riskConfirmOk'),
+          cancelButtonText: t('preferences.general.clipboard.riskConfirmCancel'),
+          type: 'warning'
+        }
+      )
+      onSelectChange('clipboardHistoryEnabled', true)
+    } catch {
+      clipboardSwitchVersion.value++
+    }
+    return
+  }
+  onSelectChange('clipboardHistoryEnabled', value)
 }
 
 const selectDefaultDirectoryToOpen = (): void => {

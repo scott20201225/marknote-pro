@@ -1,6 +1,9 @@
 import path from 'path'
+import fs from 'fs'
 import { app, BrowserWindow, screen, nativeTheme } from 'electron'
 import log from 'electron-log'
+import { isDarkThemeId } from '../../common/theme'
+import { onInternalChannel } from '../utils/internalIpc'
 import { getClipboardService } from '../clipboard'
 import { isOsx } from '../config'
 
@@ -18,13 +21,49 @@ export class ClipboardModalWindow {
   constructor() {
     // Pure lazy loading: do not eagerly create floating window at application startup,
     // which interferes with macOS keyWindow activation and text input context.
+    onInternalChannel('broadcast-preferences-changed', (change: Record<string, unknown>) => {
+      if (!this._win || this._win.isDestroyed() || !change) return
+      if ('theme' in change || 'followSystemTheme' in change || 'language' in change) {
+        const { theme, lang } = this._getAppAppearance()
+        this._win.webContents.send('mt::user-preference', { theme, language: lang })
+      }
+    })
+    nativeTheme.on('updated', () => {
+      if (!this._win || this._win.isDestroyed()) return
+      const { theme, lang } = this._getAppAppearance()
+      this._win.webContents.send('mt::user-preference', { theme, language: lang })
+    })
+  }
+
+  private _getAppAppearance(): { theme: string; isDark: boolean; lang: string } {
+    let theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
+    let lang = 'zh-CN'
+    try {
+      const prefFile = path.join(app.getPath('userData'), 'preferences.json')
+      if (fs.existsSync(prefFile)) {
+        const data = JSON.parse(fs.readFileSync(prefFile, 'utf-8'))
+        if (typeof data.language === 'string' && data.language) {
+          lang = data.language
+        }
+        if (data.followSystemTheme) {
+          theme = nativeTheme.shouldUseDarkColors
+            ? data.darkModeTheme || 'dark'
+            : data.lightModeTheme || 'light'
+        } else if (typeof data.theme === 'string' && data.theme) {
+          theme = data.theme
+        }
+      }
+    } catch (err) {
+      log.warn('[ClipboardModal] Failed to read preferences.json:', err as Error)
+    }
+    return { theme, isDark: isDarkThemeId(theme), lang }
   }
 
   private _createWindow(initialBounds?: { x: number; y: number; width: number; height: number }): void {
     if (!app.isReady()) return
 
-    const winWidth = 740
-    const winHeight = 500
+    const winWidth = 760
+    const winHeight = 544
 
     let initX: number
     let initY: number
@@ -89,7 +128,9 @@ export class ClipboardModalWindow {
     try {
       url.searchParams.set('udp', app.getPath('userData'))
     } catch {}
-    url.searchParams.set('theme', nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+    const { theme, lang } = this._getAppAppearance()
+    url.searchParams.set('theme', theme)
+    url.searchParams.set('lang', lang)
     url.hash = '/clipboard'
 
     this._win.loadURL(url.toString())
@@ -116,8 +157,8 @@ export class ClipboardModalWindow {
     const currentDisplay = screen.getDisplayNearestPoint(cursorPoint)
     const { x: dispX, y: dispY, width: dispW, height: dispH } = currentDisplay.workArea
 
-    const winWidth = 740
-    const winHeight = 500
+    const winWidth = 760
+    const winHeight = 544
     const posX = Math.round(dispX + (dispW - winWidth) / 2)
     const posY = Math.round(dispY + (dispH - winHeight) / 2)
 
@@ -135,12 +176,15 @@ export class ClipboardModalWindow {
         : null
     this._wasMarkNoteActive = activeDisplay !== null && activeDisplay.id === currentDisplay.id
 
-    // Immediately poll clipboard so latest system/Lark screenshot or copy is caught instantly!
+    // Immediately poll clipboard only when clipboard history is enabled
     const clipboardService = getClipboardService()
-    try {
-      await clipboardService.checkClipboardNow()
-    } catch (err) {
-      log.warn('[ClipboardModal] checkClipboardNow error:', err as Error)
+    const config = clipboardService.getConfig()
+    if (config.enabled) {
+      try {
+        await clipboardService.checkClipboardNow()
+      } catch (err) {
+        log.warn('[ClipboardModal] checkClipboardNow error:', err as Error)
+      }
     }
 
     // Safety: ensure history modal never stays in full-screen state
@@ -170,9 +214,12 @@ export class ClipboardModalWindow {
       this._win.webContents?.focus()
     }
 
+    const { isDark, lang } = this._getAppAppearance()
     this._win.webContents.send('mt::clipboard-modal-show', {
       history: clipboardService.history,
-      isDark: nativeTheme.shouldUseDarkColors
+      config,
+      isDark,
+      lang
     })
   }
 

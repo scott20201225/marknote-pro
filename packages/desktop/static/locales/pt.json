@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Histórico da área de transferência (Privacidade)",
+        "enable": "Ativar histórico da área de transferência",
+        "enableNotes": "Desativado por padrão por segurança; texto criptografado localmente",
+        "autoClear": "Limpar histórico da área de transferência ao sair (ou ao desativar)",
+        "autoExpire": "Limpar automaticamente itens expirados",
+        "autoExpireMinutes": "Limpar itens mais antigos que",
+        "minutesUnit": "min",
+        "riskConfirmTitle": "Aviso de risco de privacidade",
+        "riskConfirmMessage": "A área de transferência costuma guardar senhas ou capturas sensíveis, trazendo riscos de privacidade. O texto é criptografado localmente. Ativar?",
+        "riskConfirmOk": "Ativar",
+        "riskConfirmCancel": "Cancelar"
       }
     },
     "editor": {

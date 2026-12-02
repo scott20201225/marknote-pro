@@ -566,6 +566,19 @@
           "portuguese": "Português",
           "turkish": "Türkçe"
         }
+      },
+      "clipboard": {
+        "title": "Historique du presse-papiers (Confidentialité)",
+        "enable": "Activer l’historique du presse-papiers",
+        "enableNotes": "Désactivé par défaut par sécurité ; le texte est chiffré localement",
+        "autoClear": "Effacer l’historique du presse-papiers à la fermeture (ou à la désactivation)",
+        "autoExpire": "Nettoyer automatiquement l’historique expiré",
+        "autoExpireMinutes": "Nettoyer les éléments plus anciens que",
+        "minutesUnit": "min",
+        "riskConfirmTitle": "Avertissement de confidentialité",
+        "riskConfirmMessage": "Le presse-papiers contient fréquemment des mots de passe ou captures sensibles, présentant un risque de fuite. Le texte sera chiffré localement. Activer ?",
+        "riskConfirmOk": "Activer",
+        "riskConfirmCancel": "Annuler"
       }
     },
     "editor": {

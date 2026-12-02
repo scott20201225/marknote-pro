@@ -46,6 +46,15 @@
 
     <!-- Main Content Area -->
     <div class="modal-body">
+      <div v-if="!clipboardConfig.enabled" class="disabled-overlay">
+        <div class="disabled-card">
+          <div class="disabled-icon">🔒</div>
+          <div class="disabled-title">{{ tr('disabledTitle') }}</div>
+          <div class="disabled-desc">{{ tr('disabledDesc') }}</div>
+          <div class="disabled-hint">↘ {{ tr('disabledBottomRightHint') }}</div>
+        </div>
+      </div>
+
       <!-- Left List Column -->
       <div ref="listRef" class="list-column">
         <div v-if="filteredItems.length === 0" class="empty-hint">
@@ -160,14 +169,86 @@
       </div>
     </div>
 
-    <!-- Footer Shortcuts Bar -->
+    <!-- Footer Shortcuts & Privacy Controls Bar -->
     <div class="footer-bar">
-      <div class="shortcut-tip"><kbd>↑</kbd><kbd>↓</kbd> {{ tr('navTip') }}</div>
-      <div class="shortcut-tip"><kbd>↵</kbd> {{ tr('copyAndExit') }}</div>
-      <div v-if="selectedItem?.type === 'image'" class="shortcut-tip"><kbd>P</kbd> {{ tr('pinTip') }}</div>
-      <div class="shortcut-tip"><kbd>Esc</kbd> {{ tr('exit') }}</div>
-      <div class="footer-right">
-        <button class="clear-all-link" @click="clearAllHistory">{{ tr('clearAll') }}</button>
+      <div class="footer-row footer-row-top">
+        <div class="footer-shortcuts">
+          <div class="shortcut-tip"><kbd>↑</kbd><kbd>↓</kbd> {{ tr('navTip') }}</div>
+          <div class="shortcut-tip"><kbd>↵</kbd> {{ tr('copyAndExit') }}</div>
+          <div v-if="selectedItem?.type === 'image'" class="shortcut-tip"><kbd>P</kbd> {{ tr('pinTip') }}</div>
+          <div class="shortcut-tip"><kbd>Esc</kbd> {{ tr('exit') }}</div>
+        </div>
+        <div class="footer-right">
+          <button
+            class="clear-all-link"
+            :disabled="!clipboardConfig.enabled && items.length === 0"
+            @click="clearAllHistory"
+          >
+            {{ tr('clearAll') }}
+          </button>
+        </div>
+      </div>
+
+      <div class="footer-row footer-row-bottom">
+        <div class="privacy-controls-left">
+          <label class="privacy-checkbox-label" :title="tr('autoClearTip')">
+            <input
+              type="checkbox"
+              :checked="clipboardConfig.autoClearEnabled"
+              @change="onAutoClearChange($event)"
+            />
+            <span>{{ tr('autoClearLabel') }}</span>
+          </label>
+
+          <div class="privacy-expire-group">
+            <label class="privacy-checkbox-label">
+              <input
+                type="checkbox"
+                :checked="clipboardConfig.autoExpireEnabled"
+                @change="onAutoExpireChange($event)"
+              />
+              <span>{{ tr('autoExpirePrefix') }}</span>
+            </label>
+            <select
+              class="expire-minutes-select"
+              :value="clipboardConfig.autoExpireMinutes"
+              :disabled="!clipboardConfig.autoExpireEnabled"
+              @change="onExpireMinutesChange($event)"
+            >
+              <option v-for="m in 60" :key="m" :value="m">{{ m }}</option>
+            </select>
+            <span class="expire-suffix">{{ tr('autoExpireSuffix') }}</span>
+          </div>
+        </div>
+
+        <div class="privacy-switch-wrap">
+          <label
+            :class="['privacy-checkbox-label', 'privacy-enable-checkbox', { enabled: clipboardConfig.enabled }]"
+            :title="clipboardConfig.enabled ? tr('clickToDisable') : tr('clickToEnable')"
+          >
+            <input
+              type="checkbox"
+              :checked="clipboardConfig.enabled"
+              @click.prevent="onToggleEnabledClick"
+            />
+            <span>{{ tr('enableClipboardHistory') }}</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <!-- Risk Warning Confirmation Dialog when Enabling Clipboard History -->
+    <div v-if="showRiskConfirm" class="risk-dialog-backdrop" @click.self="cancelEnableRisk">
+      <div class="risk-dialog-card">
+        <div class="risk-dialog-header">
+          <span class="risk-dialog-icon">⚠️</span>
+          <span class="risk-dialog-title">{{ tr('riskConfirmTitle') }}</span>
+        </div>
+        <div class="risk-dialog-body">{{ tr('riskConfirmMessage') }}</div>
+        <div class="risk-dialog-actions">
+          <button class="btn btn-secondary" @click="cancelEnableRisk">{{ tr('riskCancelBtn') }}</button>
+          <button class="btn btn-danger" @click="confirmEnableRisk">{{ tr('riskConfirmBtn') }}</button>
+        </div>
       </div>
     </div>
   </div>
@@ -175,7 +256,7 @@
 
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
-import type { ClipboardItemRecord } from '@shared/types/clipboard'
+import type { ClipboardItemRecord, ClipboardPrivacyConfig } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
 
 // =============================================================
@@ -209,7 +290,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: '{n}分钟前',
     hoursAgo: '{n}小时前',
     daysAgo: '{n}天前',
-    clipboardText: '剪贴板文本'
+    clipboardText: '剪贴板文本',
+    disabledTitle: '未开启剪贴板历史功能',
+    disabledDesc: '剪贴板常包含密码、验证码或敏感截图，持续记录存在隐私泄露风险，因此默认关闭。开启后文本将本地加密存储，并支持定时与退出自动清理。',
+    disabledBottomRightHint: '请在右下角勾选「开启剪贴板历史」',
+    autoClearLabel: '程序关闭清空剪切板历史',
+    autoClearTip: '退出应用或关闭开关时自动清空全部剪贴板历史与截图',
+    autoExpirePrefix: '清理超过',
+    autoExpireSuffix: '分钟的剪切历史',
+    enableClipboardHistory: '开启剪贴板历史',
+    statusDisabled: '未开启',
+    statusEnabled: '已开启',
+    toggleOff: '关闭',
+    toggleOn: '开启',
+    clickToEnable: '点击开启剪贴板历史',
+    clickToDisable: '点击关闭剪贴板历史并清空记录',
+    riskConfirmTitle: '隐私风险提示',
+    riskConfirmMessage: '剪贴板内容常包含密码、验证码、账号或敏感截图，持续记录存在隐私泄露风险。开启后文本将在本地加密存储，您也可随时关闭该功能或使用自动清理。确认开启吗？',
+    riskCancelBtn: '暂不开启',
+    riskConfirmBtn: '确认开启'
   },
   'zh-TW': {
     searchPlaceholder: '搜尋歷史記錄... (↑↓ 選擇, ↵ 複製, P 釘在桌面, Esc 退出)',
@@ -238,7 +337,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: '{n}分鐘前',
     hoursAgo: '{n}小時前',
     daysAgo: '{n}天前',
-    clipboardText: '剪貼簿文字'
+    clipboardText: '剪貼簿文字',
+    disabledTitle: '未開啟剪貼簿歷史功能',
+    disabledDesc: '剪貼簿常包含密碼、驗證碼或敏感截圖，持續記錄存在隱私外洩風險，因此預設關閉。開啟後文字將於本地加密儲存，並支援定時與結束時自動清理。',
+    disabledBottomRightHint: '請在右下角勾選「開啟剪貼簿歷史」',
+    autoClearLabel: '程式關閉清空剪貼簿歷史',
+    autoClearTip: '結束應用或關閉開關時自動清空全部剪貼簿歷史與截圖',
+    autoExpirePrefix: '清理超過',
+    autoExpireSuffix: '分鐘的剪貼歷史',
+    enableClipboardHistory: '開啟剪貼簿歷史',
+    statusDisabled: '未開啟',
+    statusEnabled: '已開啟',
+    toggleOff: '關閉',
+    toggleOn: '開啟',
+    clickToEnable: '點擊開啟剪貼簿歷史',
+    clickToDisable: '點擊關閉剪貼簿歷史並清空記錄',
+    riskConfirmTitle: '隱私風險提示',
+    riskConfirmMessage: '剪貼簿內容常包含密碼、驗證碼、帳號或敏感截圖，持續記錄存在隱私外洩風險。開啟後文字將於本地加密儲存，您也可隨時關閉此功能或使用自動清理。確認開啟嗎？',
+    riskCancelBtn: '暫不開啟',
+    riskConfirmBtn: '確認開啟'
   },
   en: {
     searchPlaceholder: 'Search history... (↑↓ Navigate, ↵ Copy, P Pin, Esc Close)',
@@ -267,7 +384,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: '{n}m ago',
     hoursAgo: '{n}h ago',
     daysAgo: '{n}d ago',
-    clipboardText: 'Clipboard Text'
+    clipboardText: 'Clipboard Text',
+    disabledTitle: 'Clipboard History Is Disabled',
+    disabledDesc: 'Copied content often contains passwords, verification codes, or sensitive screenshots, so clipboard history is disabled by default to protect your privacy. When enabled, text is encrypted locally with automatic cleanup.',
+    disabledBottomRightHint: 'Check "Enable Clipboard History" in the bottom-right corner if needed',
+    autoClearLabel: 'Clear history on quit',
+    autoClearTip: 'Automatically clear all clipboard history and screenshots on quit or disable',
+    autoExpirePrefix: 'Clean older than',
+    autoExpireSuffix: 'min',
+    enableClipboardHistory: 'Enable Clipboard History',
+    statusDisabled: 'Off',
+    statusEnabled: 'On',
+    toggleOff: 'Off',
+    toggleOn: 'On',
+    clickToEnable: 'Enable clipboard history',
+    clickToDisable: 'Disable clipboard history and clear records',
+    riskConfirmTitle: 'Privacy Risk Warning',
+    riskConfirmMessage: 'Clipboard items frequently contain passwords, verification codes, or sensitive screenshots. Recording them carries privacy risks. Stored text is encrypted locally, and you can turn it off anytime. Enable anyway?',
+    riskCancelBtn: 'Not Now',
+    riskConfirmBtn: 'Enable'
   },
   ja: {
     searchPlaceholder: '履歴を検索... (↑↓ 選択, ↵ コピー, P ピン留め, Esc 閉じる)',
@@ -296,7 +431,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: '{n}分前',
     hoursAgo: '{n}時間前',
     daysAgo: '{n}日前',
-    clipboardText: 'クリップボードテキスト'
+    clipboardText: 'クリップボードテキスト',
+    disabledTitle: 'クリップボード履歴は無効です',
+    disabledDesc: 'コピー内容にはパスワードや認証コード、機密画像が含まれる場合があるため、既定では無効になっています。有効時はローカルで暗号化保存され、自動削除も利用できます。',
+    disabledBottomRightHint: '右下の「クリップボード履歴を有効にする」にチェックを入れてください',
+    autoClearLabel: '終了時に履歴を消去',
+    autoClearTip: '終了時または無効化時にすべての履歴とスクリーンショットを消去します',
+    autoExpirePrefix: '経過時間',
+    autoExpireSuffix: '分超を削除',
+    enableClipboardHistory: 'クリップボード履歴を有効にする',
+    statusDisabled: '無効',
+    statusEnabled: '有効',
+    toggleOff: 'オフ',
+    toggleOn: 'オン',
+    clickToEnable: 'クリップボード履歴を有効にする',
+    clickToDisable: '無効化して履歴を消去',
+    riskConfirmTitle: 'プライバシーリスク警告',
+    riskConfirmMessage: 'クリップボードにはパスワードや個人情報が含まれることがあり、記録には漏洩リスクが伴います。テキストはローカルで暗号化保存され、いつでも無効化できます。有効にしますか？',
+    riskCancelBtn: 'キャンセル',
+    riskConfirmBtn: '有効にする'
   },
   ko: {
     searchPlaceholder: '기록 검색... (↑↓ 탐색, ↵ 복사, P 데스크톱 핀, Esc 닫기)',
@@ -325,7 +478,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: '{n}분 전',
     hoursAgo: '{n}시간 전',
     daysAgo: '{n}일 전',
-    clipboardText: '클립보드 텍스트'
+    clipboardText: '클립보드 텍스트',
+    disabledTitle: '클립보드 기록 기능이 꺼져 있습니다',
+    disabledDesc: '클립보드에는 비밀번호, 인증코드, 민감한 스크린샷이 포함될 수 있어 개인정보 유출 위험을 막기 위해 기본적으로 꺼져 있습니다. 켜면 로컬에 암호화되어 저장됩니다.',
+    disabledBottomRightHint: '오른쪽 아래의 "클립보드 기록 켜기"를 체크하세요',
+    autoClearLabel: '종료 시 기록 비우기',
+    autoClearTip: '앱 종료 또는 기능 끄기 시 기록과 스크린샷을 모두 삭제합니다',
+    autoExpirePrefix: '경과',
+    autoExpireSuffix: '분 초과 항목 삭제',
+    enableClipboardHistory: '클립보드 기록 켜기',
+    statusDisabled: '꺼짐',
+    statusEnabled: '켜짐',
+    toggleOff: '끄기',
+    toggleOn: '켜기',
+    clickToEnable: '클립보드 기록 켜기',
+    clickToDisable: '클립보드 기록 끄기 및 기록 삭제',
+    riskConfirmTitle: '개인정보 위험 경고',
+    riskConfirmMessage: '클립보드에는 비밀번호나 개인정보가 자주 포함되어 기록 시 유출 위험이 있습니다. 텍스트는 로컬에 암호화 저장되며 언제든 끌 수 있습니다. 켜시겠습니까?',
+    riskCancelBtn: '취소',
+    riskConfirmBtn: '켜기'
   },
   de: {
     searchPlaceholder: 'Verlauf durchsuchen... (↑↓ Auswählen, ↵ Kopieren, P Anheften, Esc Schließen)',
@@ -354,7 +525,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: 'vor {n}m',
     hoursAgo: 'vor {n}h',
     daysAgo: 'vor {n}d',
-    clipboardText: 'Zwischenablage-Text'
+    clipboardText: 'Zwischenablage-Text',
+    disabledTitle: 'Zwischenablage-Verlauf deaktiviert',
+    disabledDesc: 'Kopierte Inhalte enthalten oft Passwörter, Codes oder sensible Screenshots. Zum Schutz vor Datenlecks ist diese Funktion standardmäßig aus. Bei Aktivierung wird Text lokal verschlüsselt.',
+    disabledBottomRightHint: 'Aktivieren Sie unten rechts „Zwischenablage-Verlauf aktivieren“',
+    autoClearLabel: 'Beim Beenden leeren',
+    autoClearTip: 'Verlauf und Screenshots beim Beenden automatisch löschen',
+    autoExpirePrefix: 'Älter als',
+    autoExpireSuffix: 'Min. löschen',
+    enableClipboardHistory: 'Zwischenablage-Verlauf aktivieren',
+    statusDisabled: 'Aus',
+    statusEnabled: 'An',
+    toggleOff: 'Aus',
+    toggleOn: 'An',
+    clickToEnable: 'Zwischenablage-Verlauf aktivieren',
+    clickToDisable: 'Verlauf deaktivieren und Daten löschen',
+    riskConfirmTitle: 'Datenschutz-Risikohinweis',
+    riskConfirmMessage: 'Die Zwischenablage enthält häufig Passwörter oder vertrauliche Daten. Das Aufzeichnen birgt Datenschutzrisiken. Texte werden lokal verschlüsselt; Sie können dies jederzeit beenden. Trotzdem aktivieren?',
+    riskCancelBtn: 'Abbrechen',
+    riskConfirmBtn: 'Aktivieren'
   },
   fr: {
     searchPlaceholder: 'Rechercher... (↑↓ Sélectionner, ↵ Copier, P Épingler, Esc Fermer)',
@@ -383,7 +572,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: 'il y a {n}m',
     hoursAgo: 'il y a {n}h',
     daysAgo: 'il y a {n}j',
-    clipboardText: 'Texte du presse-papiers'
+    clipboardText: 'Texte du presse-papiers',
+    disabledTitle: 'Historique du presse-papiers désactivé',
+    disabledDesc: 'Le presse-papiers contient souvent des mots de passe, codes ou captures sensibles. Par sécurité, l\'historique est désactivé par défaut. Une fois activé, le texte est chiffré localement.',
+    disabledBottomRightHint: 'Cochez « Activer l\'historique » en bas à droite si besoin',
+    autoClearLabel: 'Effacer à la fermeture',
+    autoClearTip: 'Tout effacer automatiquement à la fermeture',
+    autoExpirePrefix: 'Nettoyer >',
+    autoExpireSuffix: 'min',
+    enableClipboardHistory: 'Activer l\'historique',
+    statusDisabled: 'Désactivé',
+    statusEnabled: 'Activé',
+    toggleOff: 'Désactivé',
+    toggleOn: 'Activé',
+    clickToEnable: 'Activer l\'historique du presse-papiers',
+    clickToDisable: 'Désactiver et effacer l\'historique',
+    riskConfirmTitle: 'Avertissement de confidentialité',
+    riskConfirmMessage: 'Le presse-papiers contient fréquemment des mots de passe ou données confidentielles, ce qui présente un risque de fuite. Le texte sera chiffré localement et désactivable à tout moment. Activer ?',
+    riskCancelBtn: 'Annuler',
+    riskConfirmBtn: 'Activer'
   },
   es: {
     searchPlaceholder: 'Buscar historial... (↑↓ Seleccionar, ↵ Copiar, P Fijar, Esc Cerrar)',
@@ -412,7 +619,25 @@ const i18nDict: Record<string, Record<string, string>> = {
     minutesAgo: 'hace {n}m',
     hoursAgo: 'hace {n}h',
     daysAgo: 'hace {n}d',
-    clipboardText: 'Texto del portapapeles'
+    clipboardText: 'Texto del portapapeles',
+    disabledTitle: 'Historial del portapapeles desactivado',
+    disabledDesc: 'El portapapeles suele contener contraseñas, códigos o capturas sensibles, por lo que está desactivado por defecto para evitar fugas. Al activarlo, el texto se cifra localmente.',
+    disabledBottomRightHint: 'Marque «Activar historial» en la esquina inferior derecha',
+    autoClearLabel: 'Limpiar al salir',
+    autoClearTip: 'Limpiar todo el historial y capturas al salir',
+    autoExpirePrefix: 'Limpiar >',
+    autoExpireSuffix: 'min',
+    enableClipboardHistory: 'Activar historial',
+    statusDisabled: 'Desactivado',
+    statusEnabled: 'Activado',
+    toggleOff: 'Desactivado',
+    toggleOn: 'Activado',
+    clickToEnable: 'Activar historial del portapapeles',
+    clickToDisable: 'Desactivar y borrar historial',
+    riskConfirmTitle: 'Aviso de riesgo de privacidad',
+    riskConfirmMessage: 'El portapapeles suele guardar contraseñas o datos confidenciales, por lo que registrarlo implica riesgos de privacidad. El texto se cifrará localmente. ¿Desea activarlo?',
+    riskCancelBtn: 'Cancelar',
+    riskConfirmBtn: 'Activar'
   }
 }
 
@@ -477,6 +702,13 @@ const detectTheme = (): void => {
 const searchInputRef = ref<HTMLInputElement | null>(null)
 const listRef = ref<HTMLDivElement | null>(null)
 const items = ref<ClipboardItemRecord[]>([])
+const clipboardConfig = ref<ClipboardPrivacyConfig>({
+  enabled: false,
+  autoClearEnabled: true,
+  autoExpireEnabled: true,
+  autoExpireMinutes: 10
+})
+const showRiskConfirm = ref(false)
 const searchQuery = ref('')
 const selectedIndex = ref(0)
 const currentCategory = ref<'all' | 'image' | 'text'>('all')
@@ -532,13 +764,67 @@ const formatTime = (timestamp: number): string => {
 
 const loadHistory = async (): Promise<void> => {
   try {
-    const list = await window.electron.ipcRenderer.invoke('mt::clipboard-get-history')
-    items.value = list || []
+    const state = await window.electron.ipcRenderer.invoke('mt::clipboard-get-state')
+    if (state && typeof state === 'object') {
+      items.value = state.history || []
+      if (state.config) {
+        clipboardConfig.value = { ...clipboardConfig.value, ...state.config }
+      }
+    } else {
+      const list = await window.electron.ipcRenderer.invoke('mt::clipboard-get-history')
+      items.value = list || []
+    }
     if (selectedIndex.value >= items.value.length) {
       selectedIndex.value = Math.max(0, items.value.length - 1)
     }
   } catch (err) {
     console.error('Failed to load clipboard history:', err)
+  }
+}
+
+const applyPrivacyConfig = async (patch: Partial<ClipboardPrivacyConfig>): Promise<void> => {
+  try {
+    const nextConfig = await window.electron.ipcRenderer.invoke('mt::clipboard-set-config', patch)
+    if (nextConfig) {
+      clipboardConfig.value = { ...clipboardConfig.value, ...nextConfig }
+    }
+  } catch (err) {
+    console.error('Failed to update clipboard privacy config:', err)
+  }
+}
+
+const onToggleEnabledClick = (): void => {
+  if (!clipboardConfig.value.enabled) {
+    showRiskConfirm.value = true
+  } else {
+    void applyPrivacyConfig({ enabled: false })
+  }
+}
+
+const cancelEnableRisk = (): void => {
+  showRiskConfirm.value = false
+}
+
+const confirmEnableRisk = async (): Promise<void> => {
+  showRiskConfirm.value = false
+  await applyPrivacyConfig({ enabled: true })
+  await loadHistory()
+}
+
+const onAutoClearChange = (e: Event): void => {
+  const checked = (e.target as HTMLInputElement).checked
+  void applyPrivacyConfig({ autoClearEnabled: checked })
+}
+
+const onAutoExpireChange = (e: Event): void => {
+  const checked = (e.target as HTMLInputElement).checked
+  void applyPrivacyConfig({ autoExpireEnabled: checked })
+}
+
+const onExpireMinutesChange = (e: Event): void => {
+  const val = Number((e.target as HTMLSelectElement).value)
+  if (!Number.isNaN(val)) {
+    void applyPrivacyConfig({ autoExpireMinutes: Math.min(60, Math.max(1, val)) })
   }
 }
 
@@ -627,9 +913,15 @@ const scrollSelectedItemIntoView = (): void => {
 const handleGlobalKeydown = (e: KeyboardEvent): void => {
   if (e.key === 'Escape') {
     e.preventDefault()
-    closeModal()
+    if (showRiskConfirm.value) {
+      cancelEnableRisk()
+    } else {
+      closeModal()
+    }
     return
   }
+
+  if (showRiskConfirm.value) return
 
   if (e.key === 'ArrowDown') {
     e.preventDefault()
@@ -681,6 +973,7 @@ const handleGlobalKeydown = (e: KeyboardEvent): void => {
 
 let removeShowSub: (() => void) | null = null
 let removeUpdatedSub: (() => void) | null = null
+let removeConfigSub: (() => void) | null = null
 let mediaQuery: MediaQueryList | null = null
 let mediaQueryHandler: ((e: MediaQueryListEvent) => void) | null = null
 
@@ -705,7 +998,12 @@ onMounted(() => {
   window.electron.ipcRenderer.send('mt::ask-for-user-preference')
   window.electron.ipcRenderer.on('mt::user-preference', (_e, prefs: any) => {
     if (prefs) {
-      if (prefs.theme) {
+      if (prefs.followSystemTheme) {
+        const sysDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches
+        isDarkTheme.value = sysDark
+          ? (prefs.darkModeTheme ? isDarkThemeId(prefs.darkModeTheme) : true)
+          : (prefs.lightModeTheme ? isDarkThemeId(prefs.lightModeTheme) : false)
+      } else if (prefs.theme) {
         isDarkTheme.value = isDarkThemeId(prefs.theme)
       }
       if (prefs.language) {
@@ -725,6 +1023,9 @@ onMounted(() => {
       items.value = payload
     } else if (payload && typeof payload === 'object') {
       items.value = payload.history || []
+      if (payload.config) {
+        clipboardConfig.value = { ...clipboardConfig.value, ...payload.config }
+      }
       if (typeof payload.isDark === 'boolean') {
         isDarkTheme.value = payload.isDark
       }
@@ -732,6 +1033,7 @@ onMounted(() => {
         currentLang.value = payload.lang
       }
     }
+    showRiskConfirm.value = false
     searchQuery.value = ''
     currentCategory.value = 'all'
     selectedIndex.value = 0
@@ -745,6 +1047,15 @@ onMounted(() => {
     items.value = history || []
   })
 
+  removeConfigSub = window.electron.ipcRenderer.on('mt::clipboard-config-updated', (_event, config) => {
+    if (config && typeof config === 'object') {
+      clipboardConfig.value = { ...clipboardConfig.value, ...config }
+      if (!clipboardConfig.value.enabled) {
+        items.value = []
+      }
+    }
+  })
+
   nextTick(() => {
     searchInputRef.value?.focus()
   })
@@ -755,6 +1066,7 @@ onMounted(() => {
 onUnmounted(() => {
   if (removeShowSub) removeShowSub()
   if (removeUpdatedSub) removeUpdatedSub()
+  if (removeConfigSub) removeConfigSub()
   if (mediaQuery && mediaQueryHandler) {
     mediaQuery.removeEventListener('change', mediaQueryHandler)
   }
@@ -810,6 +1122,9 @@ onUnmounted(() => {
   --kbd-bg: rgba(255, 255, 255, 0.1);
   --kbd-border: rgba(255, 255, 255, 0.15);
   --kbd-text: #cbd5e1;
+  --disabled-card-bg: rgba(255, 255, 255, 0.04);
+  --hint-color: #60a5fa;
+  --enable-color: #22c55e;
 }
 
 .clipboard-modal-container.theme-light {
@@ -858,10 +1173,14 @@ onUnmounted(() => {
   --kbd-bg: #ffffff;
   --kbd-border: #d0d7de;
   --kbd-text: #1f2328;
+  --disabled-card-bg: rgba(255, 255, 255, 0.72);
+  --hint-color: #2563eb;
+  --enable-color: #15803d;
 }
 
 /* Base Modal Container */
 .clipboard-modal-container {
+  position: relative;
   width: 100vw;
   height: 100vh;
   display: flex;
@@ -973,9 +1292,60 @@ onUnmounted(() => {
 
 /* Body */
 .modal-body {
+  position: relative;
   display: flex;
   flex: 1;
   min-height: 0;
+}
+
+.disabled-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 10;
+  background: var(--bg-modal);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px;
+}
+
+.disabled-card {
+  max-width: 480px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 10px;
+  padding: 24px 28px;
+  border-radius: 12px;
+  background: var(--disabled-card-bg);
+  border: 1px solid var(--list-border);
+}
+
+.disabled-icon {
+  font-size: 36px;
+  line-height: 1;
+}
+
+.disabled-title {
+  font-size: 16px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.disabled-desc {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+}
+
+.disabled-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--hint-color);
 }
 
 /* Left list column */
@@ -1245,13 +1615,27 @@ onUnmounted(() => {
 /* Footer */
 .footer-bar {
   display: flex;
-  align-items: center;
-  padding: 8px 18px;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px 18px 10px;
   background: var(--footer-bg);
   border-top: 1px solid var(--footer-border);
   font-size: 11px;
   color: var(--footer-text);
-  gap: 16px;
+}
+
+.footer-row {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  gap: 12px;
+}
+
+.footer-shortcuts {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-wrap: wrap;
 }
 
 .shortcut-tip {
@@ -1281,9 +1665,167 @@ kbd {
   color: #ef4444;
   cursor: pointer;
   font-size: 11px;
+  padding: 2px 4px;
 }
 
-.clear-all-link:hover {
+.clear-all-link:hover:not(:disabled) {
   text-decoration: underline;
+}
+
+.clear-all-link:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.footer-row-bottom {
+  justify-content: space-between;
+  padding-top: 4px;
+  border-top: 1px dashed var(--footer-border);
+}
+
+.privacy-controls-left {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.privacy-checkbox-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  line-height: 22px;
+  cursor: pointer;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.privacy-checkbox-label input[type='checkbox'] {
+  accent-color: #3b82f6;
+  cursor: pointer;
+  margin: 0;
+}
+
+.privacy-expire-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  line-height: 22px;
+  color: var(--text-secondary);
+  font-size: 11.5px;
+}
+
+.expire-suffix {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  line-height: 22px;
+}
+
+.expire-minutes-select {
+  background: var(--kbd-bg);
+  color: var(--text-main);
+  border: 1px solid var(--kbd-border);
+  border-radius: 4px;
+  height: 22px;
+  padding: 0 4px;
+  font-size: 11px;
+  outline: none;
+  cursor: pointer;
+}
+
+.expire-minutes-select:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.privacy-switch-wrap {
+  display: inline-flex;
+  align-items: center;
+  margin-left: auto;
+}
+
+.privacy-enable-checkbox {
+  font-weight: 500;
+}
+
+.privacy-enable-checkbox.enabled {
+  color: var(--enable-color);
+}
+
+.privacy-enable-checkbox.enabled input[type='checkbox'] {
+  accent-color: var(--enable-color);
+}
+
+/* Risk Confirmation Modal */
+.risk-dialog-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  background: rgba(0, 0, 0, 0.52);
+  backdrop-filter: blur(4px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.risk-dialog-card {
+  width: 100%;
+  max-width: 440px;
+  background: var(--bg-modal);
+  border: 1px solid var(--border-modal);
+  border-radius: 12px;
+  padding: 20px 22px;
+  box-shadow: var(--shadow-modal);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.risk-dialog-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.risk-dialog-icon {
+  font-size: 18px;
+}
+
+.risk-dialog-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--text-main);
+}
+
+.risk-dialog-body {
+  font-size: 12.5px;
+  line-height: 1.65;
+  color: var(--text-secondary);
+}
+
+.risk-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  margin-top: 4px;
+}
+
+.btn-danger {
+  background: #ef4444;
+  color: #ffffff;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  padding: 6px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.btn-danger:hover {
+  background: #dc2626;
 }
 </style>

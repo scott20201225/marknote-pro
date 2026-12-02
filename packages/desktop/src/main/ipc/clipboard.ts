@@ -3,13 +3,13 @@ import path from 'path'
 import fs from 'fs'
 import fsPromises from 'fs/promises'
 import log from 'electron-log'
-import { getClipboardService } from '../clipboard'
+import { getClipboardService, isMacTestingWindowsClipboard } from '../clipboard'
 import { getClipboardModalWindow } from '../windows/clipboardModal'
 import { getCaptureWindowManager } from '../windows/captureWindow'
 import { getPinWindowManager } from '../windows/pinWindow'
 import { getMacNativeHelper } from '../windows/macNativeHelper'
 import { isOsx } from '../config'
-import type { ClipboardItemRecord } from '@shared/types/clipboard'
+import type { ClipboardItemRecord, ClipboardPrivacyConfig } from '@shared/types/clipboard'
 
 export const registerClipboardIpcHandlers = (): void => {
   const clipboardService = getClipboardService()
@@ -17,10 +17,22 @@ export const registerClipboardIpcHandlers = (): void => {
   const captureManager = getCaptureWindowManager()
   const pinManager = getPinWindowManager()
 
-  // Notify clipboard modal when history updates
+  // Notify clipboard modal and macOS native helper when history or config updates
   clipboardService.on('history-updated', (history) => {
     if (clipboardModal.win && !clipboardModal.win.isDestroyed()) {
       clipboardModal.win.webContents.send('mt::clipboard-history-updated', history)
+    }
+    if (isOsx && !isMacTestingWindowsClipboard()) {
+      getMacNativeHelper().syncClipboardState()
+    }
+  })
+
+  clipboardService.on('config-updated', (config) => {
+    if (clipboardModal.win && !clipboardModal.win.isDestroyed()) {
+      clipboardModal.win.webContents.send('mt::clipboard-config-updated', config)
+    }
+    if (isOsx && !isMacTestingWindowsClipboard()) {
+      getMacNativeHelper().syncClipboardState()
     }
   })
 
@@ -34,16 +46,29 @@ export const registerClipboardIpcHandlers = (): void => {
   })
 
   ipcMain.on('mt::trigger-clipboard-history', () => {
-    if (isOsx) {
-      getMacNativeHelper().toggleClipboard()
+    if (isOsx && !isMacTestingWindowsClipboard()) {
+      void getMacNativeHelper().toggleClipboard()
     } else {
-      clipboardModal.toggle()
+      void clipboardModal.toggle()
     }
   })
 
   // 1. Clipboard History Modal
   ipcMain.handle('mt::clipboard-get-history', async () => {
+    await clipboardService.pruneExpiredItems()
     return clipboardService.history
+  })
+
+  ipcMain.handle('mt::clipboard-get-state', async () => {
+    await clipboardService.pruneExpiredItems()
+    return {
+      config: clipboardService.getConfig(),
+      history: clipboardService.history
+    }
+  })
+
+  ipcMain.handle('mt::clipboard-set-config', async (_event, patch: Partial<ClipboardPrivacyConfig>) => {
+    return clipboardService.updateConfig(patch || {})
   })
 
   ipcMain.handle('mt::clipboard-delete-item', async (_event, id: string) => {
