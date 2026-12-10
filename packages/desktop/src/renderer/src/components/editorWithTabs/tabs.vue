@@ -38,9 +38,16 @@
           </el-tooltip>
           <span class="tab-title">{{ getDisplayFilename(file.filename) }}</span>
           <span v-if="kdbxCountdowns[file.id]" class="tab-kdbx-countdown">{{ kdbxCountdowns[file.id] }}</span>
-          <el-icon class="close-icon" :size="12" @click.stop="removeFileInTab(file)">
-            <Close />
-          </el-icon>
+          <button
+            type="button"
+            class="tab-close-button"
+            :aria-label="t('contextMenu.tabs.close')"
+            @click.stop="removeFileInTab(file)"
+          >
+            <el-icon class="close-icon" :size="11">
+              <Close />
+            </el-icon>
+          </button>
         </li>
       </ul>
     </div>
@@ -329,18 +336,13 @@ defineExpose({
 </script>
 
 <style scoped>
-.close-icon {
-  cursor: pointer;
-  transition: opacity 0.15s ease-in-out;
-}
-
 .tab-save-status {
   flex: 0 0 auto;
-  margin-right: 5px;
+  color: var(--editorColor50);
 }
 
 .tab-save-status.saved {
-  color: #409eff;
+  color: rgba(64, 158, 255, 0.85);
 }
 
 .tab-save-status.unsaved {
@@ -360,34 +362,69 @@ defineExpose({
   border-color: var(--floatBorderColor) !important;
 }
 
-.close-icon:hover {
-  color: var(--focusColor);
+.tab-close-button {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 18px;
+  height: 18px;
+  margin-left: 2px;
+  margin-right: -2px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: color-mix(in srgb, var(--editorColor) 55%, transparent);
+  cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease, opacity 0.14s ease;
+}
+
+.tab-close-button:hover {
+  background: color-mix(in srgb, var(--editorColor) 11%, transparent);
+  color: var(--tab-active-text-color);
+}
+
+.tab-close-button .close-icon {
+  opacity: 0;
+  transition: opacity 0.14s ease;
 }
 
 .editor-tabs {
   position: relative;
   display: flex;
   flex-direction: row;
-  flex: 0 0 28px;
+  align-items: center;
+  flex: 1 1 auto;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  height: 28px;
+  height: var(--tabBarHeight, 40px);
   user-select: none;
-  background: var(--editorBgColor);
-  box-shadow: 0px 0px 9px 2px rgba(0, 0, 0, 0.1);
+  background: transparent !important;
+  box-shadow: none !important;
   overflow: hidden;
 }
 
+.editor-tabs::after,
+.editor-tabs ul.tabs-container::after {
+  display: none !important;
+  content: none !important;
+}
+
 .scrollable-tabs {
+  -webkit-app-region: drag;
   flex: 1 1 auto;
   min-width: 0;
-  height: 28px;
+  height: var(--tabBarHeight, 40px);
   box-sizing: border-box;
-  background: var(--editorBgColor);
+  background: transparent !important;
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: none;
+  display: flex;
+  align-items: center;
 }
 
 .scrollable-tabs::-webkit-scrollbar {
@@ -395,94 +432,92 @@ defineExpose({
 }
 
 :global(body) {
-  --tab-text-color: color-mix(in srgb, var(--editorBgColor) 12%, #000000 88%);
-  --tab-active-text-color: #000000;
+  --tab-text-color: color-mix(in srgb, var(--editorColor) 62%, transparent);
+  --tab-active-text-color: color-mix(in srgb, var(--editorColor80) 92%, #000000 8%);
 }
 
 :global(body.dark) {
-  --tab-text-color: color-mix(in srgb, var(--editorBgColor) 10%, #ffffff 90%);
-  --tab-active-text-color: #ffffff;
+  --tab-text-color: color-mix(in srgb, var(--editorColor) 65%, transparent);
+  --tab-active-text-color: #f3f4f6;
 }
 
 .tabs-container {
   min-width: min-content;
   list-style: none;
   margin: 0;
-  padding: 0;
-  height: 28px;
+  padding: 0 4px;
+  height: var(--tabBarHeight, 40px);
   position: relative;
   display: flex;
   flex-direction: row;
+  align-items: center;
+  gap: 4px;
   z-index: 2;
   & > li {
+    -webkit-app-region: no-drag;
     flex: 0 0 auto;
-    transition: all 0.15s ease-in-out;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
     position: relative;
-    padding: 0 8px;
+    padding: 0 9px 0 11px;
+    gap: 5px;
+    border-radius: 8px;
+    border: none !important;
+    background: transparent !important;
     color: var(--tab-text-color);
     font-size: 12px;
     line-height: 28px;
     height: 28px;
-    max-width: 280px;
+    max-width: 240px;
     display: flex;
     align-items: center;
+    cursor: pointer;
     &[aria-grabbed='true'] {
       color: var(--editorColor30) !important;
-    }
-    & > .close-icon {
-      opacity: 0;
     }
     &:focus {
       outline: none;
     }
     &:hover {
-      background: var(--floatBgColor) !important;
+      background: color-mix(in srgb, var(--editorColor) 6%, transparent) !important;
       color: var(--tab-active-text-color);
     }
-    &:hover > .close-icon {
+    &:hover .tab-close-button .close-icon {
       opacity: 1;
     }
-    & > span {
+    & > span.tab-title {
       overflow: hidden;
       text-overflow: ellipsis;
       white-space: nowrap;
-      margin-right: 3px;
       color: inherit;
     }
     & > span.tab-kdbx-countdown {
       flex: 0 0 auto;
       overflow: visible;
       white-space: nowrap;
-      margin-right: 3px;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: color-mix(in srgb, var(--deleteColor, #ff6969) 14%, transparent);
       color: var(--deleteColor, #ff6969);
       font-size: 11px;
+      line-height: 1.3;
       font-weight: 600;
       font-variant-numeric: tabular-nums;
     }
   }
-  & > li.unsaved:not(.active) {
-    & > .close-icon {
-      opacity: 0;
-    }
-    &:hover > .close-icon {
-      opacity: 1;
-    }
-  }
   & > li.active {
-    background: var(--itemBgColor);
+    background: color-mix(in srgb, var(--editorColor) 9%, var(--editorBgColor) 91%) !important;
+    border: none !important;
+    box-shadow:
+      0 1px 3px rgba(0, 0, 0, 0.14),
+      inset 0 0 0 1px color-mix(in srgb, var(--editorColor) 11%, transparent);
     color: var(--tab-active-text-color);
     font-weight: 500;
     z-index: 3;
-    &:after {
-      content: '';
-      position: absolute;
-      left: 0;
-      bottom: 0;
-      right: 0;
-      height: 2px;
-      background: var(--themeColor);
+    &::after {
+      display: none !important;
+      content: none !important;
     }
-    & > .close-icon {
+    & .tab-close-button .close-icon {
       opacity: 1;
     }
   }

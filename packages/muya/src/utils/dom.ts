@@ -104,3 +104,39 @@ export function insertAfter(newNode: HTMLElement, originNode: HTMLElement) {
     else
         parentNode.appendChild(newNode);
 }
+
+/**
+ * Check whether viewport pointer coordinates `(x, y)` fall within the visible
+ * editor scroll viewport and are not obscured by outside chrome (such as a
+ * tab bar, title bar, sidebar, status bar, or non-Muya overlay).
+ * Returns `true` for unlaid-out zero-size containers used in headless unit tests.
+ */
+export function isPointInsideEditorViewport(
+    domNode: HTMLElement | null | undefined,
+    x: number,
+    y: number,
+    elementsAtPoint?: Element[],
+): boolean {
+    if (!domNode)
+        return true;
+    const container = findScrollContainer(domNode);
+    const rect = container.getBoundingClientRect();
+    if (rect.width === 0 && rect.height === 0)
+        return true;
+
+    if (x < rect.left || x > rect.right || y < rect.top || y > rect.bottom)
+        return false;
+
+    if (elementsAtPoint && elementsAtPoint.length > 0) {
+        const topElement = elementsAtPoint[0];
+        if (
+            topElement instanceof HTMLElement
+            && !container.contains(topElement)
+            && !topElement.closest('.mu-float-wrapper')
+        ) {
+            return false;
+        }
+    }
+
+    return true;
+}

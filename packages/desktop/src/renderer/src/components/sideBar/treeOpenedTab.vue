@@ -35,14 +35,18 @@ const selectFile = (file: TabDescriptor): void => {
 <style scoped>
 .opened-file {
   display: flex;
+  align-items: center;
   user-select: none;
   height: 28px;
   line-height: 28px;
-  padding-left: 12px;
+  margin: 1px 6px;
+  padding: 0 10px 0 18px;
+  border-radius: 7px;
   position: relative;
   color: var(--sideBarColor);
+  transition: background-color 0.14s ease, color 0.14s ease;
   &:hover {
-    background: var(--sideBarItemHoverBgColor);
+    background: color-mix(in srgb, var(--editorColor) 5.5%, transparent);
   }
   & > span {
     overflow: hidden;
@@ -51,16 +55,18 @@ const selectFile = (file: TabDescriptor): void => {
   }
 }
 .opened-file.active {
-  color: var(--highlightThemeColor);
+  background: color-mix(in srgb, var(--themeColor) 13%, transparent);
+  color: var(--themeColor);
+  font-weight: 500;
 }
 .unsaved.opened-file::before {
   content: '';
-  width: 7px;
-  height: 7px;
+  width: 6px;
+  height: 6px;
   border-radius: 50%;
-  background: var(--highlightThemeColor);
+  background: #e6a23c;
   position: absolute;
   top: 11px;
-  left: 12px;
+  left: 7px;
 }
 </style>

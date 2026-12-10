@@ -336,8 +336,8 @@ const handleLeftBottomClick = (name: string): void => {
   position: relative;
   color: var(--sideBarColor);
   user-select: none;
-  background: var(--sideBarBgColor);
-  border-right: 1px solid var(--itemBgColor);
+  background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent) !important;
+  border-right: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent) !important;
 }
 
 .side-bar .left-column svg {
@@ -350,8 +350,9 @@ const handleLeftBottomClick = (name: string): void => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding-top: 28px;
+  padding: 42px 0 10px;
   box-sizing: border-box;
+  border-right: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
 }
 
 .left-column > ul {
@@ -362,20 +363,32 @@ const handleLeftBottomClick = (name: string): void => {
   list-style: none;
   display: flex;
   flex-direction: column;
+  align-items: center;
+  gap: 4px;
   margin: 0;
   padding: 0;
 }
 
 .left-column ul > li {
-  width: 45px;
-  height: 45px;
+  width: 34px;
+  height: 34px;
   margin: 0;
   padding: 0;
+  border-radius: 9px;
   display: flex;
-  justify-content: space-around;
+  justify-content: center;
   align-items: center;
   cursor: pointer !important;
   position: relative;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.left-column ul > li:hover {
+  background: color-mix(in srgb, var(--editorColor) 6%, transparent);
+}
+
+.left-column ul > li.active {
+  background: color-mix(in srgb, var(--themeColor) 14%, transparent);
 }
 
 .left-column ul > li * {
@@ -384,11 +397,15 @@ const handleLeftBottomClick = (name: string): void => {
 }
 
 .left-column ul > li > svg {
-  width: 18px;
-  height: 18px;
+  width: 17px;
+  height: 17px;
   color: var(--sideBarIconColor);
   opacity: 1;
-  transition: transform 0.25s ease-in-out;
+  transition: color 0.15s ease, transform 0.15s ease;
+}
+
+.left-column ul > li:hover > svg {
+  color: var(--sideBarTitleColor);
 }
 
 .left-column ul > li.active > svg {
@@ -401,7 +418,7 @@ const handleLeftBottomClick = (name: string): void => {
 
 .right-column {
   flex: 1;
-  width: calc(100% - 50px);
+  width: calc(100% - 45px);
   overflow: hidden;
 }
 
@@ -416,7 +433,7 @@ const handleLeftBottomClick = (name: string): void => {
 }
 
 .drag-bar:hover {
-  border-right: 2px solid var(--iconColor);
+  border-right: 2px solid color-mix(in srgb, var(--themeColor) 55%, transparent);
 }
 
 .sidebar-instant-tooltip {

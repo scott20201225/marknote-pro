@@ -32,6 +32,7 @@ const message = computed(() => {
 .recent-files-projects {
   background: var(--editorBgColor);
   flex: 1;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -39,7 +40,7 @@ const message = computed(() => {
     display: flex;
     flex-direction: column;
     align-items: center;
-    color: var(--editorColor);
+    color: var(--editorColor50);
   }
 }
 </style>

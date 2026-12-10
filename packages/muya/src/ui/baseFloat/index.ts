@@ -1,7 +1,7 @@
 import type { Placement, ReferenceElement } from '@floating-ui/dom';
 import type { Muya } from '../../index';
 import type { IBaseOptions } from '../types';
-import { autoUpdate, computePosition, flip, offset } from '@floating-ui/dom';
+import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 import { EVENT_KEYS } from '../../config';
 
 import { isHTMLElement, isKeyboardEvent, noop } from '../../utils';
@@ -166,10 +166,20 @@ abstract class BaseFloat {
         // `unknown[]` so internal call sites can forward arbitrary args.
         this.cb = cb as (...args: unknown[]) => void;
 
+        const scrollContainer = this.muya.domNode ? findScrollContainer(this.muya.domNode) : null;
         const cleanup = autoUpdate(reference, floatBox, () => {
+            const containerRect = scrollContainer?.getBoundingClientRect();
+            const hasBounds = !!containerRect && containerRect.width > 0 && containerRect.height > 0;
+            const middleware = hasBounds && scrollContainer
+                ? [
+                      offset(offsetOptions),
+                      flip({ boundary: scrollContainer }),
+                      shift({ boundary: scrollContainer, padding: 4 }),
+                  ]
+                : [offset(offsetOptions), flip()];
             computePosition(reference, floatBox, {
                 placement,
-                middleware: [offset(offsetOptions), flip()],
+                middleware,
             }).then(({ x, y }) => {
                 // `computePosition` is async: a `hide()` (or a newer `show()`)
                 // can land before this resolves. Applying it then would set

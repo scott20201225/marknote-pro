@@ -1,6 +1,8 @@
 /* Common CSS use by both light and dark themes */
 :root {
-  --titleBarHeight: 32px;
+  --titleBarHeight: 40px;
+  --tabBarHeight: 40px;
+  --statusBarHeight: 26px;
   --editorAreaWidth: 750px;
 
   /*editor*/
@@ -131,19 +133,24 @@
 
 ::-webkit-scrollbar,
 ::-webkit-scrollbar-corner {
-  background: var(--floatHoverColor);
+  background: transparent;
 }
 
 ::-webkit-scrollbar:vertical {
-  width: 12px;
+  width: 6px;
+}
+
+::-webkit-scrollbar:horizontal {
+  height: 6px;
 }
 
 ::-webkit-scrollbar-thumb {
-  background: var(--editorColor30);
+  background: color-mix(in srgb, var(--editorColor) 18%, transparent);
+  border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-  background: var(--editorColor50);
+  background: color-mix(in srgb, var(--editorColor) 32%, transparent);
 }
 
 :focus {
@@ -235,8 +242,8 @@ body {
 
 .el-dialog,
 .el-dialog.ag-dialog-table {
-  border-radius: 8px;
-  box-shadow: 0 4px 8px 0 var(--floatBorderColor);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--floatBorderColor);
   border: solid 1px var(--floatBorderColor);
   background-color: var(--floatBgColor);
 }
@@ -358,9 +365,10 @@ div.el-tab-pane {
   color: var(--buttonFontColor);
   background: var(--buttonBgColor);
   border: var(--buttonBorder);
-  border-radius: 5px;
+  border-radius: 7px;
   box-shadow: var(--buttonShadow);
   padding: 7px 14px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .button:hover,
 .muya-button:hover,
@@ -391,9 +399,10 @@ div.el-tab-pane {
   color: var(--buttonPrimaryFontColor);
   background: var(--buttonPrimaryBgColor);
   border: var(--buttonPrimaryBorder);
-  border-radius: 5px;
+  border-radius: 7px;
   box-shadow: var(--buttonPrimaryShadow);
   padding: 7px 14px;
+  transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
 }
 .button-primary:hover,
 .muya-button-primary:hover,

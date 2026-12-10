@@ -24,63 +24,74 @@
         :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
         :platform="platform"
         :is-saved="isSaved"
-      />
+      >
+        <template #tabs>
+          <div
+            v-if="init"
+            class="editor-tab-shell title-no-drag"
+            :class="{ 'has-tab-scroll-controls': tabScrollState.show }"
+          >
+            <button
+              v-if="tabScrollState.show"
+              class="editor-tab-scroll-button editor-tab-scroll-button-left"
+              type="button"
+              :disabled="!tabScrollState.canLeft"
+              @click="scrollEditorTabs('left')"
+            >
+              <el-icon :size="14">
+                <ArrowLeft />
+              </el-icon>
+            </button>
+            <tabs ref="tabsRef" @scroll-state-change="updateTabScrollState" />
+            <button
+              v-if="tabScrollState.show"
+              class="editor-tab-scroll-button editor-tab-scroll-button-right"
+              type="button"
+              :disabled="!tabScrollState.canRight"
+              @click="scrollEditorTabs('right')"
+            >
+              <el-icon :size="14">
+                <ArrowRight />
+              </el-icon>
+            </button>
+          </div>
+        </template>
+      </title-bar>
 
       <div v-if="!init" class="editor-placeholder" />
-      <div
-        v-if="init"
-        class="editor-tab-shell"
-        :class="{ 'has-tab-scroll-controls': tabScrollState.show }"
-      >
-        <button
-          v-if="tabScrollState.show"
-          class="editor-tab-scroll-button editor-tab-scroll-button-left"
-          type="button"
-          :disabled="!tabScrollState.canLeft"
-          @click="scrollEditorTabs('left')"
-        >
-          <el-icon :size="14">
-            <ArrowLeft />
-          </el-icon>
-        </button>
-        <tabs ref="tabsRef" @scroll-state-change="updateTabScrollState" />
-        <button
-          v-if="tabScrollState.show"
-          class="editor-tab-scroll-button editor-tab-scroll-button-right"
-          type="button"
-          :disabled="!tabScrollState.canRight"
-          @click="scrollEditorTabs('right')"
-        >
-          <el-icon :size="14">
-            <ArrowRight />
-          </el-icon>
-        </button>
+      <div v-else class="editor-stage">
+        <recent
+          v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isGeoGebra && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+        />
+        <editor-with-tabs
+          v-if="hasMarkdownFile"
+          :markdown="markdown"
+          :cursor="cursor"
+          :muya-index-cursor="muyaIndexCursor"
+          :source-code="sourceCode"
+          :text-direction="textDirection"
+          :platform="platform"
+        />
+        <normal-code
+          v-if="currentFile?.isCodeFile === true"
+          :key="currentFile.id"
+          :file="currentFile"
+        />
+        <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
+             never let its absolute surface cover the Markdown editor. -->
+        <drawio v-show="currentFile?.isDrawing === true" />
+        <geogebra v-show="currentFile?.isGeoGebra === true" />
+        <mind-map v-show="currentFile?.isMindMap === true" />
+        <pdf-view v-show="currentFile?.isPdf === true" />
+        <kdbx v-if="currentFile?.isKdbx === true" />
+        <terminal-view v-show="currentFile?.isTerminal === true" :file="currentFile" />
       </div>
-      <recent
-        v-if="!hasCurrentFile && init && !currentFile?.isDrawing && !currentFile?.isGeoGebra && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+      <status-bar
+        v-if="init"
+        :project="projectTree"
+        :current-file="currentFile"
+        :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
       />
-      <editor-with-tabs
-        v-if="hasMarkdownFile && init"
-        :markdown="markdown"
-        :cursor="cursor"
-        :muya-index-cursor="muyaIndexCursor"
-        :source-code="sourceCode"
-        :text-direction="textDirection"
-        :platform="platform"
-      />
-      <normal-code
-        v-if="init && currentFile?.isCodeFile === true"
-        :key="currentFile.id"
-        :file="currentFile"
-      />
-      <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
-           never let its absolute surface cover the Markdown editor. -->
-      <drawio v-if="init" v-show="currentFile?.isDrawing === true" />
-      <geogebra v-if="init" v-show="currentFile?.isGeoGebra === true" />
-      <mind-map v-if="init" v-show="currentFile?.isMindMap === true" />
-      <pdf-view v-if="init" v-show="currentFile?.isPdf === true" />
-      <kdbx v-if="init && currentFile?.isKdbx === true" />
-      <terminal-view v-if="init" v-show="currentFile?.isTerminal === true" :file="currentFile" />
       <kdbx-create-dialog />
       <command-palette />
       <export-setting-dialog />
@@ -113,6 +124,7 @@ import EditorWithTabs from '@/components/editorWithTabs/index.vue'
 import NormalCode from '@/components/editorWithTabs/normalCode.vue'
 import Tabs from '@/components/editorWithTabs/tabs.vue'
 import TitleBar from '@/components/titleBar/index.vue'
+import StatusBar from '@/components/statusBar/index.vue'
 import SideBar from '@/components/sideBar/index.vue'
 import AboutDialog from '@/components/about/index.vue'
 import CommandPalette from '@/components/commandPalette/index.vue'
@@ -938,26 +950,39 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  min-height: 100vh;
+  height: 100vh;
   position: relative;
   overflow: hidden;
+  background: var(--editorBgColor);
   & > .editor {
     flex: 1;
   }
 }
 
+.editor-stage {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
 .editor-tab-shell {
   display: grid;
   grid-template-columns: 0 minmax(0, 1fr) 0;
-  flex: 0 0 28px;
+  align-items: center;
+  flex: 1 1 auto;
   width: 100%;
   max-width: 100%;
   min-width: 0;
-  height: 28px;
+  height: var(--tabBarHeight, 40px);
+  padding: 0;
+  box-sizing: border-box;
   user-select: none;
   overflow: hidden;
-  background: var(--editorBgColor);
-  box-shadow: 0px 0px 9px 2px rgba(0, 0, 0, 0.1);
+  background: transparent;
+  box-shadow: none;
 }
 
 /* BrowserView cannot paint behind the native title row. */
@@ -969,7 +994,8 @@ onBeforeUnmount(() => {
 }
 
 .editor-tab-shell.has-tab-scroll-controls {
-  grid-template-columns: 24px minmax(0, 1fr) 24px;
+  grid-template-columns: 28px minmax(0, 1fr) 28px;
+  gap: 2px;
 }
 
 .editor-tab-shell :deep(.editor-tabs) {
@@ -982,35 +1008,37 @@ onBeforeUnmount(() => {
 
 .editor-tab-scroll-button {
   width: 24px;
-  height: 28px;
+  height: 24px;
+  margin: 0 auto;
   padding: 0;
   border: none;
-  background: var(--editorBgColor);
+  border-radius: 7px;
+  background: transparent;
   color: var(--editorColor50);
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   z-index: 2;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .editor-tab-scroll-button-left {
   grid-column: 1;
-  border-right: 1px solid var(--borderColor);
 }
 
 .editor-tab-scroll-button-right {
   grid-column: 3;
-  border-left: 1px solid var(--borderColor);
 }
 
 .editor-tab-scroll-button:hover:not(:disabled) {
-  color: var(--focusColor);
-  background: var(--floatBgColor);
+  color: var(--editorColor80);
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
 }
 
 .editor-tab-scroll-button:disabled {
-  color: var(--editorColor10);
+  color: var(--editorColor30);
+  opacity: 0.45;
   cursor: default;
 }
 </style>

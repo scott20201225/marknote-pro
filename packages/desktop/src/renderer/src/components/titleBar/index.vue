@@ -1,52 +1,108 @@
 <template>
-  <div>
-    <div v-if="showTitleBar" class="title-bar-editor-bg tabs-visible" />
+  <header
+    class="title-bar tabs-visible"
+    :class="[
+      { active: active },
+      { frameless: titleBarStyle === 'custom' },
+      { isOsx: isOsx },
+      { 'sidebar-collapsed': isOsx && isSidebarCollapsed },
+      { 'native-frame': !showTitleBar }
+    ]"
+    @dblclick.self="toggleMaxmizeOnMacOS"
+  >
     <div
-      v-if="showTitleBar"
-      class="title-bar tabs-visible"
-      :class="[{ active: active }, { frameless: titleBarStyle === 'custom' }, { isOsx: isOsx }]"
+      v-if="showCustomTitleBar"
+      class="left-toolbar title-no-drag"
     >
-      <div class="title" @dblclick.stop="toggleMaxmizeOnMacOS">
-        <span :title="notePathDisplay">{{ notePathDisplay }}</span>
-      </div>
-      <div :class="showCustomTitleBar ? 'left-toolbar title-no-drag' : 'right-toolbar'">
-        <div
-          v-if="showCustomTitleBar"
-          class="frameless-titlebar-menu title-no-drag"
-          @click.stop="handleMenuClick"
-        >
-          <span class="text-center-vertical">&#9776;</span>
-        </div>
-        <el-tooltip
-          v-if="wordCount"
-          class="item"
-          :content="`${wordCount[show]} ${HASH[show].full + (wordCount[show] > 1 ? 's' : '')}`"
-          placement="bottom-end"
-        >
-          <template #content>
-            <div class="title-item">
-              <span class="front">{{ t('menu.counter.words') }}:</span
-              ><span class="text">{{ wordCount['word'] }}</span>
-            </div>
-            <div class="title-item">
-              <span class="front">{{ t('menu.counter.characters') }}:</span
-              ><span class="text">{{ wordCount['character'] }}</span>
-            </div>
-            <div class="title-item">
-              <span class="front">{{ t('menu.counter.paragraphs') }}:</span
-              ><span class="text">{{ wordCount['paragraph'] }}</span>
-            </div>
-          </template>
-          <div v-if="wordCount" class="word-count" @click.stop="handleWordClick">
-            <span class="text-center-vertical">{{ `${HASH[show].short} ${wordCount[show]}` }}</span>
-          </div>
-        </el-tooltip>
-      </div>
       <div
-        v-if="titleBarStyle === 'custom' && !isFullScreen && !isOsx"
-        class="right-toolbar"
-        :class="[{ 'title-no-drag': titleBarStyle === 'custom' }]"
+        class="frameless-titlebar-menu title-no-drag"
+        @click.stop="handleMenuClick"
       >
+        <span class="text-center-vertical">&#9776;</span>
+      </div>
+    </div>
+
+    <div class="title-bar-tabs-slot">
+      <slot name="tabs" />
+    </div>
+
+    <div class="title-bar-actions title-no-drag">
+      <heading-numbering-controls v-if="hasMarkdownFile" />
+      <el-tooltip
+        v-if="hasMarkdownFile"
+        :content="t('menu.view.sourceCodeMode')"
+        placement="bottom"
+        :open-delay="400"
+      >
+        <button
+          type="button"
+          class="titlebar-quick-button"
+          :class="{ 'is-active': sourceCode }"
+          :aria-label="t('menu.view.sourceCodeMode')"
+          @click.stop="toggleSourceCodeMode"
+        >
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <polyline points="16 18 22 12 16 6" />
+            <polyline points="8 6 2 12 8 18" />
+          </svg>
+        </button>
+      </el-tooltip>
+      <el-popover
+        v-if="hasMarkdownFile"
+        placement="bottom-end"
+        trigger="hover"
+        :width="172"
+        :show-after="150"
+        :hide-after="120"
+        popper-class="toc-mode-popover"
+      >
+        <template #reference>
+          <button
+            type="button"
+            class="titlebar-quick-button"
+            :class="{ 'is-active': showDocumentToc }"
+            :aria-label="showDocumentToc ? t('sideBar.toc.leftFixed') : t('sideBar.toc.rightDynamic')"
+            @click.stop="layoutStore.TOGGLE_DOCUMENT_TOC()"
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="15" y1="4" x2="15" y2="20" />
+            </svg>
+          </button>
+        </template>
+        <div class="toc-mode-menu">
+          <button
+            type="button"
+            class="toc-mode-option"
+            :class="{ 'is-selected': !showDocumentToc }"
+            @click="setDocumentTocMode(false)"
+          >
+            <span class="toc-mode-dot" />
+            <span>{{ t('sideBar.toc.rightDynamic') }}</span>
+          </button>
+          <button
+            type="button"
+            class="toc-mode-option"
+            :class="{ 'is-selected': showDocumentToc }"
+            @click="setDocumentTocMode(true)"
+          >
+            <span class="toc-mode-dot" />
+            <span>{{ t('sideBar.toc.leftFixed') }}</span>
+          </button>
+        </div>
+      </el-popover>
+
+      <template v-if="titleBarStyle === 'custom' && !isFullScreen && !isOsx">
+        <div
+          class="frameless-titlebar-button frameless-titlebar-minimize"
+          @click.stop="handleMinimizeClick"
+        >
+          <div>
+            <svg width="10" height="10">
+              <path :d="windowIconMinimize" />
+            </svg>
+          </div>
+        </div>
         <div
           class="frameless-titlebar-button frameless-titlebar-toggle"
           @click.stop="handleMaximizeClick"
@@ -58,23 +114,14 @@
             </svg>
           </div>
         </div>
-        <div
-          class="frameless-titlebar-button frameless-titlebar-minimize"
-          @click.stop="handleMinimizeClick"
-        >
-          <div>
-            <svg width="10" height="10">
-              <path :d="windowIconMinimize" />
-            </svg>
-          </div>
-        </div>
-      </div>
+      </template>
     </div>
-  </div>
+  </header>
 </template>
 
 <script setup lang="ts">
 import { usePreferencesStore } from '@/store/preferences.js'
+import { useLayoutStore } from '@/store/layout'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { minimizePath, restorePath, maximizePath } from '../../assets/window-controls.js'
@@ -82,7 +129,9 @@ import { isOsx as isOsxPlatform } from '@/util'
 import { shouldShowInAppTitleBar } from './visibility'
 import { useEditorStore } from '@/store/editor'
 import { useI18n } from 'vue-i18n'
-import { getNotePathDisplay, stripDocumentExtension } from '@/util/noteWorkspace'
+import { stripDocumentExtension } from '@/util/noteWorkspace'
+import HeadingNumberingControls from '@/components/editorWithTabs/headingNumberingControls.vue'
+import bus from '@/bus'
 import type { FileWordCount } from '@shared/types/files'
 
 interface ProjectInfo {
@@ -102,34 +151,16 @@ const props = defineProps<{
 
 const preferencesStore = usePreferencesStore()
 const editorStore = useEditorStore()
+const layoutStore = useLayoutStore()
 const { t } = useI18n()
 
 const isOsx = isOsxPlatform
-const HASH = {
-  word: {
-    short: 'W',
-    full: 'word'
-  },
-  character: {
-    short: 'C',
-    full: 'character'
-  },
-  paragraph: {
-    short: 'P',
-    full: 'paragraph'
-  },
-  all: {
-    short: 'A',
-    full: '(with space)character'
-  }
-}
 const windowIconMinimize = minimizePath
 const windowIconRestore = restorePath
 const windowIconMaximize = maximizePath
 
 const isFullScreen = ref(false)
 const isMaximized = ref(false)
-const show = ref<'word' | 'paragraph' | 'character' | 'all'>('word')
 
 onMounted(async () => {
   try {
@@ -142,7 +173,23 @@ onMounted(async () => {
   } catch {}
 })
 
-const { titleBarStyle } = storeToRefs(preferencesStore)
+const { titleBarStyle, sourceCode } = storeToRefs(preferencesStore)
+const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
+const { currentFile } = storeToRefs(editorStore)
+
+const isSidebarCollapsed = computed(() => effectiveSideBarWidth.value < 120)
+
+const hasMarkdownFile = computed(
+  () =>
+    !!currentFile.value &&
+    !currentFile.value.isDrawing &&
+    !currentFile.value.isGeoGebra &&
+    !currentFile.value.isMindMap &&
+    !currentFile.value.isKdbx &&
+    !currentFile.value.isTerminal &&
+    !currentFile.value.isCodeFile &&
+    !currentFile.value.isPdf
+)
 
 const showCustomTitleBar = computed(() => {
   return titleBarStyle.value === 'custom' && !isOsx
@@ -152,10 +199,15 @@ const showTitleBar = computed(() => {
   return shouldShowInAppTitleBar(titleBarStyle.value, isOsx)
 })
 
-const notePathDisplay = computed(() => {
-  const rootPath = typeof props.project?.pathname === 'string' ? props.project.pathname : null
-  return getNotePathDisplay(rootPath, props.pathname ?? null)
-})
+const toggleSourceCodeMode = () => {
+  bus.emit('view:toggle-view-entry', 'sourceCode')
+}
+
+const setDocumentTocMode = (leftFixed: boolean) => {
+  if (showDocumentToc.value !== leftFixed) {
+    layoutStore.TOGGLE_DOCUMENT_TOC()
+  }
+}
 
 watch(
   () => props.filename,
@@ -174,15 +226,6 @@ watch(
     document.title = title
   }
 )
-
-const handleWordClick = () => {
-  const ITEMS = ['word', 'paragraph', 'character', 'all'] as const
-  const len = ITEMS.length
-  let index = ITEMS.indexOf(show.value)
-  index += 1
-  if (index >= len) index = 0
-  show.value = ITEMS[index]!
-}
 
 const handleMaximizeClick = async () => {
   if (isFullScreen.value) {
@@ -246,129 +289,85 @@ onBeforeUnmount(() => {
 </script>
 
 <style scoped>
-.title-bar-editor-bg {
-  height: var(--titleBarHeight);
-  background: var(--editorBgColor);
-  position: relative;
-  left: 0;
-  top: 0;
-  right: 0;
-}
 .title-bar {
   -webkit-app-region: drag;
   user-select: none;
-  background: transparent;
-  height: var(--titleBarHeight);
+  background: color-mix(in srgb, var(--sideBarBgColor) 28%, var(--editorBgColor) 72%);
+  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
+  height: var(--titleBarHeight, 40px);
+  flex: 0 0 var(--titleBarHeight, 40px);
+  width: 100%;
   box-sizing: border-box;
+  padding: 0 10px 0 4px;
   color: var(--editorColor50);
-  position: fixed;
-  left: 0;
-  top: 0;
-  right: 0;
-  z-index: 2;
-  transition: color 0.4s ease-in-out;
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  z-index: 20;
+  transition: padding-left 0.16s ease, color 0.25s ease;
   cursor: default;
 }
+
+.title-bar.sidebar-collapsed {
+  padding-left: 44px;
+}
+
+.title-bar.native-frame {
+  -webkit-app-region: no-drag;
+}
+
 .active {
   color: var(--editorColor);
 }
-img {
-  height: 90%;
-  margin-top: 1px;
-  vertical-align: top;
-}
-.title {
-  padding: 0 142px;
-  height: 100%;
-  line-height: var(--titleBarHeight);
-  font-size: 14px;
-  text-align: center;
-  transition: all 0.25s ease-in-out;
-  & .filename {
-    transition: all 0.25s ease-in-out;
-  }
-  &::after {
-    content: '';
-    position: absolute;
-    top: 0;
-    height: 1px;
-    width: 100%;
-    z-index: 1;
-    -webkit-app-region: no-drag;
-  }
-}
-div.title > span {
-  /* Workaround for GH#339 */
-  display: block;
-  direction: ltr;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.title-bar .title .filename.isOsx:hover {
-  color: var(--themeColor);
-}
-
-.active .save-dot {
-  margin-right: 0.25rem;
-  width: 8px;
-  height: 8px;
-  display: inline-block;
-  border-radius: 50%;
-  background: var(--highlightThemeColor);
-  opacity: 0.7;
-  visibility: hidden;
-}
-.active .save-dot.show {
-  visibility: visible;
-}
-.title:hover {
-  color: var(sideBarTitleColor);
-}
 
 .left-toolbar {
-  padding: 0 10px;
   height: 100%;
-  position: absolute;
-  top: 0;
-  left: 0;
-  width: 118px; /* + 2*10px padding*/
   display: flex;
   flex-direction: row;
-}
-.right-toolbar {
-  height: 100%;
-  position: absolute;
-  top: 0;
-  right: 0;
-  width: 138px;
-  display: flex;
   align-items: center;
-  flex-direction: row-reverse;
-  & .item {
-    margin-right: 10px;
-  }
+  flex-shrink: 0;
 }
 
-.word-count {
-  -webkit-app-region: no-drag;
+.title-bar-tabs-slot {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.title-bar-actions {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex-shrink: 0;
+}
+
+:deep(.titlebar-quick-button) {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: color-mix(in srgb, var(--editorColor) 55%, transparent);
   cursor: pointer;
-  font-size: 14px;
-  color: var(--editorColor30);
-  text-align: center;
-  line-height: 24px;
-  padding: 0 5px;
-  box-sizing: border-box;
-  transition: all 0.25s ease-in-out;
-  & > .text-center-vertical {
-    padding: 2px 5px;
-    border-radius: 3px;
-  }
-  &:hover > span {
-    background: var(--sideBarBgColor);
-    color: var(--sideBarTitleColor);
-  }
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+:deep(.titlebar-quick-button:hover) {
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
+  color: var(--editorColor80);
+}
+
+:deep(.titlebar-quick-button.is-active) {
+  background: color-mix(in srgb, var(--themeColor) 14%, transparent);
+  color: var(--themeColor);
 }
 
 .title-no-drag {
@@ -378,8 +377,11 @@ div.title > span {
 .frameless-titlebar-button {
   position: relative;
   display: block;
-  width: 46px;
-  height: var(--titleBarHeight);
+  width: 32px;
+  height: 28px;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease;
 }
 .frameless-titlebar-button > div {
   position: absolute;
@@ -390,16 +392,28 @@ div.title > span {
 }
 .frameless-titlebar-menu {
   color: var(--sideBarColor);
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 7px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+.frameless-titlebar-menu:hover {
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
+  color: var(--editorColor80);
 }
 .frameless-titlebar-close:hover {
   background-color: rgb(228, 79, 79);
 }
 .frameless-titlebar-minimize:hover,
 .frameless-titlebar-toggle:hover {
-  background-color: rgba(0, 0, 0, 0.1);
+  background-color: color-mix(in srgb, var(--editorColor) 8%, transparent);
 }
 .frameless-titlebar-button svg {
-  fill: #000000;
+  fill: var(--editorColor60);
 }
 .frameless-titlebar-close:hover svg {
   fill: #ffffff;
@@ -422,5 +436,60 @@ div.title > span {
   & .text {
     margin-left: 10px;
   }
+}
+
+.toc-mode-popover.el-popover {
+  padding: 5px !important;
+  border-radius: 10px !important;
+  background: var(--floatBgColor) !important;
+  border: 1px solid var(--floatBorderColor) !important;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22) !important;
+}
+
+.toc-mode-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.toc-mode-option {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: color-mix(in srgb, var(--editorColor) 72%, transparent);
+  font-size: 12px;
+  line-height: 1.3;
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 0.13s ease, color 0.13s ease;
+}
+
+.toc-mode-option:hover {
+  background: color-mix(in srgb, var(--editorColor) 6%, transparent);
+  color: var(--editorColor80);
+}
+
+.toc-mode-option.is-selected {
+  background: color-mix(in srgb, var(--themeColor) 13%, transparent);
+  color: var(--themeColor);
+  font-weight: 500;
+}
+
+.toc-mode-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0.25;
+  flex-shrink: 0;
+}
+
+.toc-mode-option.is-selected .toc-mode-dot {
+  opacity: 1;
 }
 </style>

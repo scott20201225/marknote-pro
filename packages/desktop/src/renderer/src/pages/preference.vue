@@ -69,7 +69,7 @@ onMounted(() => {
   top: 0;
   left: 0;
   display: flex;
-  background: var(--editorBgColor);
+  background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
 
   & h1,
   & h2,
@@ -109,6 +109,8 @@ onMounted(() => {
     display: flex;
     flex-direction: column;
     max-width: calc(100vw - var(--prefSideBarWidth));
+    background: var(--editorBgColor);
+    border-left: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
     & .title-bar {
       width: 100%;
       height: var(--titleBarHeight);
@@ -118,11 +120,14 @@ onMounted(() => {
       -webkit-app-region: drag;
     }
     & .pref-setting {
-      padding: 50px 40px;
+      padding: 28px 40px 44px;
       padding-top: var(--titleBarHeight);
       flex: 1;
       height: calc(100vh - var(--titleBarHeight));
       overflow: auto;
+      & > * {
+        max-width: 720px;
+      }
     }
     & span,
     & div,

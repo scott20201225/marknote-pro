@@ -46,14 +46,18 @@ class SettingWindow extends BaseWindow {
 
     // Enable native or custom/frameless window and titlebar
     const { titleBarStyle, theme } = preferences.getAll()
-    if (!isOsx) {
+    if (isOsx) {
+      winOptions.vibrancy = 'under-window'
+      winOptions.visualEffectState = 'active'
+      winOptions.trafficLightPosition = { x: 14, y: 13 }
+      winOptions.backgroundColor = '#00000000'
+    } else {
       winOptions.titleBarStyle = 'default'
       if (isWindows || titleBarStyle === 'native') {
         winOptions.frame = true
       }
+      winOptions.backgroundColor = this._getPreferredBackgroundColor(theme)
     }
-
-    winOptions.backgroundColor = this._getPreferredBackgroundColor(theme)
     let win: BrowserWindow | null = (this.browserWindow = new BrowserWindow(winOptions))
 
     win.webContents.on('did-fail-load', (_event, code, desc, url) => {

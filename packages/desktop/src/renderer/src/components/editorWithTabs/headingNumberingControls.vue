@@ -1,8 +1,8 @@
 <template>
   <el-tooltip :content="t('sideBar.icons.headingNumbering')" placement="bottom" :open-delay="400">
     <button
-      class="document-editor-control"
-      :class="{ active: showHeadingNumbers }"
+      class="titlebar-quick-button"
+      :class="{ 'is-active': showHeadingNumbers }"
       type="button"
       :aria-label="t('sideBar.icons.headingNumbering')"
       :aria-pressed="showHeadingNumbers"
@@ -21,8 +21,8 @@
     :open-delay="400"
   >
     <button
-      class="document-editor-control"
-      :class="{ active: includesTopLevel }"
+      class="titlebar-quick-button"
+      :class="{ 'is-active': includesTopLevel }"
       type="button"
       :aria-label="t('sideBar.icons.headingNumberingIncludeTopLevel')"
       :aria-pressed="includesTopLevel"

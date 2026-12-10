@@ -392,11 +392,12 @@ onBeforeUnmount(() => {
 .normal-code-container {
   position: relative;
   width: 100%;
-  height: calc(100vh - var(--titleBarHeight));
+  height: 100%;
   box-sizing: border-box;
   overflow: hidden;
   background: var(--editorBgColor);
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
 }

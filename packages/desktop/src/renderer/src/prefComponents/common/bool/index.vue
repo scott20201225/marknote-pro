@@ -112,15 +112,25 @@ const handleSwitchChange = (value: boolean | string | number) => {
 
 span.el-switch__core::after {
   top: 3px;
-  left: 7px;
-  width: 10px;
-  height: 10px;
+  left: 3px;
+  width: 16px;
+  height: 16px;
+  background: #ffffff;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+}
+
+.el-switch.is-checked .el-switch__core::after {
+  margin-left: -19px;
 }
 
 .el-switch .el-switch__core {
-  border: 2px solid var(--iconColor);
-  background: transparent;
+  min-width: 38px;
+  height: 22px;
+  border-radius: 999px;
+  border: none;
+  background: color-mix(in srgb, var(--editorColor) 18%, transparent);
   box-sizing: border-box;
+  transition: background-color 0.18s ease;
 }
 
 span.el-switch__label {
@@ -128,11 +138,11 @@ span.el-switch__label {
 }
 
 .el-switch:not(.is-checked) .el-switch__core::after {
-  background: var(--iconColor);
+  background: #ffffff;
 }
 
 .el-switch.is-checked .el-switch__core {
-  border-color: var(--themeColor);
+  border-color: transparent;
   background-color: var(--themeColor);
 }
 </style>

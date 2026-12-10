@@ -363,32 +363,43 @@ onMounted(() => {
     display: flex;
     align-items: center;
     height: 30px;
-    padding-right: 15px;
+    margin: 1px 6px;
+    padding-right: 6px;
+    border-radius: 7px;
     gap: 6px;
     color: var(--tree-text-color, var(--sideBarTitleColor));
+    transition: background-color 0.14s ease, color 0.14s ease;
     & > .icon-arrow {
       flex-shrink: 0;
       color: var(--tree-icon-color, var(--sideBarIconColor));
-      margin-right: 5px;
-      transition: transform 0.25s ease-out;
+      margin-right: 3px;
+      transition: transform 0.2s ease-out;
       transform: rotate(90deg);
     }
     & > .icon-node-type {
       flex-shrink: 0;
       color: var(--tree-icon-color, var(--sideBarIconColor));
-      opacity: 0.9;
+      opacity: 0.85;
     }
     & > .icon-arrow.fold {
       transform: rotate(0);
     }
     &:hover {
-      background: var(--sideBarItemHoverBgColor);
+      background: color-mix(in srgb, var(--editorColor) 5.5%, transparent);
     }
   }
 }
 
 .side-bar-folder > .folder-name.active {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--themeColor) 13%, transparent);
+  color: var(--themeColor);
+  font-weight: 500;
+}
+
+.side-bar-folder > .folder-name.active > span,
+.side-bar-folder > .folder-name.active > .icon-node-type,
+.side-bar-folder > .folder-name.active > .icon-arrow {
+  color: var(--themeColor);
 }
 
 .folder-name > span,
@@ -407,14 +418,22 @@ onMounted(() => {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tree-icon-color, var(--sideBarIconColor));
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.folder-name:hover .folder-action-button,
+.folder-name.active .folder-action-button,
+.folder-action-button:focus-visible {
+  opacity: 1;
 }
 
 .folder-action-button:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 8%, transparent);
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 .new-input,

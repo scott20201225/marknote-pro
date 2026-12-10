@@ -162,29 +162,31 @@ onUnmounted(() => {
   -webkit-app-region: drag;
   display: flex;
   flex-direction: column;
-  background: var(--sideBarBgColor);
+  background: transparent;
   width: var(--prefSideBarWidth);
   height: 100vh;
-  padding-top: 24px;
+  padding-top: 40px;
   box-sizing: border-box;
   & h3 {
     margin: 0;
-    font-size: 20px;
-    font-weight: normal;
-    text-align: center;
-    color: var(--sideBarColor);
+    padding: 0 18px;
+    font-size: 16px;
+    font-weight: 600;
+    text-align: left;
+    color: var(--sideBarTitleColor);
   }
 }
 .search-wrapper {
   -webkit-app-region: no-drag;
-  padding: 0 16px;
-  margin: 18px 0;
+  padding: 0 14px;
+  margin: 14px 0 12px;
 }
 .el-autocomplete {
   width: 100%;
 
   & .el-input__wrapper {
-    background: transparent;
+    background: color-mix(in srgb, var(--editorColor) 5%, transparent);
+    border-radius: 8px;
   }
 
   & .el-input__inner {
@@ -228,12 +230,17 @@ onUnmounted(() => {
 .category {
   -webkit-app-region: no-drag;
   overflow-y: auto;
+  padding: 0 10px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   & .item {
     width: 100%;
-    height: 38px;
-    font-size: 16px;
+    height: 36px;
+    font-size: 13px;
     color: var(--sideBarColor);
-    padding-left: 16px;
+    padding: 0 12px;
+    border-radius: 8px;
     box-sizing: border-box;
     display: flex;
     flex-direction: row;
@@ -241,36 +248,24 @@ onUnmounted(() => {
     cursor: pointer;
     position: relative;
     user-select: none;
+    transition: background-color 0.14s ease, color 0.14s ease;
     & > svg {
-      width: 18px;
-      height: 18px;
-      color: var(--sideBarColor);
-      margin-right: 12px;
+      width: 16px;
+      height: 16px;
+      color: var(--sideBarIconColor);
+      margin-right: 10px;
     }
     &.active > svg {
-      color: var(--sideBarTitleColor);
+      color: var(--themeColor);
     }
     &:hover {
-      background: var(--sideBarItemHoverBgColor);
-    }
-    &::before {
-      content: '';
-      width: 4px;
-      height: 0;
-      background: var(--highlightThemeColor);
-      position: absolute;
-      left: 0;
-      border-top-right-radius: 3px;
-      border-bottom-right-radius: 3px;
-      transition: height 0.25s ease-in-out;
-      top: 50%;
-      transform: translateY(-50%);
+      background: color-mix(in srgb, var(--editorColor) 5.5%, transparent);
     }
     &.active {
+      background: color-mix(in srgb, var(--editorColor) 8.5%, transparent);
+      box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--editorColor) 8%, transparent);
       color: var(--sideBarTitleColor);
-    }
-    &.active::before {
-      height: 100%;
+      font-weight: 500;
     }
   }
 }

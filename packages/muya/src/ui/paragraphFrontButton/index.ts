@@ -3,13 +3,14 @@ import type Parent from '../../block/base/parent';
 import type DiagramBlock from '../../block/extra/diagram';
 import type { Muya } from '../../index';
 import type { IBaseOptions } from '../types';
-import { autoUpdate, computePosition, flip, offset } from '@floating-ui/dom';
+import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/dom';
 
 import dragIcon from '../../assets/icons/drag/2.png';
 import BulletList from '../../block/commonMark/bulletList';
 import OrderList from '../../block/commonMark/orderList';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle, verticalPositionInRect } from '../../utils';
+import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import { getIcon } from './config';
 
@@ -142,8 +143,13 @@ export class ParagraphFrontButton {
             }
 
             const { x, y } = event;
+            const cursorEls = [...document.elementsFromPoint(x, y)];
+            if (!isPointInsideEditorViewport(this.muya.domNode, x, y, cursorEls)) {
+                this.hide();
+                return;
+            }
             const els = [
-                ...document.elementsFromPoint(x, y),
+                ...cursorEls,
                 ...document.elementsFromPoint(x + LEFT_OFFSET, y),
             ];
             const outMostElement = els.find(
@@ -505,17 +511,26 @@ export class ParagraphFrontButton {
         const tableAwareCrossAxis = isTableBlock ? 0 : crossAxisValue;
         const alignmentAxis = isTableBlock ? 0 : alignmentAxisValue;
 
+        const scrollContainer = this.muya.domNode ? findScrollContainer(this.muya.domNode) : null;
         const updatePosition = () => {
+            const containerRect = scrollContainer?.getBoundingClientRect();
+            const hasBounds = !!containerRect && containerRect.width > 0 && containerRect.height > 0;
+            const middleware = [
+                offset({
+                    mainAxis: mainAxisValue,
+                    crossAxis: tableAwareCrossAxis,
+                    alignmentAxis,
+                }),
+                ...(hasBounds && scrollContainer
+                    ? [
+                          flip({ boundary: scrollContainer }),
+                          shift({ boundary: scrollContainer, padding: 4 }),
+                      ]
+                    : [flip()]),
+            ];
             computePosition(reference as never, floatBox, {
                 placement: placementValue,
-                middleware: [
-                    offset({
-                        mainAxis: mainAxisValue,
-                        crossAxis: tableAwareCrossAxis,
-                        alignmentAxis,
-                    }),
-                    flip(),
-                ],
+                middleware,
             }).then(({ x, y }) => {
                 Object.assign(floatBox.style, {
                     left: `${x}px`,

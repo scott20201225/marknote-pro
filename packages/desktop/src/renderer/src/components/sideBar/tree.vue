@@ -537,13 +537,17 @@ watch(
 }
 
 .tree-panel > .title {
-  height: 30px;
-  line-height: 30px;
-  font-size: 14px;
+  height: 34px;
+  line-height: 34px;
+  padding: 0 8px 0 12px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--tree-text-color);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 6px;
+  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
 }
 
 .tree-panel > .title > span {
@@ -557,18 +561,19 @@ watch(
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tree-icon-color);
   cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .note-navigation-toggle:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
   color: var(--tree-text-color);
 }
 
@@ -594,14 +599,8 @@ watch(
   flex: 1;
 }
 
-.tree-panel > .title {
-  padding-right: 15px;
-  display: flex;
-  align-items: center;
-}
-
 .tree-panel > .title.active {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 4%, transparent);
 }
 
 .tree-panel > .title > span {
@@ -614,18 +613,26 @@ watch(
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tree-icon-color);
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.tree-panel > .title:hover .tree-action-button,
+.tree-panel > .title.active .tree-action-button,
+.tree-action-button:focus-visible {
+  opacity: 1;
 }
 
 .tree-action-button:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
   color: var(--tree-text-color);
 }
 
@@ -677,7 +684,7 @@ watch(
 }
 
 .tree-split-drag-bar:hover {
-  background: var(--itemBgColor);
+  background: color-mix(in srgb, var(--themeColor) 40%, transparent);
 }
 
 .note-list-panel {

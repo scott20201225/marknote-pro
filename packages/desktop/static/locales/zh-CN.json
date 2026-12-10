@@ -334,7 +334,9 @@
       "selectWorkspaceFirstDetail": "请先在侧边栏选择一个工作区再导入。"
     },
     "toc": {
-      "title": "目录"
+      "title": "目录",
+      "rightDynamic": "右侧动态目录",
+      "leftFixed": "左侧固定目录"
     },
     "icons": {
       "files": "笔记",

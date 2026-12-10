@@ -62,70 +62,47 @@ onMounted(async() => {
 <style scoped>
 .file-icon {
   flex-shrink: 0;
-  margin-right: 5px;
+  margin-right: 4px;
 }
 
-.geogebra-file-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 5px;
-  border-radius: 3px;
-  background: #6f9f32;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-  font-family: Arial, sans-serif;
-}
-
-.mindmap-file-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 5px;
-  border-radius: 3px;
-  background: #6366f1;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-  font-family: Arial, sans-serif;
-}
-
-.kdbx-file-icon {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 5px;
-  border-radius: 3px;
-  background: #ba7b26;
-  color: #fff;
-  font-size: 11px;
-  font-weight: 700;
-  line-height: 16px;
-  font-family: Arial, sans-serif;
-}
-
+.geogebra-file-icon,
+.mindmap-file-icon,
+.kdbx-file-icon,
 .pdf-file-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 16px;
-  height: 16px;
-  margin-right: 5px;
-  border-radius: 3px;
-  background: #dc2626;
-  color: #fff;
-  font-size: 11px;
+  width: 17px;
+  height: 17px;
+  margin-right: 4px;
+  border-radius: 5px;
+  font-size: 10px;
   font-weight: 700;
-  line-height: 16px;
-  font-family: Arial, sans-serif;
+  line-height: 1;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+}
+
+.geogebra-file-icon {
+  background: color-mix(in srgb, #6ca832 16%, transparent);
+  color: #6ca832;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #6ca832 28%, transparent);
+}
+
+.mindmap-file-icon {
+  background: color-mix(in srgb, #7c7ff2 16%, transparent);
+  color: #7c7ff2;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #7c7ff2 28%, transparent);
+}
+
+.kdbx-file-icon {
+  background: color-mix(in srgb, #d9902b 16%, transparent);
+  color: #d9902b;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #d9902b 28%, transparent);
+}
+
+.pdf-file-icon {
+  background: color-mix(in srgb, #eb5757 16%, transparent);
+  color: #eb5757;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, #eb5757 28%, transparent);
 }
 </style>

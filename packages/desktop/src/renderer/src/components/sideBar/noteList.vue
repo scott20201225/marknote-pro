@@ -381,8 +381,8 @@ onBeforeUnmount(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid var(--itemBgColor);
-  background: var(--sideBarBgColor);
+  border-left: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
+  background: transparent;
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 
@@ -390,26 +390,30 @@ onBeforeUnmount(() => {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
-  padding: 0 12px;
-  border-bottom: 1px solid var(--itemBgColor);
+  min-height: 34px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
+  transition: background-color 0.14s ease;
 }
 
 .note-list-header.active,
 .note-list-header:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 4%, transparent);
 }
 
 .note-list-title {
   flex: 1;
   min-width: 0;
   font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.01em;
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 
 .note-list-body {
   flex: 1;
   min-height: 0;
+  padding: 4px 0;
   overflow-y: auto;
   overflow-x: hidden;
 }
@@ -451,21 +455,38 @@ onBeforeUnmount(() => {
 }
 
 .note-list-item {
+  position: relative;
   display: flex;
   align-items: center;
   min-height: 32px;
-  padding: 0 12px;
+  margin: 1px 6px;
+  padding: 0 8px 0 11px;
+  border-radius: 7px;
   cursor: default;
   color: var(--tree-text-color, var(--sideBarTitleColor));
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .note-list-item:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 5.5%, transparent);
 }
 
 .note-list-item.current {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--themeColor) 13%, transparent);
   color: var(--themeColor);
+  font-weight: 500;
+}
+
+.note-list-item.current::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--themeColor);
 }
 
 .note-list-item.current .note-list-name {
@@ -516,14 +537,23 @@ onBeforeUnmount(() => {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tree-icon-color, var(--sideBarIconColor));
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.note-list-header:hover .note-action-button,
+.note-list-item:hover .note-action-button,
+.note-list-item.current .note-action-button,
+.note-action-button:focus-visible {
+  opacity: 1;
 }
 
 .note-action-button:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 8%, transparent);
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 

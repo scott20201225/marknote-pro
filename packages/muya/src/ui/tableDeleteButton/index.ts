@@ -3,6 +3,7 @@ import type TableBodyCell from '../../block/gfm/table/cell';
 import type { Muya } from '../../index';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle } from '../../utils';
+import { isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
 import { resolveTableCellContext } from '../tableContext';
@@ -67,7 +68,13 @@ export class TableDeleteButton extends BaseFloat {
 
             const { x, y } = event;
             const elements = [...document.elementsFromPoint(x, y)];
-            if (this._isHoveringSelf(elements) || this._isInsideHoverBridge(x, y))
+            if (this._isHoveringSelf(elements))
+                return;
+            if (!isPointInsideEditorViewport(this.muya.domNode, x, y, elements)) {
+                this.hide();
+                return;
+            }
+            if (this._isInsideHoverBridge(x, y))
                 return;
 
             const isOnTableTool = elements.some(element =>

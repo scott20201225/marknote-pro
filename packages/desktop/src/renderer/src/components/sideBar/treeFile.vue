@@ -230,12 +230,15 @@ onMounted(() => {
   cursor: default;
   user-select: none;
   height: 30px;
+  margin: 1px 6px;
   box-sizing: border-box;
-  padding-right: 15px;
+  padding-right: 6px;
+  border-radius: 7px;
   gap: 6px;
   color: var(--tree-text-color, var(--sideBarTitleColor));
+  transition: background-color 0.14s ease, color 0.14s ease;
   &:hover {
-    background: var(--sideBarItemHoverBgColor);
+    background: color-mix(in srgb, var(--editorColor) 5.5%, transparent);
   }
   & > .file-name {
     flex: 1;
@@ -245,21 +248,24 @@ onMounted(() => {
     white-space: nowrap;
     color: var(--tree-text-color, var(--sideBarTitleColor));
   }
-  &::before {
-    content: '';
-    position: absolute;
-    display: block;
-    left: 0;
-    background: var(--themeColor);
-    width: 2px;
-    height: 0;
-    top: 50%;
-    transform: translateY(-50%);
-    transition: all 0.2s ease;
-  }
+}
+.side-bar-file.current {
+  background: color-mix(in srgb, var(--themeColor) 13%, transparent);
+  font-weight: 500;
 }
 .side-bar-file.current::before {
-  height: 100%;
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 3px;
+  height: 14px;
+  border-radius: 999px;
+  background: var(--themeColor);
+}
+.side-bar-file.active:not(.current) {
+  background: color-mix(in srgb, var(--editorColor) 6%, transparent);
 }
 .side-bar-file.active > .file-name {
   color: var(--tree-text-color, var(--sideBarTitleColor));
@@ -282,14 +288,22 @@ onMounted(() => {
   height: 20px;
   padding: 0;
   border: none;
-  border-radius: 4px;
+  border-radius: 6px;
   background: transparent;
   color: var(--tree-icon-color, var(--sideBarIconColor));
   cursor: pointer;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
+}
+
+.side-bar-file:hover .file-action-button,
+.side-bar-file.current .file-action-button,
+.file-action-button:focus-visible {
+  opacity: 1;
 }
 
 .file-action-button:hover {
-  background: var(--sideBarItemHoverBgColor);
+  background: color-mix(in srgb, var(--editorColor) 8%, transparent);
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 

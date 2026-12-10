@@ -7,29 +7,12 @@
       <toc
         v-if="showDocumentToc && hasMarkdownFile"
         class="document-toc-panel"
-        @close="layoutStore.TOGGLE_DOCUMENT_TOC()"
       />
       <div
         ref="editorContentRef"
         class="editor-content"
         :style="adaptiveEditorStyle"
       >
-        <div class="document-editor-controls">
-          <button
-            v-if="!showDocumentToc && hasMarkdownFile"
-            class="document-editor-control"
-            type="button"
-            :title="t('sideBar.icons.toc')"
-            @click="layoutStore.TOGGLE_DOCUMENT_TOC()"
-          >
-            <el-icon :size="18">
-              <Memo />
-            </el-icon>
-          </button>
-          <div v-if="hasMarkdownFile" class="document-heading-controls">
-            <heading-numbering-controls />
-          </div>
-        </div>
         <editor
           :markdown="markdown"
           :cursor="cursor"
@@ -43,6 +26,11 @@
           :text-direction="textDirection"
         />
         <editor-search />
+        <floating-minimap-toc
+          v-if="hasMarkdownFile"
+          :interactive="!showDocumentToc"
+          :container-el="editorContentRef"
+        />
       </div>
     </div>
     <tab-notifications />
@@ -55,14 +43,12 @@ import { useLayoutStore } from '@/store/layout'
 import { useEditorStore } from '@/store/editor'
 import { usePreferencesStore } from '@/store/preferences'
 import { storeToRefs } from 'pinia'
-import { Memo } from '@element-plus/icons-vue'
-import { useI18n } from 'vue-i18n'
 import Editor from './editor.vue'
 import SourceCode from './sourceCode.vue'
 import EditorSearch from '../search/index.vue'
 import TabNotifications from './notifications.vue'
 import Toc from '../sideBar/toc.vue'
-import HeadingNumberingControls from './headingNumberingControls.vue'
+import FloatingMinimapToc from './FloatingMinimapToc.vue'
 import { setEditorWidth } from '@/util/theme'
 
 defineProps<{
@@ -77,7 +63,6 @@ defineProps<{
   platform: string
 }>()
 
-const { t } = useI18n()
 const layoutStore = useLayoutStore()
 const editorStore = useEditorStore()
 const preferencesStore = usePreferencesStore()
@@ -196,60 +181,28 @@ onBeforeUnmount(() => {
 <style scoped>
 .editor-with-tabs {
   position: relative;
-  height: 100%;
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
-
+  padding: 0;
+  box-sizing: border-box;
   overflow: hidden;
   background: var(--editorBgColor);
   & > .container {
     flex: 1;
+    min-height: 0;
     display: flex;
     overflow: hidden;
+    background: var(--editorBgColor);
   }
 }
 
-.document-editor-controls {
-  position: absolute;
-  z-index: 2;
-  top: 12px;
-  left: 12px;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.document-heading-controls {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-:deep(.document-editor-control) {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--editorColor);
-  cursor: pointer;
-}
-
-:deep(.document-editor-control:hover),
-:deep(.document-editor-control.active) {
-  color: var(--themeColor);
-  background: var(--floatHoverColor);
-}
-
 .document-toc-panel {
-  flex: 0 0 260px;
-  width: 260px;
+  flex: 0 0 250px;
+  width: 250px;
   overflow: hidden;
-  border-right: 1px solid var(--itemBgColor);
+  border-right: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
 }
 
 .editor-content {

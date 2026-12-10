@@ -334,7 +334,9 @@
       "selectWorkspaceFirstDetail": "Please select a workspace in the sidebar before importing."
     },
     "toc": {
-      "title": "Table Of Contents"
+      "title": "Table Of Contents",
+      "rightDynamic": "Right Dynamic Outline",
+      "leftFixed": "Left Fixed Outline"
     },
     "icons": {
       "files": "Notes",

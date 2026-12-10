@@ -36,13 +36,14 @@ const syncConfiguration = (force = false): void => {
 const getBounds = (): DrawioBounds | null => {
   const rect = surfaceRef.value?.getBoundingClientRect()
   if (!rect) return null
-  const top = Math.max(0, rect.top)
+  const titleBarBottom = document.querySelector<HTMLElement>('.title-bar')?.getBoundingClientRect().bottom ?? 0
+  const top = Math.max(titleBarBottom, rect.top)
   const zoomFactor = window.electron.webFrame.getZoomFactor()
   return {
     x: rect.left * zoomFactor,
     y: top * zoomFactor,
     width: Math.max(1, rect.width) * zoomFactor,
-    height: Math.max(1, rect.height) * zoomFactor
+    height: Math.max(1, rect.bottom - top) * zoomFactor
   }
 }
 

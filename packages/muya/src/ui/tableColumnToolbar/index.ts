@@ -4,6 +4,7 @@ import type { Muya } from '../../index';
 import type { TableColumnToolIcon } from './config';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle } from '../../utils';
+import { isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
 import { resolveTableCellContext } from '../tableContext';
@@ -58,9 +59,16 @@ export class TableColumnToolbar extends BaseFloat {
 
             const { x, y } = event;
             const eles = [...document.elementsFromPoint(x, y)];
-            const bellowEles = [...document.elementsFromPoint(x, y + OFFSET)];
-            if (this._isHoveringSelf(eles) || this._isInsideHoverBridge(x, y))
+            if (this._isHoveringSelf(eles))
                 return;
+            if (!isPointInsideEditorViewport(this.muya.domNode, x, y, eles)) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
+            if (this._isInsideHoverBridge(x, y))
+                return;
+            const bellowEles = [...document.elementsFromPoint(x, y + OFFSET)];
 
             const hasTableCell = (eles: Element[]) => {
                 return eles.some(

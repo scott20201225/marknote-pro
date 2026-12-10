@@ -5,16 +5,6 @@
   >
     <div class="title">
       <span>{{ t('sideBar.toc.title') }}</span>
-      <button
-        class="document-toc-close"
-        type="button"
-        :title="t('sideBar.icons.toc')"
-        @click="emit('close')"
-      >
-        <el-icon :size="18">
-          <DArrowLeft />
-        </el-icon>
-      </button>
     </div>
     <el-tree
       v-if="keyedToc.length"
@@ -40,10 +30,9 @@ import { deriveKeyedToc, type KeyedTocNode } from '@/util/tocKeys'
 import bus from '../../bus'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
-import { ArrowRight, DArrowLeft } from '@element-plus/icons-vue'
+import { ArrowRight } from '@element-plus/icons-vue'
 
 const { t } = useI18n()
-const emit = defineEmits<{ close: [] }>()
 
 const editorStore = useEditorStore()
 const preferencesStore = usePreferencesStore()
@@ -119,11 +108,12 @@ const handleClick = (data: { slug?: unknown }): void => {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--editorColor);
+  color: color-mix(in srgb, var(--editorColor) 78%, transparent);
   font-weight: 600;
-  font-size: 16px;
+  font-size: 13px;
+  letter-spacing: 0.01em;
   margin: 0;
-  padding: 16px 16px 10px;
+  padding: 14px 14px 8px;
 }
 
 .document-toc-close {
@@ -134,18 +124,20 @@ const handleClick = (data: { slug?: unknown }): void => {
   align-items: center;
   justify-content: center;
   border: 0;
+  border-radius: 6px;
   background: transparent;
-  color: var(--editorColor);
+  color: color-mix(in srgb, var(--editorColor) 60%, transparent);
   cursor: pointer;
+  transition: background-color 0.14s ease, color 0.14s ease;
 }
 
 .document-toc-close:hover {
   color: var(--themeColor);
-  background: var(--floatHoverColor);
+  background: color-mix(in srgb, var(--editorColor) 7%, transparent);
 }
 
 .document-toc .el-tree-node {
-  margin-top: 8px;
+  margin-top: 4px;
 }
 
 .document-toc .el-tree {
@@ -157,17 +149,23 @@ const handleClick = (data: { slug?: unknown }): void => {
   padding: 0 8px 14px;
 }
 
+.document-toc .el-tree-node__content {
+  border-radius: 6px;
+  padding-right: 6px;
+  transition: background-color 0.14s ease;
+}
+
 .document-toc .el-tree-node__label,
 .document-toc .el-tree-node__expand-icon {
-  color: var(--editorColor);
+  color: color-mix(in srgb, var(--editorColor) 78%, transparent);
 }
 
 .document-toc .el-tree-node:focus > .el-tree-node__content {
-  background-color: var(--floatHoverColor);
+  background-color: color-mix(in srgb, var(--editorColor) 6%, transparent);
 }
 
 .document-toc .el-tree-node__content:hover {
-  background: var(--floatHoverColor);
+  background: color-mix(in srgb, var(--editorColor) 6%, transparent);
 }
 
 .document-toc > li {

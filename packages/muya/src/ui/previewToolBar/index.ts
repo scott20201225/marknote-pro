@@ -5,6 +5,7 @@ import type { Muya } from '../../index';
 import { ScrollPage } from '../../block/scrollPage';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle } from '../../utils';
+import { isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
 import ICONS from './config';
@@ -47,6 +48,10 @@ export class PreviewToolBar extends BaseFloat {
 
             const { x, y } = event;
             const eles = [...document.elementsFromPoint(x, y)];
+            if (!isPointInsideEditorViewport(this.muya.domNode, x, y, eles)) {
+                this.hide();
+                return;
+            }
             const container = [...eles].find(
                 ele =>
                     ele[BLOCK_DOM_PROPERTY]

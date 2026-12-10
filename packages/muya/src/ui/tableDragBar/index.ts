@@ -5,6 +5,7 @@ import type { Muya } from '../../index';
 import { ScrollPage } from '../../block/scrollPage';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle } from '../../utils';
+import { isPointInsideEditorViewport } from '../../utils/dom';
 import BaseFloat from '../baseFloat';
 import { resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, setTableHighlight } from '../tableHighlight';
@@ -205,10 +206,17 @@ export class TableDragBar extends BaseFloat {
 
             const { x, y } = event;
             const els = [...document.elementsFromPoint(x, y)];
+            if (this._isHoveringSelf(els))
+                return;
+            if (!isPointInsideEditorViewport(this.muya.domNode, x, y, els)) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
+            if (this._isInsideHoverBridge(x, y))
+                return;
             const aboveEls = [...document.elementsFromPoint(x, y - OFFSET)];
             const leftEls = [...document.elementsFromPoint(x - OFFSET, y)];
-            if (this._isHoveringSelf(els) || this._isInsideHoverBridge(x, y))
-                return;
 
             const hasTableCell = (els: Element[]) =>
                 els.some(

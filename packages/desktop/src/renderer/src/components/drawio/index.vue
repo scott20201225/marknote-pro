@@ -44,12 +44,14 @@ const getBounds = (): DrawioBounds | null => {
   const left = noteListRect && noteListRect.right > rect.left
     ? Math.min(noteListRect.right, rect.right)
     : rect.left
+  const titleBarBottom = document.querySelector<HTMLElement>('.title-bar')?.getBoundingClientRect().bottom ?? 0
+  const top = Math.max(titleBarBottom, rect.top)
   const zoomFactor = window.electron.webFrame.getZoomFactor()
   return {
     x: left * zoomFactor,
-    y: rect.top * zoomFactor,
+    y: top * zoomFactor,
     width: Math.max(1, rect.right - left) * zoomFactor,
-    height: rect.height * zoomFactor
+    height: Math.max(1, rect.bottom - top) * zoomFactor
   }
 }
 
@@ -146,12 +148,10 @@ onBeforeUnmount(() => {
 <style scoped>
 .drawio-surface {
   position: absolute;
-  top: calc(var(--titleBarHeight) + 28px);
-  right: 0;
-  bottom: 0;
-  left: 0;
+  inset: 0;
   min-width: 0;
   min-height: 0;
+  overflow: hidden;
   background: var(--editorBgColor);
 }
 </style>
