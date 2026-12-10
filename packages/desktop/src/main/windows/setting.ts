@@ -45,12 +45,18 @@ class SettingWindow extends BaseWindow {
     winOptions.resizable = true
 
     // Enable native or custom/frameless window and titlebar
-    const { titleBarStyle, theme } = preferences.getAll()
+    const { titleBarStyle, theme, frostedGlass } = preferences.getAll()
     if (isOsx) {
-      winOptions.vibrancy = 'under-window'
-      winOptions.visualEffectState = 'active'
+      const useFrosted = frostedGlass !== false
       winOptions.trafficLightPosition = { x: 14, y: 13 }
-      winOptions.backgroundColor = '#00000000'
+      if (useFrosted) {
+        winOptions.vibrancy = 'under-window'
+        winOptions.visualEffectState = 'active'
+        winOptions.backgroundColor = '#00000000'
+      } else {
+        winOptions.vibrancy = undefined
+        winOptions.backgroundColor = this._getPreferredBackgroundColor(theme as string | undefined)
+      }
     } else {
       winOptions.titleBarStyle = 'default'
       if (isWindows || titleBarStyle === 'native') {

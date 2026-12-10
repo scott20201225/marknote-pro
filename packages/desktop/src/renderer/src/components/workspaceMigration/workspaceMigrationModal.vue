@@ -646,14 +646,16 @@ onBeforeUnmount(() => {
 
 <style>
 .workspace-migration-dialog {
-  --el-dialog-bg-color: var(--floatBgColor, var(--el-bg-color-overlay)) !important;
-  --el-bg-color: var(--floatBgColor, var(--el-bg-color-overlay)) !important;
-  --el-bg-color-overlay: var(--floatBgColor, var(--el-bg-color-overlay)) !important;
+  --el-dialog-bg-color: color-mix(in srgb, var(--floatBgColor, var(--el-bg-color-overlay)) 78%, transparent) !important;
+  --el-bg-color: color-mix(in srgb, var(--floatBgColor, var(--el-bg-color-overlay)) 78%, transparent) !important;
+  --el-bg-color-overlay: color-mix(in srgb, var(--floatBgColor, var(--el-bg-color-overlay)) 78%, transparent) !important;
   --el-text-color-primary: var(--sideBarTitleColor, var(--el-text-color-primary)) !important;
   --el-text-color-regular: var(--sideBarColor, var(--el-text-color-regular)) !important;
   --el-text-color-secondary: var(--sideBarTextColor, var(--el-text-color-secondary)) !important;
   --el-border-color: var(--floatBorderColor, var(--el-border-color)) !important;
-  background: var(--floatBgColor, var(--el-bg-color-overlay)) !important;
+  background: color-mix(in srgb, var(--floatBgColor, var(--el-bg-color-overlay)) 78%, transparent) !important;
+  backdrop-filter: blur(24px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
   border: 1px solid var(--floatBorderColor, var(--el-border-color)) !important;
   color: var(--sideBarTitleColor, var(--el-text-color-primary)) !important;
   border-radius: 12px !important;

@@ -771,7 +771,8 @@
       "importCustomThemes": "カスタムテーマをインポート",
       "importTheme": "テーマをインポート",
       "openFolder": "フォルダを開く",
-      "openThemesFolder": "テーマフォルダを開く"
+      "openThemesFolder": "テーマフォルダを開く",
+      "frostedGlass": "すりガラス効果を有効にする"
     },
     "keybindings": {
       "title": "キーバインド",
@@ -2184,8 +2185,6 @@
     "usageTipDesc": "ワークスペース外（Finder / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。"
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "編集エリアすりガラス：オン",
-    "editorFrostedGlassDisabled": "編集エリアすりガラス：オフ",
     "untitledHeading": "無題",
     "toggleSideBar": "サイドバーを切り替え",
     "previousTab": "前のタブ",
@@ -2193,7 +2192,9 @@
     "searchWorkspaceFiles": "ワークスペース内のファイルを検索",
     "sortFiles": "ファイル並び替え",
     "sortAscending": "昇順",
-    "sortDescending": "降順"
+    "sortDescending": "降順",
+    "frostedGlassEnabled": "すりガラス：オン",
+    "frostedGlassDisabled": "すりガラス：オフ"
   },
   "statusBar": {
     "wordsReadTime": "{words} 語 · 約 {mins} 分"

@@ -371,18 +371,26 @@ onBeforeUnmount(() => {
   margin-top: 8px;
   box-sizing: border-box;
   color: var(--editorColor);
-  background: var(--floatBgColor);
+  background: color-mix(in srgb, var(--floatBgColor) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--floatBorderColor);
-  border-radius: 4px;
-  box-shadow: 0 3px 8px 3px var(--floatShadow);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--floatBorderColor);
   z-index: 10000;
+}
+
+:global(body.frosted-opaque) .search-wrapper {
+  background: var(--floatBgColor);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .input-wrapper {
   display: block;
   width: 100%;
-  border: 1px solid var(--inputBgColor);
+  border: 1px solid var(--floatBorderColor);
   background: var(--inputBgColor);
-  border-radius: 3px;
+  border-radius: 8px;
 }
 input.search {
   width: 100%;

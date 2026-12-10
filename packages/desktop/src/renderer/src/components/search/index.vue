@@ -466,12 +466,21 @@ const noop = () => {}
   padding: 0;
   top: 0;
   right: 20px;
-  border-radius: 3px;
-  box-shadow: var(--floatShadow);
-  background: var(--floatBgColor);
+  border-radius: 10px;
+  border: 1px solid var(--floatBorderColor);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
+  background: color-mix(in srgb, var(--floatBgColor) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
   display: flex;
   flex-direction: row;
   z-index: 1000;
+}
+
+:global(body.frosted-opaque) .search-bar {
+  background: var(--floatBgColor);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 .search-bar .left-arrow {
   width: 20px;

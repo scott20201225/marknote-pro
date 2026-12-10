@@ -931,13 +931,15 @@ onBeforeUnmount(() => {
 <style>
 /* 弹窗深浅模式自适应覆盖 */
 .lan-remote-dialog {
-  --el-dialog-bg-color: var(--floatBgColor, #2a2a2a) !important;
-  --el-bg-color: var(--floatBgColor, #2a2a2a) !important;
-  --el-bg-color-overlay: var(--floatBgColor, #2a2a2a) !important;
+  --el-dialog-bg-color: color-mix(in srgb, var(--floatBgColor, #2a2a2a) 78%, transparent) !important;
+  --el-bg-color: color-mix(in srgb, var(--floatBgColor, #2a2a2a) 78%, transparent) !important;
+  --el-bg-color-overlay: color-mix(in srgb, var(--floatBgColor, #2a2a2a) 78%, transparent) !important;
   --el-text-color-primary: var(--sideBarTitleColor, #ffffff) !important;
   --el-text-color-regular: var(--sideBarColor, rgba(255, 255, 255, 0.8)) !important;
   --el-border-color: var(--floatBorderColor, rgba(255, 255, 255, 0.1)) !important;
-  background: var(--floatBgColor, #2a2a2a) !important;
+  background: color-mix(in srgb, var(--floatBgColor, #2a2a2a) 78%, transparent) !important;
+  backdrop-filter: blur(24px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
   border: 1px solid var(--floatBorderColor, rgba(255, 255, 255, 0.12)) !important;
   color: var(--sideBarTitleColor, #ffffff) !important;
   border-radius: 12px !important;

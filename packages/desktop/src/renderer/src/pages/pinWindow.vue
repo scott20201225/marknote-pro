@@ -3,7 +3,8 @@
     :class="[
       'pin-window-container',
       isDarkTheme ? 'theme-dark' : 'theme-light',
-      isOsx ? 'platform-mac' : 'platform-other'
+      isOsx ? 'platform-mac' : 'platform-other',
+      { 'is-opaque': !isFrosted }
     ]"
     :style="{ opacity: windowOpacity }"
     @mousedown="onMouseDown"
@@ -202,6 +203,7 @@ import type { PinWindowPayload } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
 
 const isDarkTheme = ref(false)
+const isFrosted = ref(true)
 const currentLang = ref('zh-CN')
 
 const pinI18n: Record<string, Record<string, string>> = {
@@ -2370,6 +2372,11 @@ onMounted(async () => {
         if (prefs.language) {
           currentLang.value = prefs.language
         }
+        if (typeof prefs.frostedGlass === 'boolean') {
+          isFrosted.value = prefs.frostedGlass
+        } else if (typeof prefs.editorFrostedGlass === 'boolean') {
+          isFrosted.value = prefs.editorFrostedGlass
+        }
       }
     })
     window.electron.ipcRenderer.on('language-changed', (_e, lang: string) => {
@@ -2841,30 +2848,30 @@ onUnmounted(() => {
 /* Custom Context Menu */
 .custom-context-menu {
   position: absolute;
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
-  border-radius: 8px;
-  padding: 4px;
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border-radius: 10px;
+  padding: 5px;
   z-index: 2000;
   min-width: 140px;
 }
 
 .theme-light .custom-context-menu {
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.78);
   border: 1px solid rgba(0, 0, 0, 0.1);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
 }
 
 .theme-dark .custom-context-menu {
-  background: rgba(24, 27, 34, 0.96);
+  background: rgba(24, 27, 34, 0.78);
   border: 1px solid rgba(255, 255, 255, 0.14);
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.65);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.48);
 }
 
 .menu-item {
   padding: 6px 12px;
   font-size: 12px;
-  border-radius: 4px;
+  border-radius: 6px;
   cursor: pointer;
   transition: background 0.1s ease, color 0.1s ease;
 }
@@ -2954,6 +2961,30 @@ onUnmounted(() => {
 .theme-dark .pinned-spinner {
   border: 2px solid rgba(255, 255, 255, 0.2);
   border-top-color: #3b82f6;
+}
+
+.is-opaque .hover-toolbar,
+.is-opaque .zoom-toast,
+.is-opaque .pinned-text-view,
+.is-opaque .custom-context-menu,
+.is-opaque .pinned-loading-view,
+.is-opaque .lark-primary-toolbar {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.theme-light.is-opaque .custom-context-menu,
+.theme-light.is-opaque .hover-toolbar,
+.theme-light.is-opaque .pinned-text-view,
+.theme-light.is-opaque .pinned-loading-view {
+  background: #ffffff;
+}
+
+.theme-dark.is-opaque .custom-context-menu,
+.theme-dark.is-opaque .hover-toolbar,
+.theme-dark.is-opaque .pinned-text-view,
+.theme-dark.is-opaque .pinned-loading-view {
+  background: #1a1d24;
 }
 
 @keyframes spin {

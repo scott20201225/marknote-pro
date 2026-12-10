@@ -80,7 +80,7 @@ const searchQuery = ref('')
 
 function syncWebglRenderer(): void {
   if (!term) return
-  const frosted = preferencesStore.editorFrostedGlass !== false
+  const frosted = preferencesStore.frostedGlass !== false
   if (frosted) {
     if (webglAddon) {
       webglAddon.dispose()
@@ -132,7 +132,7 @@ function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme
 
 function applyTheme(): void {
   const appTheme = preferencesStore.theme || 'light'
-  const frosted = preferencesStore.editorFrostedGlass !== false
+  const frosted = preferencesStore.frostedGlass !== false
   const themeColors = getAdaptiveTerminalTheme(appTheme)
 
   syncWebglRenderer()
@@ -168,7 +168,7 @@ function fitAndSyncSize(forceResize = false): void {
 function initTerminal(): void {
   if (!xtermRef.value) return
 
-  const initialFrosted = preferencesStore.editorFrostedGlass !== false
+  const initialFrosted = preferencesStore.frostedGlass !== false
   const initialTheme = getAdaptiveTerminalTheme(preferencesStore.theme || 'light')
   if (containerRef.value) {
     containerRef.value.style.backgroundColor = 'transparent'
@@ -408,7 +408,7 @@ watch(
 
 // Watch app theme and frosted glass changes
 watch(
-  () => [preferencesStore.theme, preferencesStore.editorFrostedGlass],
+  () => [preferencesStore.theme, preferencesStore.frostedGlass],
   () => {
     applyTheme()
   }
@@ -555,11 +555,13 @@ defineExpose({
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 4px 8px;
-  background: var(--floatBgColor, #2d3139);
+  padding: 5px 8px;
+  background: color-mix(in srgb, var(--floatBgColor, #2d3139) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid var(--floatBorderColor, #4b5263);
-  border-radius: 6px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24);
 }
 
 .terminal-search-bar :deep(.el-input) {
@@ -580,10 +582,19 @@ defineExpose({
   align-items: center;
   gap: 10px;
   padding: 8px 14px;
-  background: var(--floatBgColor, #2d3139);
+  background: color-mix(in srgb, var(--floatBgColor, #2d3139) 80%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--floatBorderColor, #4b5263);
-  border-radius: 6px;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+}
+
+:global(body.frosted-opaque) .terminal-search-bar,
+:global(body.frosted-opaque) .disconnected-card {
+  background: var(--floatBgColor, #2d3139);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .status-dot.error {

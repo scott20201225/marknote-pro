@@ -437,15 +437,21 @@ onBeforeUnmount(() => {
   max-height: min(68vh, 460px);
   display: flex;
   flex-direction: column;
-  border-radius: 14px;
-  background: color-mix(in srgb, var(--floatBgColor) 88%, transparent);
-  backdrop-filter: blur(14px) saturate(140%);
-  -webkit-backdrop-filter: blur(14px) saturate(140%);
-  border: 1px solid color-mix(in srgb, var(--editorColor) 12%, transparent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--floatBgColor) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border: 1px solid var(--floatBorderColor, color-mix(in srgb, var(--editorColor) 12%, transparent));
   box-shadow:
-    0 18px 42px rgba(0, 0, 0, 0.28),
-    0 2px 10px rgba(0, 0, 0, 0.14);
+    0 12px 32px rgba(0, 0, 0, 0.24),
+    0 2px 6px rgba(0, 0, 0, 0.08);
   overflow: hidden;
+}
+
+:global(body.frosted-opaque) .minimap-popover {
+  background: var(--floatBgColor);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .minimap-popover-header {

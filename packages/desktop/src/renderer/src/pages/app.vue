@@ -11,7 +11,7 @@
       'terminal-open': currentFile?.isTerminal === true,
       'code-file-open': currentFile?.isCodeFile === true,
       'pdf-open': currentFile?.isPdf === true,
-      'editor-opaque': !editorFrostedGlass
+      'editor-opaque': !frostedGlass
     }"
   >
     <title-bar
@@ -197,7 +197,7 @@ const pdfFile = ref<{ filePath: string; title: string } | null>(null)
 const lastGestureScale = ref(1)
 
 const { windowActive, platform, init } = storeToRefs(mainStore)
-const { sourceCode, theme, customCss, textDirection, language, editorFrostedGlass } = storeToRefs(preferencesStore)
+const { sourceCode, theme, customCss, textDirection, language, frostedGlass } = storeToRefs(preferencesStore)
 const { projectTree, moveDialogVisible } = storeToRefs(projectStore)
 const { currentFile } = storeToRefs(editorStore)
 const { hasOverlay } = storeToRefs(hostOverlayStore)
@@ -377,7 +377,7 @@ watch(customCss, (value, oldValue) => {
 })
 
 watch(
-  [language, theme, editorFrostedGlass, () => preferencesStore.preferenceLoaded],
+  [language, theme, frostedGlass, () => preferencesStore.preferenceLoaded],
   ([value, _theme, _frosted, preferenceLoaded]) => {
     if (!preferenceLoaded || !value) return
     nextTick(() => {
@@ -951,6 +951,7 @@ onBeforeUnmount(() => {
   --editor-card-bg: color-mix(in srgb, var(--editorBgColor) 78%, transparent);
 }
 .editor-container.editor-opaque {
+  --editor-surround-bg: var(--sideBarBgColor);
   --editor-card-bg: var(--editorBgColor);
 }
 .editor-container .hide {
@@ -962,7 +963,7 @@ onBeforeUnmount(() => {
 .editor-placeholder {
   flex: 1;
   width: 100%;
-  background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
+  background: var(--editor-surround-bg, color-mix(in srgb, var(--sideBarBgColor) 74%, transparent));
 }
 .editor-middle {
   display: flex;

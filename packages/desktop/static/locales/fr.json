@@ -771,7 +771,8 @@
       "importCustomThemes": "Importer des thèmes personnalisés",
       "importTheme": "Importer un thème",
       "openFolder": "Ouvrir le dossier",
-      "openThemesFolder": "Ouvrir le dossier des thèmes"
+      "openThemesFolder": "Ouvrir le dossier des thèmes",
+      "frostedGlass": "Activer l'effet verre dépoli"
     },
     "keybindings": {
       "title": "Raccourcis clavier",
@@ -2184,8 +2185,6 @@
     "usageTipDesc": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Finder / Explorateur / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils."
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "Effet verre dépoli de l'éditeur : Activé",
-    "editorFrostedGlassDisabled": "Effet verre dépoli de l'éditeur : Désactivé",
     "untitledHeading": "Sans titre",
     "toggleSideBar": "Afficher/Masquer la barre latérale",
     "previousTab": "Onglet précédent",
@@ -2193,7 +2192,9 @@
     "searchWorkspaceFiles": "Rechercher des fichiers",
     "sortFiles": "Trier les fichiers",
     "sortAscending": "Croissant",
-    "sortDescending": "Décroissant"
+    "sortDescending": "Décroissant",
+    "frostedGlassEnabled": "Effet verre dépoli : Activé",
+    "frostedGlassDisabled": "Effet verre dépoli : Désactivé"
   },
   "statusBar": {
     "wordsReadTime": "{words} mots · ~{mins} min"

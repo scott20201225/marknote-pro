@@ -2,9 +2,10 @@ import fs from 'fs-extra'
 import fsPromises from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { app, BrowserWindow, dialog, ipcMain, nativeTheme, WebContentsView } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
+import { t } from '../i18n'
 import { onInternalChannel } from '../utils/internalIpc'
 import { DEFAULT_LANGUAGE } from '../../shared/i18n'
 import type { IUserPreferences } from '../../shared/types/preferences'
@@ -12,6 +13,11 @@ import type { PdfConfiguration } from '../../shared/types/ipc'
 
 const PDF_EXTENSION = '.pdf'
 const VIEW_BORDER_RADIUS = 12
+
+const menuLabel = (key: string, fallback: string): string => {
+  const value = t(key)
+  return value && value !== key ? value : fallback
+}
 
 interface PdfDocumentEntry {
   view: WebContentsView
@@ -205,6 +211,46 @@ const createDocumentEntry = (
     if (level >= 2) {
       log.error(`[PDF Web] ${message} (${sourceId}:${line})`)
     }
+  })
+
+  view.webContents.on('context-menu', (_event, params) => {
+    const ownerWindow = !win.isDestroyed() ? win : BrowserWindow.getFocusedWindow()
+    if (!ownerWindow) return
+    const hasSelection = Boolean(params.selectionText && params.selectionText.trim().length > 0)
+    const template: Electron.MenuItemConstructorOptions[] = params.isEditable
+      ? [
+          { label: menuLabel('contextMenu.cut', 'Cut'), role: 'cut', enabled: params.editFlags.canCut },
+          { label: menuLabel('contextMenu.copy', 'Copy'), role: 'copy', enabled: params.editFlags.canCopy },
+          { label: menuLabel('contextMenu.paste', 'Paste'), role: 'paste', enabled: params.editFlags.canPaste },
+          { type: 'separator' },
+          { label: menuLabel('contextMenu.selectAll', 'Select All'), role: 'selectAll', enabled: params.editFlags.canSelectAll }
+        ]
+      : [
+          { label: menuLabel('contextMenu.copy', 'Copy'), role: 'copy', enabled: hasSelection || params.editFlags.canCopy },
+          { label: menuLabel('contextMenu.selectAll', 'Select All'), role: 'selectAll' },
+          { type: 'separator' },
+          {
+            label: menuLabel('menu.window.zoomIn', 'Zoom In'),
+            click: () => {
+              view.webContents.executeJavaScript('window.PDFViewerApplication?.zoomIn?.()', true).catch(() => {})
+            }
+          },
+          {
+            label: menuLabel('menu.window.zoomOut', 'Zoom Out'),
+            click: () => {
+              view.webContents.executeJavaScript('window.PDFViewerApplication?.zoomOut?.()', true).catch(() => {})
+            }
+          },
+          { type: 'separator' },
+          {
+            label: menuLabel('menu.file.print', 'Print'),
+            click: () => {
+              view.webContents.executeJavaScript('window.print?.()', true).catch(() => {})
+            }
+          }
+        ]
+    const menu = Menu.buildFromTemplate(template)
+    menu.popup({ window: ownerWindow })
   })
 
   return entry

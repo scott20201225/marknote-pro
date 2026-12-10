@@ -70,6 +70,13 @@ onMounted(() => {
   left: 0;
   display: flex;
   background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
+}
+
+body.frosted-opaque .pref-container {
+  background: var(--sideBarBgColor);
+}
+
+.pref-container {
 
   & h1,
   & h2,

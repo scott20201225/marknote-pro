@@ -771,7 +771,8 @@
       "importCustomThemes": "Importa temi personalizzati",
       "importTheme": "Importa tema",
       "openFolder": "Apri cartella",
-      "openThemesFolder": "Apri cartella temi"
+      "openThemesFolder": "Apri cartella temi",
+      "frostedGlass": "Abilita effetto vetro satinato"
     },
     "keybindings": {
       "title": "Keybindings",
@@ -2184,8 +2185,6 @@
     "usageTipDesc": "Trascina file o cartelle dall'esterno (Finder / Esplora / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi."
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "Vetro satinato editor: Attivo",
-    "editorFrostedGlassDisabled": "Vetro satinato editor: Disattivo",
     "untitledHeading": "Senza titolo",
     "toggleSideBar": "Attiva/Disattiva barra laterale",
     "previousTab": "Scheda precedente",
@@ -2193,7 +2192,9 @@
     "searchWorkspaceFiles": "Cerca file nell’area di lavoro",
     "sortFiles": "Ordina file",
     "sortAscending": "Crescente",
-    "sortDescending": "Decrescente"
+    "sortDescending": "Decrescente",
+    "frostedGlassEnabled": "Vetro satinato: Attivo",
+    "frostedGlassDisabled": "Vetro satinato: Disattivo"
   },
   "statusBar": {
     "wordsReadTime": "{words} parole · ~{mins} min"

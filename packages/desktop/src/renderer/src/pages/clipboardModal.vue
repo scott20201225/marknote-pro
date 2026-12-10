@@ -1,5 +1,5 @@
 <template>
-  <div :class="['clipboard-modal-container', isDarkTheme ? 'theme-dark' : 'theme-light']">
+  <div :class="['clipboard-modal-container', isDarkTheme ? 'theme-dark' : 'theme-light', { 'is-opaque': !isFrosted }]">
     <!-- Header Search Bar -->
     <div class="search-header">
       <div class="search-icon">
@@ -681,6 +681,7 @@ const detectLanguage = (): void => {
 // Theme Support (Light / Dark)
 // =============================================================
 const isDarkTheme = ref(false)
+const isFrosted = ref(new URLSearchParams(window.location.search).get('frosted') !== '0')
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -1009,6 +1010,11 @@ onMounted(() => {
       if (prefs.language) {
         currentLang.value = prefs.language
       }
+      if (typeof prefs.frostedGlass === 'boolean') {
+        isFrosted.value = prefs.frostedGlass
+      } else if (typeof prefs.editorFrostedGlass === 'boolean') {
+        isFrosted.value = prefs.editorFrostedGlass
+      }
     }
   })
 
@@ -1031,6 +1037,9 @@ onMounted(() => {
       }
       if (payload.lang) {
         currentLang.value = payload.lang
+      }
+      if (typeof payload.frostedGlass === 'boolean') {
+        isFrosted.value = payload.frostedGlass
       }
     }
     showRiskConfirm.value = false
@@ -1077,13 +1086,13 @@ onUnmounted(() => {
 <style scoped>
 /* ==================== THEME VARIABLES ==================== */
 .clipboard-modal-container.theme-dark {
-  --bg-modal: rgba(30, 32, 38, 0.94);
-  --border-modal: rgba(255, 255, 255, 0.12);
+  --bg-modal: rgba(24, 26, 32, 0.72);
+  --border-modal: rgba(255, 255, 255, 0.14);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
   --text-main: #f0f0f0;
   --text-secondary: rgba(255, 255, 255, 0.6);
   --text-tertiary: rgba(255, 255, 255, 0.4);
-  --header-bg: rgba(255, 255, 255, 0.03);
+  --header-bg: rgba(255, 255, 255, 0.04);
   --header-border: rgba(255, 255, 255, 0.08);
   --search-icon: #8c92a4;
   --search-placeholder: #656d81;
@@ -1106,8 +1115,8 @@ onUnmounted(() => {
   --badge-wrap-bg: rgba(255, 255, 255, 0.08);
   --act-btn-color: #cbd5e1;
   --act-btn-hover: rgba(255, 255, 255, 0.2);
-  --preview-bg: rgba(18, 20, 24, 0.45);
-  --preview-header-bg: rgba(255, 255, 255, 0.02);
+  --preview-bg: rgba(18, 20, 24, 0.34);
+  --preview-header-bg: rgba(255, 255, 255, 0.03);
   --preview-border: rgba(255, 255, 255, 0.08);
   --btn-sec-bg: rgba(255, 255, 255, 0.09);
   --btn-sec-border: transparent;
@@ -1116,7 +1125,7 @@ onUnmounted(() => {
   --code-bg: transparent;
   --code-border: transparent;
   --code-text: #e2e8f0;
-  --footer-bg: rgba(20, 22, 26, 0.95);
+  --footer-bg: rgba(20, 22, 26, 0.44);
   --footer-border: rgba(255, 255, 255, 0.08);
   --footer-text: #7b8296;
   --kbd-bg: rgba(255, 255, 255, 0.1);
@@ -1128,13 +1137,13 @@ onUnmounted(() => {
 }
 
 .clipboard-modal-container.theme-light {
-  --bg-modal: rgba(255, 255, 255, 0.94);
+  --bg-modal: rgba(255, 255, 255, 0.68);
   --border-modal: rgba(0, 0, 0, 0.12);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08);
   --text-main: #1f2328;
   --text-secondary: #57606a;
   --text-tertiary: #8c959f;
-  --header-bg: rgba(246, 248, 250, 0.6);
+  --header-bg: rgba(246, 248, 250, 0.42);
   --header-border: rgba(0, 0, 0, 0.08);
   --search-icon: #57606a;
   --search-placeholder: #8c959f;
@@ -1157,23 +1166,23 @@ onUnmounted(() => {
   --badge-wrap-bg: rgba(0, 0, 0, 0.05);
   --act-btn-color: #57606a;
   --act-btn-hover: rgba(0, 0, 0, 0.1);
-  --preview-bg: rgba(246, 248, 250, 0.7);
-  --preview-header-bg: rgba(255, 255, 255, 0.6);
+  --preview-bg: rgba(246, 248, 250, 0.42);
+  --preview-header-bg: rgba(255, 255, 255, 0.42);
   --preview-border: rgba(0, 0, 0, 0.08);
-  --btn-sec-bg: #f6f8fa;
+  --btn-sec-bg: rgba(246, 248, 250, 0.72);
   --btn-sec-border: #d0d7de;
   --btn-sec-text: #24292f;
-  --btn-sec-hover: #f3f4f6;
-  --code-bg: #ffffff;
+  --btn-sec-hover: rgba(243, 244, 246, 0.9);
+  --code-bg: rgba(255, 255, 255, 0.56);
   --code-border: rgba(0, 0, 0, 0.08);
   --code-text: #1f2328;
-  --footer-bg: rgba(246, 248, 250, 0.95);
+  --footer-bg: rgba(246, 248, 250, 0.48);
   --footer-border: rgba(0, 0, 0, 0.08);
   --footer-text: #57606a;
   --kbd-bg: #ffffff;
   --kbd-border: #d0d7de;
   --kbd-text: #1f2328;
-  --disabled-card-bg: rgba(255, 255, 255, 0.72);
+  --disabled-card-bg: rgba(255, 255, 255, 0.56);
   --hint-color: #2563eb;
   --enable-color: #15803d;
 }
@@ -1195,6 +1204,41 @@ onUnmounted(() => {
   overflow: hidden;
   box-shadow: var(--shadow-modal);
   box-sizing: border-box;
+}
+
+.clipboard-modal-container.theme-dark.is-opaque {
+  --bg-modal: #181a20;
+  --header-bg: #1c1f27;
+  --preview-bg: #14161b;
+  --preview-header-bg: #181a21;
+  --footer-bg: #14161a;
+  --disabled-card-bg: #22252e;
+}
+
+.clipboard-modal-container.theme-light.is-opaque {
+  --bg-modal: #ffffff;
+  --header-bg: #f6f8fa;
+  --preview-bg: #f6f8fa;
+  --preview-header-bg: #ffffff;
+  --footer-bg: #f6f8fa;
+  --disabled-card-bg: #f6f8fa;
+}
+
+.clipboard-modal-container.is-opaque,
+.clipboard-modal-container.is-opaque .disabled-overlay,
+.clipboard-modal-container.is-opaque .action-icon-btn,
+.clipboard-modal-container.is-opaque .risk-dialog-backdrop,
+.clipboard-modal-container.is-opaque .risk-dialog-card {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.clipboard-modal-container.theme-dark.is-opaque .disabled-overlay {
+  background: rgba(24, 26, 32, 0.94);
+}
+
+.clipboard-modal-container.theme-light.is-opaque .disabled-overlay {
+  background: rgba(255, 255, 255, 0.94);
 }
 
 /* Header */
@@ -1302,9 +1346,9 @@ onUnmounted(() => {
   position: absolute;
   inset: 0;
   z-index: 10;
-  background: var(--bg-modal);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: transparent;
+  backdrop-filter: blur(12px) saturate(1.4);
+  -webkit-backdrop-filter: blur(12px) saturate(1.4);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -1776,6 +1820,8 @@ kbd {
   width: 100%;
   max-width: 440px;
   background: var(--bg-modal);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid var(--border-modal);
   border-radius: 12px;
   padding: 20px 22px;

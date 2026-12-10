@@ -133,7 +133,7 @@ const getAdapterCss = (payload: MarkNoteProThemePayload): string => {
   const sideBarBackground = getColor(payload, 'sideBarBgColor', '#f2f2f2', '#232323')
   const panel = getColor(payload, 'itemBgColor', '#f6f8fa', '#2f363d')
   const toolbar = getColor(payload, 'editorBgColor', '#ffffff', '#24292e')
-  const surroundBg = toRgbaColor(sideBarBackground, 0.74)
+  const surroundBg = isFrosted ? toRgbaColor(sideBarBackground, 0.74) : sideBarBackground
   const surfaceBg = isFrosted ? toRgbaColor(background, 0.78) : background
   const hover = getColor(payload, 'floatHoverColor', '#f3f4f6', '#3a3f4b')
   const hoverTranslucent = isFrosted ? toRgbaColor(hover, 0.55) : hover
@@ -160,6 +160,14 @@ const getAdapterCss = (payload: MarkNoteProThemePayload): string => {
   const selectedActiveTranslucent = isFrosted ? toRgbaColor(accent, payload.isDark ? 0.28 : 0.22) : accentSoft
   const input = getColor(payload, 'inputBgColor', '#ffffff', '#1f242b')
   const inputBg = isFrosted ? toRgbaColor(input, payload.isDark ? 0.45 : 0.68) : input
+  const floatBgBase = getColor(payload, 'floatBgColor', '#ffffff', '#262b31')
+  const floatPanelBg = isFrosted ? toRgbaColor(floatBgBase, 0.80) : floatBgBase
+  const floatBackdropCss = isFrosted
+    ? 'backdrop-filter: blur(22px) saturate(1.5) !important;\n  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;'
+    : 'backdrop-filter: none !important;\n  -webkit-backdrop-filter: none !important;'
+  const dialogBackdropCss = isFrosted
+    ? 'backdrop-filter: blur(24px) saturate(1.5) !important;\n  -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;'
+    : 'backdrop-filter: none !important;\n  -webkit-backdrop-filter: none !important;'
   const deleteColor = getColor(payload, 'deleteColor', '#cf222e', '#ff7b72')
 
   return `
@@ -213,7 +221,7 @@ body.theme-dark {
   --app-menu-button-active-color: ${textStrong};
   --app-menu-pane-color: ${text};
   --app-menu-pane-secondary-color: ${textSecondary};
-  --app-menu-pane-background-color: ${panel};
+  --app-menu-pane-background-color: ${floatPanelBg};
   --app-menu-divider-color: ${border};
   --app-menu-button-hover-background-color: ${hover};
   --app-menu-button-active-background-color: ${accentSoft};
@@ -463,23 +471,37 @@ body.marknotepro-theme-adapted .dropdown-select-button {
 body.marknotepro-theme-adapted .changes-list-container .list-item,
 body.marknotepro-theme-adapted #commit-list .list-item,
 body.marknotepro-theme-adapted .filter-list .list-item {
-  border-radius: 7px;
+  border-radius: 6px;
 }
 
 body.marknotepro-theme-adapted dialog,
 body.marknotepro-theme-adapted .popover {
   border-radius: 12px !important;
   border-color: ${border} !important;
+  background: ${floatPanelBg} !important;
+  ${dialogBackdropCss}
+  box-shadow: 0 18px 48px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'} !important;
 }
 
 body.marknotepro-theme-adapted .popover {
   overflow: hidden;
+  border-radius: 10px !important;
+  padding: 5px;
 }
 
 body.marknotepro-theme-adapted #desktop-app-contents #foldout-container .foldout {
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
+  border: 1px solid ${border};
+  border-top: none;
+  background: ${floatPanelBg} !important;
+  ${floatBackdropCss}
+  box-shadow: 0 12px 32px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
   overflow: hidden;
+}
+
+body.marknotepro-theme-adapted .list.popover-list {
+  background: transparent !important;
 }
 
 body.marknotepro-theme-adapted .panel,
@@ -597,8 +619,10 @@ body.marknotepro-theme-adapted #app-menu-bar #foldout-container .overlay {
 body.marknotepro-theme-adapted #app-menu-bar #foldout-container .foldout .menu-pane {
   pointer-events: auto;
   border: 1px solid ${border};
-  border-radius: 12px;
-  box-shadow: 0 12px 36px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
+  border-radius: 10px;
+  background: ${floatPanelBg} !important;
+  ${floatBackdropCss}
+  box-shadow: 0 12px 32px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
 }
 
 body.marknotepro-theme-adapted #app-menu-bar #app-menu-foldout {
@@ -609,7 +633,7 @@ body.marknotepro-theme-adapted #app-menu-bar #app-menu-foldout {
 }
 
 body.marknotepro-theme-adapted #app-menu-bar .menu-pane {
-  padding: 5px 0 !important;
+  padding: 5px !important;
   min-width: 238px;
 }
 
@@ -617,6 +641,7 @@ body.marknotepro-theme-adapted #app-menu-bar .menu-pane .menu-item {
   height: 28px;
   min-height: 28px;
   font-size: 13px;
+  border-radius: 6px;
 }
 
 body.marknotepro-theme-adapted #app-menu-bar .menu-pane .menu-item .label {
@@ -738,12 +763,12 @@ body.marknotepro-theme-adapted .marknotepro-desktop-action svg * {
   line-height: 1.25;
   font-weight: ${payload.isDark ? '500' : '450'};
   color: ${payload.isDark ? '#f0f3f6' : '#4b5563'};
-  background: ${payload.isDark ? 'rgba(30, 35, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)'};
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: ${isFrosted ? (payload.isDark ? 'rgba(30, 35, 42, 0.84)' : 'rgba(255, 255, 255, 0.84)') : (payload.isDark ? '#1e232a' : '#ffffff')};
+  backdrop-filter: ${isFrosted ? 'blur(18px) saturate(1.4)' : 'none'};
+  -webkit-backdrop-filter: ${isFrosted ? 'blur(18px) saturate(1.4)' : 'none'};
   border: 1px solid ${payload.isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)'};
-  border-radius: 6px;
-  box-shadow: ${payload.isDark ? '0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2)' : '0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08)'};
+  border-radius: 8px;
+  box-shadow: ${payload.isDark ? '0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.2)' : '0 8px 24px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08)'};
   white-space: nowrap;
   opacity: 0;
   visibility: hidden;
@@ -765,7 +790,7 @@ body.marknotepro-theme-adapted .marknotepro-desktop-action svg * {
   top: 50%;
   width: 7px;
   height: 7px;
-  background: ${payload.isDark ? 'rgba(30, 35, 42, 0.96)' : 'rgba(255, 255, 255, 0.96)'};
+  background: ${isFrosted ? (payload.isDark ? 'rgba(30, 35, 42, 0.84)' : 'rgba(255, 255, 255, 0.84)') : (payload.isDark ? '#1e232a' : '#ffffff')};
   border-left: 1px solid ${payload.isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)'};
   border-bottom: 1px solid ${payload.isDark ? 'rgba(255, 255, 255, 0.15)' : 'rgba(0, 0, 0, 0.12)'};
   transform: translateY(-50%) rotate(45deg);

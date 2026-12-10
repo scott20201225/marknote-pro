@@ -57,21 +57,21 @@ export class MacNativeHelper {
   private initThemeAndLanguageListener(): void {
     try {
       ipcMain.on('broadcast-preferences-changed', (prefs: Record<string, unknown>) => {
-        if (prefs && (prefs.theme || prefs.language)) {
-          const { theme, lang } = this.getCurrentThemeAndLanguage()
-          this.updateThemeAndLanguage(theme, lang)
+        if (prefs && (prefs.theme || prefs.language || 'frostedGlass' in prefs || 'followSystemTheme' in prefs)) {
+          const { theme, lang, frostedGlass } = this.getCurrentThemeAndLanguage()
+          this.updateThemeAndLanguage(theme, lang, frostedGlass)
         }
       })
       nativeTheme.on('updated', () => {
-        const { theme, lang } = this.getCurrentThemeAndLanguage()
-        this.updateThemeAndLanguage(theme, lang)
+        const { theme, lang, frostedGlass } = this.getCurrentThemeAndLanguage()
+        this.updateThemeAndLanguage(theme, lang, frostedGlass)
       })
     } catch (e) {
       log.warn('[MacNativeHelper] Error setting up theme/lang listener:', e)
     }
   }
 
-  public getCurrentThemeAndLanguage(): { theme: string; lang: string } {
+  public getCurrentThemeAndLanguage(): { theme: string; lang: string; frostedGlass: boolean } {
     try {
       const prefFile = path.join(app.getPath('userData'), 'preferences.json')
       if (fs.existsSync(prefFile)) {
@@ -81,9 +81,16 @@ export class MacNativeHelper {
             ? data.darkModeTheme || 'dark'
             : data.lightModeTheme || 'light'
           : data.theme || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
+        const frostedGlass =
+          typeof data.frostedGlass === 'boolean'
+            ? data.frostedGlass
+            : typeof data.editorFrostedGlass === 'boolean'
+              ? data.editorFrostedGlass
+              : true
         return {
           theme: resolvedTheme,
-          lang: data.language || 'zh-CN'
+          lang: data.language || 'zh-CN',
+          frostedGlass
         }
       }
     } catch (e) {
@@ -91,18 +98,20 @@ export class MacNativeHelper {
     }
     return {
       theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
-      lang: 'zh-CN'
+      lang: 'zh-CN',
+      frostedGlass: true
     }
   }
 
-  public updateThemeAndLanguage(theme?: string, lang?: string): boolean {
+  public updateThemeAndLanguage(theme?: string, lang?: string, frostedGlass?: boolean): boolean {
     if (!isOsx || !this._proc || !this._proc.stdin) return false
     try {
       const current = this.getCurrentThemeAndLanguage()
       const cmd = JSON.stringify({
         action: 'theme',
         theme: theme || current.theme,
-        lang: lang || current.lang
+        lang: lang || current.lang,
+        frostedGlass: typeof frostedGlass === 'boolean' ? frostedGlass : current.frostedGlass
       })
       this._proc.stdin.write(cmd + '\n')
       return true

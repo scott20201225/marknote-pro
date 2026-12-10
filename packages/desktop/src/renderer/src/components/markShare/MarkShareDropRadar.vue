@@ -449,16 +449,22 @@ const onCircleDrop = async (instanceId: string, e: DragEvent): Promise<void> => 
   flex-direction: column;
   padding: 18px 22px 20px;
   border-radius: 20px;
-  background: var(--floatBgColor, rgba(24, 28, 38, 0.94));
+  background: color-mix(in srgb, var(--floatBgColor, rgb(24, 28, 38)) 80%, transparent);
   color: var(--sideBarTitleColor, #f3f4f6);
-  backdrop-filter: blur(20px);
-  -webkit-backdrop-filter: blur(20px);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
   border: 1px solid rgba(148, 163, 184, 0.32);
   box-shadow: 0 24px 56px rgba(0, 0, 0, 0.42);
   max-width: 92vw;
   max-height: 80vh;
   box-sizing: border-box;
   pointer-events: auto;
+}
+
+:global(body.frosted-opaque) .ms-radar-float {
+  background: var(--floatBgColor, rgb(24, 28, 38));
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .ms-radar-header {

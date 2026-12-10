@@ -680,6 +680,13 @@ onBeforeUnmount(() => {
   max-width: 340px !important;
   line-height: 1.4 !important;
   font-size: 12px !important;
+  border-radius: 10px !important;
+  padding: 8px 10px !important;
+  background: color-mix(in srgb, var(--floatBgColor) 82%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
+  border: 1px solid var(--floatBorderColor) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
 }
 
 .lan-share-files-tooltip .tooltip-header {

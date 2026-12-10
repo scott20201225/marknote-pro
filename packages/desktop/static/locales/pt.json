@@ -771,7 +771,8 @@
       "importCustomThemes": "Importar temas personalizados",
       "importTheme": "Importar Tema",
       "openFolder": "Abrir Pasta",
-      "openThemesFolder": "Abrir pasta de temas"
+      "openThemesFolder": "Abrir pasta de temas",
+      "frostedGlass": "Ativar vidro fosco"
     },
     "keybindings": {
       "title": "Atalhos de Teclado",
@@ -2184,8 +2185,6 @@
     "usageTipDesc": "Arraste arquivos ou pastas de fora do espaço (Finder / Explorador / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos."
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "Vidro fosco do editor: Ativado",
-    "editorFrostedGlassDisabled": "Vidro fosco do editor: Desativado",
     "untitledHeading": "Sem título",
     "toggleSideBar": "Alternar barra lateral",
     "previousTab": "Aba anterior",
@@ -2193,7 +2192,9 @@
     "searchWorkspaceFiles": "Pesquisar arquivos no espaço de trabalho",
     "sortFiles": "Ordenar arquivos",
     "sortAscending": "Crescente",
-    "sortDescending": "Decrescente"
+    "sortDescending": "Decrescente",
+    "frostedGlassEnabled": "Vidro fosco: Ativado",
+    "frostedGlassDisabled": "Vidro fosco: Desativado"
   },
   "statusBar": {
     "wordsReadTime": "{words} palavras · ~{mins} min"

@@ -39,13 +39,15 @@ function applyThemeColors(colors = {}, dark = false, frostedGlass = true) {
   const editorBg = frostedGlass ? withFrostedAlpha(editorBgRaw, 0.78) : editorBgRaw
   const sidebarBg = frostedGlass ? withFrostedAlpha(sidebarBgRaw, 0.28) : sidebarBgRaw
   const sidebarHoverBg = colors.sideBarItemHoverBgColor || (dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)')
-  const floatBg = colors.floatBgColor || (dark ? '#28282d' : '#ffffff')
+  const floatBgRaw = colors.floatBgColor || (dark ? '#28282d' : '#ffffff')
+  const floatBg = frostedGlass ? withFrostedAlpha(floatBgRaw, 0.80) : floatBgRaw
   const floatHoverBg = colors.floatHoverColor || (dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)')
   const inputBg = colors.inputBgColor || (dark ? '#1e1e1e' : '#ffffff')
   const textColor = colors.editorColor || (dark ? '#cccccc' : '#333333')
   const borderColor = colors.tableBorderColor || colors.floatBorderColor || (dark ? '#3c3c3c' : '#e5e7eb')
   const themeColor = colors.themeColor || '#409eff'
 
+  root.classList.toggle('pdf-opaque', !frostedGlass)
   root.style.backgroundColor = 'transparent'
   if (document.body) document.body.style.backgroundColor = 'transparent'
   root.style.setProperty('--mt-editor-bg', editorBg)

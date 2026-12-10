@@ -338,8 +338,12 @@ const handleLeftBottomClick = (name: string): void => {
   position: relative;
   color: var(--sideBarColor);
   user-select: none;
-  background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent) !important;
+  background: var(--editor-surround-bg, color-mix(in srgb, var(--sideBarBgColor) 74%, transparent)) !important;
   border-right: none !important;
+}
+
+:global(body.frosted-opaque) .side-bar {
+  background: var(--sideBarBgColor) !important;
 }
 
 .side-bar .left-column svg {
@@ -465,12 +469,12 @@ const handleLeftBottomClick = (name: string): void => {
   line-height: 1.25;
   font-weight: 450;
   color: #4b5563;
-  background: rgba(255, 255, 255, 0.96);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  background: rgba(255, 255, 255, 0.84);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border: 1px solid rgba(0, 0, 0, 0.12);
-  border-radius: 6px;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08);
   white-space: nowrap;
   transform: translateY(-50%);
   user-select: none;
@@ -480,9 +484,9 @@ const handleLeftBottomClick = (name: string): void => {
 body.dark .sidebar-instant-tooltip {
   font-weight: 500;
   color: #f0f3f6;
-  background: rgba(30, 35, 42, 0.96);
+  background: rgba(30, 35, 42, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.15);
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.35), 0 1px 3px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.2);
 }
 
 .sidebar-instant-tooltip-arrow {
@@ -491,7 +495,7 @@ body.dark .sidebar-instant-tooltip {
   top: 50%;
   width: 7px;
   height: 7px;
-  background: rgba(255, 255, 255, 0.96);
+  background: rgba(255, 255, 255, 0.84);
   border-left: 1px solid rgba(0, 0, 0, 0.12);
   border-bottom: 1px solid rgba(0, 0, 0, 0.12);
   transform: translateY(-50%) rotate(45deg);
@@ -499,9 +503,21 @@ body.dark .sidebar-instant-tooltip {
 }
 
 body.dark .sidebar-instant-tooltip-arrow {
-  background: rgba(30, 35, 42, 0.96);
+  background: rgba(30, 35, 42, 0.84);
   border-left: 1px solid rgba(255, 255, 255, 0.15);
   border-bottom: 1px solid rgba(255, 255, 255, 0.15);
+}
+
+body.frosted-opaque .sidebar-instant-tooltip,
+body.frosted-opaque .sidebar-instant-tooltip-arrow {
+  background: #ffffff;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+}
+
+body.dark.frosted-opaque .sidebar-instant-tooltip,
+body.dark.frosted-opaque .sidebar-instant-tooltip-arrow {
+  background: #1e232a;
 }
 
 .sidebar-instant-tooltip-text {

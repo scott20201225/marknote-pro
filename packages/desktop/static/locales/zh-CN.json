@@ -988,7 +988,8 @@
       "importCustomThemes": "导入自定义主题",
       "importTheme": "导入主题",
       "openFolder": "打开文件夹",
-      "openThemesFolder": "打开主题文件夹"
+      "openThemesFolder": "打开主题文件夹",
+      "frostedGlass": "开启毛玻璃效果"
     },
     "keybindings": {
       "title": "快捷键",
@@ -2399,8 +2400,6 @@
     "usageTipDesc": "支持直接从工作区外部（系统访达 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。"
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "编辑区毛玻璃：已开启",
-    "editorFrostedGlassDisabled": "编辑区毛玻璃：已关闭",
     "untitledHeading": "无标题",
     "toggleSideBar": "切换侧边栏",
     "previousTab": "上一个标签页",
@@ -2408,7 +2407,9 @@
     "searchWorkspaceFiles": "搜索工作区文件",
     "sortFiles": "文件排序",
     "sortAscending": "升序",
-    "sortDescending": "降序"
+    "sortDescending": "降序",
+    "frostedGlassEnabled": "毛玻璃：已开启",
+    "frostedGlassDisabled": "毛玻璃：已关闭"
   },
   "statusBar": {
     "wordsReadTime": "{words} 词 · 约 {mins} 分钟"

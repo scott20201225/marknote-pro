@@ -351,7 +351,10 @@ defineExpose({
 
 :global(.tab-save-status-tooltip.el-popper) {
   z-index: 10000 !important;
-  background: var(--floatBgColor) !important;
+  border-radius: 8px !important;
+  background: color-mix(in srgb, var(--floatBgColor) 82%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
   color: var(--floatFontColor) !important;
   border: 1px solid var(--floatBorderColor) !important;
   box-shadow: var(--floatShadow) !important;

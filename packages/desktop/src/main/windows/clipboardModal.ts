@@ -23,9 +23,21 @@ export class ClipboardModalWindow {
     // which interferes with macOS keyWindow activation and text input context.
     onInternalChannel('broadcast-preferences-changed', (change: Record<string, unknown>) => {
       if (!this._win || this._win.isDestroyed() || !change) return
-      if ('theme' in change || 'followSystemTheme' in change || 'language' in change) {
-        const { theme, lang } = this._getAppAppearance()
-        this._win.webContents.send('mt::user-preference', { theme, language: lang })
+      if (
+        'theme' in change ||
+        'followSystemTheme' in change ||
+        'language' in change ||
+        'frostedGlass' in change
+      ) {
+        const { theme, lang, frostedGlass } = this._getAppAppearance()
+        if (isOsx) {
+          this._win.setVibrancy(frostedGlass ? 'under-window' : null)
+        }
+        this._win.webContents.send('mt::user-preference', {
+          theme,
+          language: lang,
+          frostedGlass
+        })
       }
     })
     nativeTheme.on('updated', () => {
@@ -35,15 +47,21 @@ export class ClipboardModalWindow {
     })
   }
 
-  private _getAppAppearance(): { theme: string; isDark: boolean; lang: string } {
+  private _getAppAppearance(): { theme: string; isDark: boolean; lang: string; frostedGlass: boolean } {
     let theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
     let lang = 'zh-CN'
+    let frostedGlass = true
     try {
       const prefFile = path.join(app.getPath('userData'), 'preferences.json')
       if (fs.existsSync(prefFile)) {
         const data = JSON.parse(fs.readFileSync(prefFile, 'utf-8'))
         if (typeof data.language === 'string' && data.language) {
           lang = data.language
+        }
+        if (typeof data.frostedGlass === 'boolean') {
+          frostedGlass = data.frostedGlass
+        } else if (typeof data.editorFrostedGlass === 'boolean') {
+          frostedGlass = data.editorFrostedGlass
         }
         if (data.followSystemTheme) {
           theme = nativeTheme.shouldUseDarkColors
@@ -56,7 +74,7 @@ export class ClipboardModalWindow {
     } catch (err) {
       log.warn('[ClipboardModal] Failed to read preferences.json:', err as Error)
     }
-    return { theme, isDark: isDarkThemeId(theme), lang }
+    return { theme, isDark: isDarkThemeId(theme), lang, frostedGlass }
   }
 
   private _createWindow(initialBounds?: { x: number; y: number; width: number; height: number }): void {
@@ -79,6 +97,8 @@ export class ClipboardModalWindow {
       initY = Math.round(dispY + (dispH - winHeight) / 2)
     }
 
+    const { theme: initTheme, lang: initLang, frostedGlass: initFrosted } = this._getAppAppearance()
+
     this._win = new BrowserWindow({
       width: winWidth,
       height: winHeight,
@@ -100,7 +120,7 @@ export class ClipboardModalWindow {
       show: false,
       transparent: true,
       hasShadow: true,
-      vibrancy: isOsx ? 'under-window' : undefined,
+      vibrancy: isOsx && initFrosted ? 'under-window' : undefined,
       visualEffectState: isOsx ? 'active' : undefined,
       webPreferences: {
         preload: path.join(__dirname, '../preload/index.js'),
@@ -128,9 +148,9 @@ export class ClipboardModalWindow {
     try {
       url.searchParams.set('udp', app.getPath('userData'))
     } catch {}
-    const { theme, lang } = this._getAppAppearance()
-    url.searchParams.set('theme', theme)
-    url.searchParams.set('lang', lang)
+    url.searchParams.set('theme', initTheme)
+    url.searchParams.set('lang', initLang)
+    url.searchParams.set('frosted', initFrosted ? '1' : '0')
     url.hash = '/clipboard'
 
     this._win.loadURL(url.toString())
@@ -214,12 +234,16 @@ export class ClipboardModalWindow {
       this._win.webContents?.focus()
     }
 
-    const { isDark, lang } = this._getAppAppearance()
+    const { isDark, lang, frostedGlass } = this._getAppAppearance()
+    if (isOsx) {
+      this._win.setVibrancy(frostedGlass ? 'under-window' : null)
+    }
     this._win.webContents.send('mt::clipboard-modal-show', {
       history: clipboardService.history,
       config,
       isDark,
-      lang
+      lang,
+      frostedGlass
     })
   }
 

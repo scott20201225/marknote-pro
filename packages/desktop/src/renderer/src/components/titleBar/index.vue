@@ -174,17 +174,17 @@
         </el-popover>
 
         <el-tooltip
-          :content="editorFrostedGlass ? t('titleBar.editorFrostedGlassEnabled') : t('titleBar.editorFrostedGlassDisabled')"
+          :content="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
           placement="bottom"
           :open-delay="400"
         >
           <button
             type="button"
             class="titlebar-quick-button titlebar-left-button"
-            :class="{ 'is-active': editorFrostedGlass }"
-            :aria-label="editorFrostedGlass ? t('titleBar.editorFrostedGlassEnabled') : t('titleBar.editorFrostedGlassDisabled')"
-            :aria-pressed="editorFrostedGlass"
-            @click.stop="toggleEditorFrostedGlass"
+            :class="{ 'is-active': frostedGlass }"
+            :aria-label="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
+            :aria-pressed="frostedGlass"
+            @click.stop="toggleFrostedGlass"
           >
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="4" y="4" width="16" height="16" rx="4" />
@@ -347,7 +347,7 @@ onMounted(async () => {
   } catch {}
 })
 
-const { titleBarStyle, sourceCode, editorFrostedGlass, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
+const { titleBarStyle, sourceCode, frostedGlass, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
 const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
 const sortPopoverVisible = ref(false)
@@ -434,10 +434,10 @@ const setFileSortOrder = (value: 'asc' | 'desc') => {
   })
 }
 
-const toggleEditorFrostedGlass = () => {
+const toggleFrostedGlass = () => {
   preferencesStore.SET_SINGLE_PREFERENCE({
-    type: 'editorFrostedGlass',
-    value: !editorFrostedGlass.value
+    type: 'frostedGlass',
+    value: !frostedGlass.value
   })
 }
 
@@ -715,9 +715,11 @@ onBeforeUnmount(() => {
 .toc-mode-popover.el-popover {
   padding: 5px !important;
   border-radius: 10px !important;
-  background: var(--floatBgColor) !important;
+  background: color-mix(in srgb, var(--floatBgColor) 80%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
   border: 1px solid var(--floatBorderColor) !important;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.22) !important;
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26) !important;
 }
 
 .toc-mode-menu {

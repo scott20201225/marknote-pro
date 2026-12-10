@@ -133,6 +133,15 @@ class Preference extends TypedEmitter<PreferenceEvents> {
       const userSettingKeys = Object.keys(userSetting)
       const defaultSettingKeys = Object.keys(defaultSettings)
 
+      // Migrate legacy per-editor frosted setting to the unified global frostedGlass key.
+      if (
+        typeof userSetting.editorFrostedGlass === 'boolean' &&
+        !Object.hasOwn(userSetting, 'frostedGlass')
+      ) {
+        userSetting.frostedGlass = userSetting.editorFrostedGlass
+        normalizedExistingValues = true
+      }
+
       // Heading numbering is now per-document state. Remove the legacy global
       // preference even when users upgrade from a build that kept it in schema.
       if (Object.hasOwn(userSetting, 'titleNumbering')) {
@@ -185,6 +194,9 @@ class Preference extends TypedEmitter<PreferenceEvents> {
   }
 
   setItem(key: string, value: unknown): void {
+    if (key === 'editorFrostedGlass') {
+      key = 'frostedGlass'
+    }
     if (key === 'language') {
       value = this._normalizeLanguage(value)
     } else if (key === 'theme') {

@@ -802,6 +802,7 @@ static NSColor *colorFromHex(NSString *hex, CGFloat alpha) {
 @interface AppTheme : NSObject
 @property (nonatomic, copy) NSString *name;
 @property (nonatomic, assign) BOOL isDark;
+@property (nonatomic, assign) BOOL isFrosted;
 @property (nonatomic, strong) NSColor *bgColor;
 @property (nonatomic, strong) NSColor *toolbarBgColor;
 @property (nonatomic, strong) NSColor *toolbarBorderColor;
@@ -819,11 +820,13 @@ static NSColor *colorFromHex(NSString *hex, CGFloat alpha) {
 
 + (AppTheme *)currentTheme;
 + (void)setCurrentThemeWithName:(NSString *)name;
++ (void)setFrostedGlass:(BOOL)frosted;
 + (void)loadUserPreferences;
 @end
 
 @implementation AppTheme
 static AppTheme *gCurrentAppTheme = nil;
+static BOOL gGlobalFrostedGlass = YES;
 
 + (AppTheme *)currentTheme {
     if (!gCurrentAppTheme) {
@@ -888,6 +891,7 @@ static AppTheme *gCurrentAppTheme = nil;
     AppTheme *theme = [[AppTheme alloc] init];
     theme.name = name;
     theme.isDark = [meta[@"dark"] boolValue];
+    theme.isFrosted = gGlobalFrostedGlass;
     theme.bgColor = colorFromHex(meta[@"bg"], 1.0);
     theme.accentColor = colorFromHex(meta[@"accent"], 1.0);
 
@@ -925,6 +929,13 @@ static AppTheme *gCurrentAppTheme = nil;
     gCurrentAppTheme = theme;
 }
 
++ (void)setFrostedGlass:(BOOL)frosted {
+    gGlobalFrostedGlass = frosted;
+    if (gCurrentAppTheme) {
+        gCurrentAppTheme.isFrosted = frosted;
+    }
+}
+
 + (void)loadUserPreferences {
     NSArray *paths = @[
         [NSHomeDirectory() stringByAppendingPathComponent:@"Library/Application Support/marknotepro/preferences.json"],
@@ -936,6 +947,10 @@ static AppTheme *gCurrentAppTheme = nil;
         if (data) {
             NSDictionary *dict = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
             if (dict) {
+                id frostedObj = dict[@"frostedGlass"] ?: dict[@"editorFrostedGlass"];
+                if (frostedObj != nil) {
+                    gGlobalFrostedGlass = [frostedObj boolValue];
+                }
                 NSString *resolvedTheme = dict[@"theme"];
                 if ([dict[@"followSystemTheme"] boolValue]) {
                     NSAppearanceName matched = [[NSApp effectiveAppearance] bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]];
@@ -943,6 +958,7 @@ static AppTheme *gCurrentAppTheme = nil;
                     resolvedTheme = isSysDark ? (dict[@"darkModeTheme"] ?: @"dark") : (dict[@"lightModeTheme"] ?: @"light");
                 }
                 if (resolvedTheme) [AppTheme setCurrentThemeWithName:resolvedTheme];
+                if (gCurrentAppTheme) gCurrentAppTheme.isFrosted = gGlobalFrostedGlass;
                 if (dict[@"language"]) [I18N setCurrentLanguage:dict[@"language"]];
                 return;
             }
@@ -950,6 +966,32 @@ static AppTheme *gCurrentAppTheme = nil;
     }
 }
 @end
+
+static NSView *makeNativePanelSurfaceView(NSRect frame, BOOL isDark, CGFloat radius, NSColor *borderColor, NSColor *bgColor) {
+    if (AppTheme.currentTheme.isFrosted) {
+        NSVisualEffectView *fx = [[NSVisualEffectView alloc] initWithFrame:frame];
+        if (@available(macOS 10.14, *)) {
+            fx.material = isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
+        }
+        fx.blendingMode = NSVisualEffectBlendingModeWithinWindow;
+        fx.state = NSVisualEffectStateActive;
+        fx.wantsLayer = YES;
+        fx.layer.cornerRadius = radius;
+        fx.layer.masksToBounds = YES;
+        fx.layer.borderWidth = 1.0;
+        fx.layer.borderColor = [borderColor CGColor];
+        fx.layer.backgroundColor = [bgColor CGColor];
+        return fx;
+    }
+    NSView *view = [[NSView alloc] initWithFrame:frame];
+    view.wantsLayer = YES;
+    view.layer.cornerRadius = radius;
+    view.layer.masksToBounds = YES;
+    view.layer.borderWidth = 1.0;
+    view.layer.borderColor = [borderColor CGColor];
+    view.layer.backgroundColor = [[bgColor colorWithAlphaComponent:1.0] CGColor];
+    return view;
+}
 
 #pragma mark - High-Fidelity Vector SVG Icon Generator (1:1 with MarkShotHis)
 
@@ -1827,7 +1869,7 @@ static NSArray<NSColor *> *getPaletteColors(void) {
 @property (nonatomic, strong) NSString *imagePath;
 @property (nonatomic, assign) NSSize originalImageSize;
 @property (nonatomic, assign) CGFloat zoomLevel;
-@property (nonatomic, strong) NSVisualEffectView *toolbarView;
+@property (nonatomic, strong) NSView *toolbarView;
 @property (nonatomic, strong) NSTextField *zoomLabel;
 @property (nonatomic, strong) HoverButton *pinCopyBtn;
 @property (nonatomic, strong) NSTrackingArea *trackingArea;
@@ -1943,8 +1985,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 
 @interface PinEditToolbarView : NSView <NSTextFieldDelegate>
 @property (nonatomic, weak) PinContentView *pinContentView;
-@property (nonatomic, strong) NSVisualEffectView *primaryBar;
-@property (nonatomic, strong) NSVisualEffectView *secondaryBar;
+@property (nonatomic, strong) NSView *primaryBar;
+@property (nonatomic, strong) NSView *secondaryBar;
 @property (nonatomic, strong) NSMutableArray<HoverButton *> *primaryButtons;
 @property (nonatomic, strong) NSMutableArray<NSButton *> *colorButtons;
 @property (nonatomic, strong) NSMutableArray<NSButton *> *sizeButtons;
@@ -1989,18 +2031,13 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 
 - (void)setupPrimaryToolbar {
     CGFloat barW = 700.0;
-    _primaryBar = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect((720.0 - barW) / 2.0, 0, barW, 48)];
-    if (@available(macOS 10.14, *)) {
-        _primaryBar.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
-    }
-    _primaryBar.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    _primaryBar.state = NSVisualEffectStateActive;
-    _primaryBar.wantsLayer = YES;
-    _primaryBar.layer.cornerRadius = 10.0;
-    _primaryBar.layer.masksToBounds = YES;
-    _primaryBar.layer.borderWidth = 1.0;
-    _primaryBar.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
-    _primaryBar.layer.backgroundColor = [AppTheme.currentTheme.toolbarBgColor CGColor];
+    _primaryBar = makeNativePanelSurfaceView(
+        NSMakeRect((720.0 - barW) / 2.0, 0, barW, 48),
+        AppTheme.currentTheme.isDark,
+        10.0,
+        AppTheme.currentTheme.toolbarBorderColor,
+        AppTheme.currentTheme.toolbarBgColor
+    );
 
     NSArray *iconIds = @[
         @"grip", @"rect", @"circle", @"line", @"arrow", @"tag",
@@ -2063,18 +2100,13 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 }
 
 - (void)setupSecondaryToolbar {
-    _secondaryBar = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect((720.0 - 520.0) / 2.0, 54, 520, 44)];
-    if (@available(macOS 10.14, *)) {
-        _secondaryBar.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
-    }
-    _secondaryBar.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    _secondaryBar.state = NSVisualEffectStateActive;
-    _secondaryBar.wantsLayer = YES;
-    _secondaryBar.layer.cornerRadius = 8.0;
-    _secondaryBar.layer.masksToBounds = YES;
-    _secondaryBar.layer.borderWidth = 1.0;
-    _secondaryBar.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
-    _secondaryBar.layer.backgroundColor = [AppTheme.currentTheme.toolbarBgColor CGColor];
+    _secondaryBar = makeNativePanelSurfaceView(
+        NSMakeRect((720.0 - 520.0) / 2.0, 54, 520, 44),
+        AppTheme.currentTheme.isDark,
+        8.0,
+        AppTheme.currentTheme.toolbarBorderColor,
+        AppTheme.currentTheme.toolbarBgColor
+    );
     [self addSubview:_secondaryBar];
 }
 
@@ -2539,18 +2571,13 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 
 - (void)setupToolbar {
     // Lark Top-Right Hover Capsule Toolbar: Zoom % | 1:1 | Edit ✏️ | Copy 📋 | Save 💾 | Close ✕
-    _toolbarView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 244, 34)];
-    if (@available(macOS 10.14, *)) {
-        _toolbarView.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
-    }
-    _toolbarView.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    _toolbarView.state = NSVisualEffectStateActive;
-    _toolbarView.wantsLayer = YES;
-    _toolbarView.layer.cornerRadius = 8.0;
-    _toolbarView.layer.masksToBounds = YES;
-    _toolbarView.layer.borderWidth = 1.0;
-    _toolbarView.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
-    _toolbarView.layer.backgroundColor = [AppTheme.currentTheme.toolbarBgColor CGColor];
+    _toolbarView = makeNativePanelSurfaceView(
+        NSMakeRect(0, 0, 244, 34),
+        AppTheme.currentTheme.isDark,
+        8.0,
+        AppTheme.currentTheme.toolbarBorderColor,
+        AppTheme.currentTheme.toolbarBgColor
+    );
     _toolbarView.alphaValue = 0.0;
 
     CGFloat curX = 6.0;
@@ -4187,8 +4214,8 @@ static NSArray<DetectedWindowItem *> *collectDetectedWindowsForScreen(NSScreen *
 
 // UI Elements
 @property (nonatomic, strong) NSTextField *sizeLabel;
-@property (nonatomic, strong) NSVisualEffectView *primaryToolbarView;
-@property (nonatomic, strong) NSVisualEffectView *secondaryOptionsView;
+@property (nonatomic, strong) NSView *primaryToolbarView;
+@property (nonatomic, strong) NSView *secondaryOptionsView;
 @property (nonatomic, strong) NSMutableArray<NSButton *> *primaryButtons;
 @property (nonatomic, strong) NSMutableArray<NSButton *> *colorButtons;
 @property (nonatomic, strong) NSMutableArray<NSButton *> *sizeButtons;
@@ -4303,18 +4330,13 @@ static void cleanupCaptureMonitors(void) {
     [self addSubview:_sizeLabel];
 
     // 2. Primary Toolbar (Lark 48px Height, 36x36px Buttons, 20px Vector SVGs)
-    _primaryToolbarView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 740, 48)];
-    if (@available(macOS 10.14, *)) {
-        _primaryToolbarView.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
-    }
-    _primaryToolbarView.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    _primaryToolbarView.state = NSVisualEffectStateActive;
-    _primaryToolbarView.wantsLayer = YES;
-    _primaryToolbarView.layer.cornerRadius = 10.0;
-    _primaryToolbarView.layer.masksToBounds = YES;
-    _primaryToolbarView.layer.borderWidth = 1.0;
-    _primaryToolbarView.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
-    _primaryToolbarView.layer.backgroundColor = [AppTheme.currentTheme.toolbarBgColor CGColor];
+    _primaryToolbarView = makeNativePanelSurfaceView(
+        NSMakeRect(0, 0, 740, 48),
+        AppTheme.currentTheme.isDark,
+        10.0,
+        AppTheme.currentTheme.toolbarBorderColor,
+        AppTheme.currentTheme.toolbarBgColor
+    );
     _primaryToolbarView.hidden = YES;
 
     // 18 items in exact Lark / MarkShotHis order:
@@ -4414,18 +4436,13 @@ static void cleanupCaptureMonitors(void) {
     [self addSubview:_primaryToolbarView];
 
     // 3. Secondary Options Bar (46px Height)
-    _secondaryOptionsView = [[NSVisualEffectView alloc] initWithFrame:NSMakeRect(0, 0, 480, 46)];
-    if (@available(macOS 10.14, *)) {
-        _secondaryOptionsView.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialToolTip;
-    }
-    _secondaryOptionsView.blendingMode = NSVisualEffectBlendingModeWithinWindow;
-    _secondaryOptionsView.state = NSVisualEffectStateActive;
-    _secondaryOptionsView.wantsLayer = YES;
-    _secondaryOptionsView.layer.cornerRadius = 10.0;
-    _secondaryOptionsView.layer.masksToBounds = YES;
-    _secondaryOptionsView.layer.borderWidth = 1.0;
-    _secondaryOptionsView.layer.borderColor = [AppTheme.currentTheme.subToolbarBorderColor CGColor];
-    _secondaryOptionsView.layer.backgroundColor = [AppTheme.currentTheme.subToolbarBgColor CGColor];
+    _secondaryOptionsView = makeNativePanelSurfaceView(
+        NSMakeRect(0, 0, 480, 46),
+        AppTheme.currentTheme.isDark,
+        10.0,
+        AppTheme.currentTheme.subToolbarBorderColor,
+        AppTheme.currentTheme.subToolbarBgColor
+    );
     _secondaryOptionsView.hidden = YES;
     [self addSubview:_secondaryOptionsView];
 
@@ -6919,6 +6936,7 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 @end
 
 @interface ClipboardContentView : NSView <NSTableViewDataSource, NSTableViewDelegate, NSTextFieldDelegate>
+@property (nonatomic, strong) NSVisualEffectView *bgEffectView;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *historyItems;
 @property (nonatomic, strong) NSMutableArray<NSDictionary *> *filteredItems;
 @property (nonatomic, assign) ClipboardCategory currentCategory;
@@ -6996,7 +7014,18 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
         self.layer.cornerRadius = 14.0;
         self.layer.borderWidth = 1.0;
         self.layer.borderColor = [AppTheme.currentTheme.toolbarBorderColor CGColor];
-        self.layer.backgroundColor = [AppTheme.currentTheme.bgColor CGColor];
+        self.layer.backgroundColor = [[NSColor clearColor] CGColor];
+
+        _bgEffectView = [[NSVisualEffectView alloc] initWithFrame:self.bounds];
+        _bgEffectView.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
+        _bgEffectView.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        _bgEffectView.state = NSVisualEffectStateActive;
+        _bgEffectView.wantsLayer = YES;
+        _bgEffectView.layer.cornerRadius = 14.0;
+        _bgEffectView.layer.masksToBounds = YES;
+        _bgEffectView.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        _bgEffectView.hidden = !AppTheme.currentTheme.isFrosted;
+        [self addSubview:_bgEffectView positioned:NSWindowBelow relativeTo:nil];
 
         [[NSNotificationCenter defaultCenter] addObserver:self
                                                  selector:@selector(closeAction)
@@ -7016,7 +7045,8 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 - (void)drawRect:(NSRect)dirtyRect {
     [super drawRect:dirtyRect];
 
-    NSColor *bgColor = AppTheme.currentTheme.bgColor;
+    CGFloat alpha = AppTheme.currentTheme.isFrosted ? (AppTheme.currentTheme.isDark ? 0.50 : 0.46) : 1.0;
+    NSColor *bgColor = [AppTheme.currentTheme.bgColor colorWithAlphaComponent:alpha];
     [bgColor setFill];
     NSBezierPath *bgPath = [NSBezierPath bezierPathWithRoundedRect:self.bounds xRadius:14.0 yRadius:14.0];
     [bgPath fill];
@@ -7206,9 +7236,9 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     _previewImageView = [[NSImageView alloc] initWithFrame:NSMakeRect(14, 36, prevW - 28, bodyH - 86)];
     _previewImageView.imageScaling = NSImageScaleProportionallyUpOrDown;
     _previewImageView.wantsLayer = YES;
-    _previewImageView.layer.cornerRadius = 6.0;
+    _previewImageView.layer.cornerRadius = 8.0;
     _previewImageView.layer.masksToBounds = YES;
-    _previewImageView.layer.backgroundColor = [AppTheme.currentTheme.inputBgColor CGColor];
+    _previewImageView.layer.backgroundColor = [[AppTheme.currentTheme.inputBgColor colorWithAlphaComponent:0.45] CGColor];
     _previewImageView.layer.borderWidth = 1.0;
     _previewImageView.layer.borderColor = [AppTheme.currentTheme.inputBorderColor CGColor];
     [_previewContainer addSubview:_previewImageView];
@@ -7219,7 +7249,7 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     _previewTextView = [[NSTextView alloc] initWithFrame:_previewTextScroll.bounds];
     _previewTextView.editable = NO;
     _previewTextView.textColor = AppTheme.currentTheme.textColor;
-    _previewTextView.backgroundColor = AppTheme.currentTheme.inputBgColor;
+    _previewTextView.backgroundColor = [AppTheme.currentTheme.inputBgColor colorWithAlphaComponent:0.45];
     _previewTextView.font = [NSFont monospacedSystemFontOfSize:13 weight:NSFontWeightRegular];
     _previewTextScroll.documentView = _previewTextView;
     _previewTextScroll.hidden = YES;
@@ -7239,20 +7269,29 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     // Disabled state privacy overlay covering body (leaves header & bottom-right toggle interactive)
     _disabledOverlayView = [[NSView alloc] initWithFrame:NSMakeRect(1, footerH, bounds.size.width - 2, bodyH)];
     _disabledOverlayView.wantsLayer = YES;
-    _disabledOverlayView.layer.backgroundColor = [AppTheme.currentTheme.bgColor CGColor];
+    _disabledOverlayView.layer.backgroundColor = [[AppTheme.currentTheme.bgColor colorWithAlphaComponent:(AppTheme.currentTheme.isFrosted ? (AppTheme.currentTheme.isDark ? 0.36 : 0.34) : 0.94)] CGColor];
 
     CGFloat dCardW = 460.0;
     CGFloat dCardH = 196.0;
     NSView *dCard = [[NSView alloc] initWithFrame:NSMakeRect((_disabledOverlayView.bounds.size.width - dCardW) / 2.0, (_disabledOverlayView.bounds.size.height - dCardH) / 2.0, dCardW, dCardH)];
     dCard.wantsLayer = YES;
     dCard.layer.cornerRadius = 12.0;
+    dCard.layer.masksToBounds = YES;
     dCard.layer.borderWidth = 1.0;
     if (AppTheme.currentTheme.isDark) {
-        dCard.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.04] CGColor];
-        dCard.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.10] CGColor];
+        dCard.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.15 green:0.17 blue:0.21 alpha:(AppTheme.currentTheme.isFrosted ? 0.45 : 1.0)] CGColor];
+        dCard.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.14] CGColor];
     } else {
-        dCard.layer.backgroundColor = [[NSColor colorWithWhite:1.0 alpha:0.72] CGColor];
-        dCard.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.10] CGColor];
+        dCard.layer.backgroundColor = [[NSColor colorWithWhite:0.97 alpha:(AppTheme.currentTheme.isFrosted ? 0.65 : 1.0)] CGColor];
+        dCard.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.12] CGColor];
+    }
+    if (AppTheme.currentTheme.isFrosted) {
+        NSVisualEffectView *dCardFx = [[NSVisualEffectView alloc] initWithFrame:dCard.bounds];
+        dCardFx.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
+        dCardFx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        dCardFx.state = NSVisualEffectStateActive;
+        dCardFx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [dCard addSubview:dCardFx positioned:NSWindowBelow relativeTo:nil];
     }
 
     NSTextField *lockLabel = [[NSTextField alloc] initWithFrame:NSMakeRect(0, dCardH - 54, dCardW, 34)];
@@ -7489,20 +7528,29 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     _riskOverlayView.wantsLayer = YES;
     _riskOverlayView.layer.cornerRadius = 14.0;
     _riskOverlayView.layer.masksToBounds = YES;
-    _riskOverlayView.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.65] CGColor];
+    _riskOverlayView.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.42] CGColor];
 
     CGFloat cardW = 420.0;
     CGFloat cardH = 200.0;
     NSView *card = [[NSView alloc] initWithFrame:NSMakeRect((bounds.size.width - cardW) / 2.0, (bounds.size.height - cardH) / 2.0, cardW, cardH)];
     card.wantsLayer = YES;
     card.layer.cornerRadius = 12.0;
+    card.layer.masksToBounds = YES;
     card.layer.borderWidth = 1.0;
     if (AppTheme.currentTheme.isDark) {
-        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.19 alpha:0.98] CGColor];
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.19 alpha:(AppTheme.currentTheme.isFrosted ? 0.68 : 1.0)] CGColor];
         card.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.18] CGColor];
     } else {
-        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.98 green:0.98 blue:0.99 alpha:0.98] CGColor];
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.98 green:0.98 blue:0.99 alpha:(AppTheme.currentTheme.isFrosted ? 0.68 : 1.0)] CGColor];
         card.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.15] CGColor];
+    }
+    if (AppTheme.currentTheme.isFrosted) {
+        NSVisualEffectView *riskCardFx = [[NSVisualEffectView alloc] initWithFrame:card.bounds];
+        riskCardFx.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
+        riskCardFx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        riskCardFx.state = NSVisualEffectStateActive;
+        riskCardFx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [card addSubview:riskCardFx positioned:NSWindowBelow relativeTo:nil];
     }
 
     NSTextField *warnIcon = [[NSTextField alloc] initWithFrame:NSMakeRect((cardW - 36) / 2.0, cardH - 48, 36, 32)];
@@ -7816,7 +7864,7 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     _confirmOverlayView.wantsLayer = YES;
     _confirmOverlayView.layer.cornerRadius = 14.0;
     _confirmOverlayView.layer.masksToBounds = YES;
-    _confirmOverlayView.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.65] CGColor];
+    _confirmOverlayView.layer.backgroundColor = [[NSColor colorWithWhite:0.0 alpha:0.42] CGColor];
 
     // Centered modal card: 380 x 190
     CGFloat cardW = 380.0;
@@ -7826,13 +7874,21 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
     card.layer.cornerRadius = 12.0;
     card.layer.masksToBounds = YES;
     if (AppTheme.currentTheme.isDark) {
-        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.19 alpha:0.98] CGColor];
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.13 green:0.15 blue:0.19 alpha:(AppTheme.currentTheme.isFrosted ? 0.68 : 1.0)] CGColor];
         card.layer.borderColor = [[NSColor colorWithWhite:1.0 alpha:0.18] CGColor];
     } else {
-        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.98 green:0.98 blue:0.99 alpha:0.98] CGColor];
+        card.layer.backgroundColor = [[NSColor colorWithSRGBRed:0.98 green:0.98 blue:0.99 alpha:(AppTheme.currentTheme.isFrosted ? 0.68 : 1.0)] CGColor];
         card.layer.borderColor = [[NSColor colorWithWhite:0.0 alpha:0.15] CGColor];
     }
     card.layer.borderWidth = 1.0;
+    if (AppTheme.currentTheme.isFrosted) {
+        NSVisualEffectView *confirmCardFx = [[NSVisualEffectView alloc] initWithFrame:card.bounds];
+        confirmCardFx.material = AppTheme.currentTheme.isDark ? NSVisualEffectMaterialHUDWindow : NSVisualEffectMaterialPopover;
+        confirmCardFx.blendingMode = NSVisualEffectBlendingModeBehindWindow;
+        confirmCardFx.state = NSVisualEffectStateActive;
+        confirmCardFx.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
+        [card addSubview:confirmCardFx positioned:NSWindowBelow relativeTo:nil];
+    }
 
     // Icon (Trash icon)
     NSImageView *iconView = [[NSImageView alloc] initWithFrame:NSMakeRect((cardW - 36) / 2.0, cardH - 52, 36, 36)];
@@ -8299,6 +8355,9 @@ static void processLine(NSString *line) {
 
     if (dict[@"theme"]) {
         [AppTheme setCurrentThemeWithName:dict[@"theme"]];
+    }
+    if (dict[@"frostedGlass"] != nil) {
+        [AppTheme setFrostedGlass:[dict[@"frostedGlass"] boolValue]];
     }
     if (dict[@"lang"]) {
         [I18N setCurrentLanguage:dict[@"lang"]];

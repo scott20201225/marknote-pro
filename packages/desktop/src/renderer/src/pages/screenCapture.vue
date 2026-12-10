@@ -1,7 +1,7 @@
 <template>
   <div
     ref="containerRef"
-    :class="['capture-fullscreen-container', isDarkTheme ? 'theme-dark' : 'theme-light']"
+    :class="['capture-fullscreen-container', isDarkTheme ? 'theme-dark' : 'theme-light', { 'is-opaque': !isFrosted }]"
     :style="{ cursor: currentCursor }"
     @mousedown="onMouseDown"
     @mousemove="onMouseMove"
@@ -1200,6 +1200,7 @@ const toolbarRef = ref<HTMLDivElement | null>(null)
 
 // Theme adaptation for MarkNotePro
 const isDarkTheme = ref(false)
+const isFrosted = ref(true)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -3511,6 +3512,11 @@ onMounted(async () => {
         if (prefs.language) {
           currentLang.value = prefs.language
         }
+        if (typeof prefs.frostedGlass === 'boolean') {
+          isFrosted.value = prefs.frostedGlass
+        } else if (typeof prefs.editorFrostedGlass === 'boolean') {
+          isFrosted.value = prefs.editorFrostedGlass
+        }
       }
     })
     window.electron.ipcRenderer.on('language-changed', (_e, lang: string) => {
@@ -3743,19 +3749,21 @@ onUnmounted(() => {
   align-items: center;
   height: 48px;
   gap: 4px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
   padding: 0 10px;
-  box-shadow: 0 8px 26px rgba(0, 0, 0, 0.16), 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.2), 0 2px 6px rgba(0, 0, 0, 0.08);
   transition: background-color 0.2s, border-color 0.2s;
   box-sizing: border-box;
 }
 
 .theme-dark .lark-primary-toolbar {
-  background: #23252a;
+  background: rgba(35, 37, 42, 0.78);
   border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 .toolbar-drag-grip {
@@ -3879,19 +3887,21 @@ onUnmounted(() => {
   align-items: center;
   height: 46px;
   gap: 10px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.78);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
   border: 1px solid rgba(0, 0, 0, 0.08);
   border-radius: 10px;
   padding: 0 14px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15), 0 2px 6px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18), 0 2px 6px rgba(0, 0, 0, 0.08);
   animation: subToolbarFadeIn 0.12s ease-out;
   box-sizing: border-box;
 }
 
 .theme-dark .lark-sub-toolbar {
-  background: #23252a;
+  background: rgba(35, 37, 42, 0.78);
   border-color: rgba(255, 255, 255, 0.14);
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.5);
 }
 
 @keyframes subToolbarFadeIn {
@@ -4427,20 +4437,20 @@ onUnmounted(() => {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  background: rgba(31, 35, 41, 0.94);
+  background: rgba(31, 35, 41, 0.84);
   color: #ffffff;
   padding: 5px 9px;
-  border-radius: 6px;
+  border-radius: 8px;
   font-size: 11px;
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
   pointer-events: none;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25), 0 1px 3px rgba(0, 0, 0, 0.12);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.12);
   user-select: none;
   animation: tooltipFadeIn 0.08s cubic-bezier(0.16, 1, 0.3, 1);
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
 }
 
 .lark-tooltip-hud.placement-below {
@@ -4449,10 +4459,35 @@ onUnmounted(() => {
 }
 
 .theme-dark .lark-tooltip-hud {
-  background: rgba(15, 23, 42, 0.96);
+  background: rgba(15, 23, 42, 0.84);
   border: 1px solid rgba(255, 255, 255, 0.12);
   color: #f1f5f9;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45);
+}
+
+.is-opaque .lark-primary-toolbar,
+.is-opaque .lark-sub-toolbar,
+.is-opaque .lark-tooltip-hud {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+
+.theme-light.is-opaque .lark-primary-toolbar,
+.theme-light.is-opaque .lark-sub-toolbar {
+  background: #ffffff;
+}
+
+.theme-dark.is-opaque .lark-primary-toolbar,
+.theme-dark.is-opaque .lark-sub-toolbar {
+  background: #23252a;
+}
+
+.is-opaque .lark-tooltip-hud {
+  background: #1f2329;
+}
+
+.theme-dark.is-opaque .lark-tooltip-hud {
+  background: #0f172a;
 }
 
 .tooltip-text {

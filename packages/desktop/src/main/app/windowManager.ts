@@ -13,6 +13,8 @@ import { WindowType } from '../windows/base'
 import type { WindowTypeValue } from '../windows/base'
 import type EditorWindow from '../windows/editor'
 import { isChildOfDirectory } from '../../common/filesystem/paths'
+import { getThemeBackgroundColor } from '../../common/theme'
+import { isOsx } from '../config'
 import { hideDrawioView, isDrawioFile, openDrawioFile } from '../drawio'
 import { hideGeoGebraView, isGeoGebraFile, openGeoGebraFile } from '../geogebra'
 import { hideMindMapView, isMindMapFile, openMindMapFile } from '../mindmap'
@@ -90,6 +92,7 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
   private _windows: Map<number, BaseWindow>
   private _windowActivity: WindowActivityList
   public editorBufferStore: EditorBufferStoreLike
+  private _preferences: Preference
   private _watcher: Watcher
 
   /**
@@ -110,6 +113,7 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
     this._windows = new Map()
     this._windowActivity = new WindowActivityList()
     this.editorBufferStore = editorBufferStore
+    this._preferences = preferences
 
     // TODO(need::refactor): Please see #1035.
     this._watcher = new Watcher(preferences)
@@ -494,6 +498,16 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
       // We can not dynamic change the title bar style, so do not need to send it to renderer.
       if (typeof prefs.titleBarStyle !== 'undefined') {
         delete prefs.titleBarStyle
+      }
+      if (isOsx && ('frostedGlass' in prefs || 'theme' in prefs)) {
+        const useFrosted = this._preferences.getItem<boolean>('frostedGlass') !== false
+        const activeTheme = this._preferences.getItem<string>('theme')
+        const solidBg = getThemeBackgroundColor(activeTheme)
+        for (const { browserWindow } of this._windows.values()) {
+          if (!browserWindow || browserWindow.isDestroyed()) continue
+          browserWindow.setVibrancy(useFrosted ? 'under-window' : null)
+          browserWindow.setBackgroundColor(useFrosted ? '#00000000' : solidBg)
+        }
       }
       if (Object.keys(prefs).length > 0) {
         for (const { browserWindow } of this._windows.values()) {

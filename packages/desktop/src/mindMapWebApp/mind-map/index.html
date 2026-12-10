@@ -318,6 +318,7 @@
       const panelBgRaw = c.floatBgColor || palette.floatBgColor || (isDarkBool ? '#24283b' : '#ffffff');
       const panelBg = isFrosted ? window.toFrostedColorStr(panelBgRaw, 0.88) : panelBgRaw;
       const panelBgSolid = window.toFrostedColorStr(panelBgRaw, 1);
+      const floatBg = isFrosted ? window.toFrostedColorStr(panelBgRaw, 0.80) : panelBgSolid;
       const sidebarBgRaw = c.sideBarBgColor || palette.sideBarBgColor || (isDarkBool ? '#181822' : '#f5f5f5');
       const sidebarBg = isFrosted ? window.toFrostedColorStr(sidebarBgRaw, 0.86) : sidebarBgRaw;
       const panelText = c.editorColor || palette.editorColor || (isDarkBool ? 'rgba(255, 255, 255, 0.9)' : '#333333');
@@ -327,7 +328,7 @@
       const itemHoverBg = c.floatHoverColor || (isDarkBool ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)');
       const itemActiveBg = isDarkBool ? 'rgba(255, 255, 255, 0.12)' : 'rgba(0, 0, 0, 0.08)';
       const inputBg = c.inputBgColor || (isDarkBool ? 'rgba(0, 0, 0, 0.25)' : '#ffffff');
-      const dropdownBg = panelBg;
+      const dropdownBg = floatBg;
       const btnIconBg = isDarkBool ? 'transparent' : 'rgba(0, 0, 0, 0.02)';
       const btnIconBorder = isDarkBool ? 'transparent' : 'rgba(0, 0, 0, 0.08)';
       const scrollbarThumb = isDarkBool ? 'rgba(255, 255, 255, 0.2)' : 'rgba(0, 0, 0, 0.18)';
@@ -338,6 +339,7 @@
       rootStyle.setProperty('--mm-theme-color', themeColor);
       rootStyle.setProperty('--mm-ui-bg', uiBg);
       rootStyle.setProperty('--mm-panel-bg', panelBg);
+      rootStyle.setProperty('--mm-float-bg', floatBg);
       rootStyle.setProperty('--mm-panel-bg-solid', panelBgSolid);
       rootStyle.setProperty('--mm-sidebar-bg', sidebarBg);
       rootStyle.setProperty('--mm-panel-border', panelBorder);
@@ -360,8 +362,10 @@
         document.body.style.backgroundColor = uiBg;
       }
       document.documentElement.classList.toggle('isDark', isDarkBool);
+      document.documentElement.classList.toggle('mm-frosted', isFrosted);
       if (document.body) {
         document.body.classList.toggle('isDark', isDarkBool);
+        document.body.classList.toggle('mm-frosted', isFrosted);
       }
     };
 
@@ -472,6 +476,7 @@
       --mm-theme-color: #409eff;
       --mm-ui-bg: #ffffff;
       --mm-panel-bg: #ffffff;
+      --mm-float-bg: rgba(255, 255, 255, 0.80);
       --mm-panel-bg-solid: #ffffff;
       --mm-sidebar-bg: #f5f5f5;
       --mm-panel-border: rgba(0, 0, 0, 0.08);
@@ -532,9 +537,12 @@
     }
     .toolbarContainer .toolbar .toolbarBlock,
     .toolbarContainer.isDark .toolbar .toolbarBlock {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2) !important;
       color: var(--mm-panel-text) !important;
     }
     .toolbarContainer .toolbarBtn,
@@ -580,9 +588,12 @@
     }
     .toolbarContainer .fileTreeBox,
     .toolbarContainer.isDark .fileTreeBox {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22) !important;
       color: var(--mm-panel-text) !important;
     }
     .toolbarContainer .fileTreeBox .fileTreeToolbar,
@@ -620,13 +631,17 @@
       box-sizing: border-box !important;
       position: relative !important;
       z-index: 1 !important;
-      padding: 4px 2px !important;
-      background-color: var(--mm-panel-bg-solid, #ffffff) !important;
+      padding: 5px 4px !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
       border-right: none !important;
+      border-top-left-radius: 12px !important;
+      border-bottom-left-radius: 12px !important;
       border-top-right-radius: 0 !important;
       border-bottom-right-radius: 0 !important;
-      box-shadow: -4px 0 12px var(--mm-panel-shadow) !important;
+      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.2) !important;
       overflow-x: hidden !important;
     }
     .sidebarTriggerContainer:not(.show) .trigger {
@@ -635,9 +650,11 @@
     }
     .sidebarTriggerContainer .trigger .triggerItem,
     .sidebarTriggerContainer.isDark .trigger .triggerItem {
-      min-height: 60px !important;
+      min-height: 58px !important;
       height: auto !important;
       padding: 6px 2px !important;
+      margin: 2px 0 !important;
+      border-radius: 8px !important;
       box-sizing: border-box !important;
       color: var(--mm-panel-text-secondary) !important;
       transition: all 0.2s ease !important;
@@ -702,7 +719,9 @@
     /* 区域 3：右侧边栏抽屉面板 */
     .sidebarContainer,
     .sidebarContainer.isDark {
-      background-color: var(--mm-sidebar-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border-left: 1px solid var(--mm-panel-border) !important;
       box-shadow: none !important;
       color: var(--mm-panel-text) !important;
@@ -715,14 +734,16 @@
     .sidebarContainer.show,
     .sidebarContainer.isDark.show {
       z-index: 5 !important;
-      box-shadow: -4px 0 16px var(--mm-panel-shadow) !important;
+      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22) !important;
     }
     /* 区域 5：搜索与替换面板全主题适配 */
     .searchContainer,
     .searchContainer.isDark {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
       color: var(--mm-panel-text) !important;
       border-radius: 12px !important;
       z-index: 100 !important;
@@ -1038,7 +1059,9 @@
     }
     .outlineEditContainer,
     .outlineEditContainer.isDark {
-      background-color: var(--mm-sidebar-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       color: var(--mm-panel-text) !important;
     }
     .outlineEditContainer .btnList .btn,
@@ -1057,9 +1080,12 @@
     /* 区域 4：底部浮动控制栏与语言下拉框 */
     .navigatorContainer,
     .navigatorContainer.isDark {
-      background: var(--mm-panel-bg) !important;
+      background: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2) !important;
       opacity: 1 !important;
     }
     .navigatorContainer .item a,
@@ -1097,11 +1123,13 @@
     /* 底部字数与节点统计 */
     .countContainer,
     .countContainer.isDark {
-      background: var(--mm-panel-bg) !important;
+      background: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 2px 8px var(--mm-panel-shadow) !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18) !important;
       opacity: 1 !important;
-      border-radius: 4px !important;
+      border-radius: 8px !important;
     }
     .countContainer .item,
     .countContainer.isDark .item {
@@ -1116,27 +1144,49 @@
     /* 导航小地图 */
     .navigatorBox,
     .navigatorBox.isDark {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.2) !important;
     }
 
-    /* 全局通用：下拉框、菜单、弹出框 */
+    html:not(.mm-frosted) * {
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+    }
+
+    /* 全局通用：下拉框、菜单、弹出框（强制毛玻璃） */
     .el-select-dropdown,
     body.isDark .el-select-dropdown,
     .el-dropdown-menu,
     body.isDark .el-dropdown-menu,
     .el-popper,
-    body.isDark .el-popper {
-      background-color: var(--mm-dropdown-bg) !important;
+    body.isDark .el-popper,
+    .el-tooltip__popper,
+    body.isDark .el-tooltip__popper {
+      background-color: var(--mm-float-bg, var(--mm-dropdown-bg)) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      padding: 5px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
+      color: var(--mm-panel-text) !important;
+    }
+    .el-tooltip__popper,
+    body.isDark .el-tooltip__popper {
+      border-radius: 8px !important;
+      padding: 6px 10px !important;
     }
     .el-select-dropdown__item,
     body.isDark .el-select-dropdown .el-select-dropdown__item,
     .el-dropdown-menu__item,
     body.isDark .el-dropdown-menu__item {
       color: var(--mm-panel-text-secondary) !important;
+      border-radius: 6px !important;
+      margin: 1px 0 !important;
     }
     .el-select-dropdown__item.hover,
     .el-select-dropdown__item:hover,
@@ -1175,6 +1225,7 @@
     body.isDark .el-button {
       background-color: var(--mm-input-bg) !important;
       border-color: var(--mm-panel-border) !important;
+      border-radius: 8px !important;
       color: var(--mm-panel-text) !important;
     }
     .el-button:hover,
@@ -1260,13 +1311,15 @@
        弹窗、确认框、导出弹窗与全局通知消息主题适配
        ======================================================== */
 
-    /* 1. Element-UI MessageBox (提示/确认/输入框弹窗) */
+    /* 1. Element-UI MessageBox (提示/确认/输入框弹窗 - 强制毛玻璃) */
     .el-message-box,
     body.isDark .el-message-box {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(24px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 8px 24px var(--mm-panel-shadow) !important;
-      border-radius: 8px !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
+      border-radius: 12px !important;
       color: var(--mm-panel-text) !important;
     }
     .el-message-box__header,
@@ -1311,7 +1364,7 @@
     body.isDark .el-message-box__btns {
       padding: 12px 20px !important;
       border-top: 1px solid var(--mm-panel-border) !important;
-      background-color: var(--mm-panel-bg) !important;
+      background-color: transparent !important;
       text-align: right !important;
     }
     .el-message-box__btns .el-button,
@@ -1319,7 +1372,7 @@
       background-color: var(--mm-input-bg) !important;
       border: 1px solid var(--mm-panel-border) !important;
       color: var(--mm-panel-text) !important;
-      border-radius: 4px !important;
+      border-radius: 8px !important;
       padding: 7px 18px !important;
       transition: all 0.2s ease !important;
     }
@@ -1340,13 +1393,15 @@
       filter: brightness(1.1) !important;
     }
 
-    /* 2. Element-UI Dialog (基础弹窗系统) */
+    /* 2. Element-UI Dialog (基础弹窗系统 - 强制毛玻璃) */
     .el-dialog,
     body.isDark .el-dialog {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(24px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 8px 24px var(--mm-panel-shadow) !important;
-      border-radius: 8px !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
+      border-radius: 12px !important;
       color: var(--mm-panel-text) !important;
     }
     .el-dialog__header,
@@ -1372,13 +1427,13 @@
     }
     .el-dialog__body,
     body.isDark .el-dialog .el-dialog__body {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: transparent !important;
       color: var(--mm-panel-text) !important;
     }
     .el-dialog__footer,
     body.isDark .el-dialog .el-dialog__footer {
       border-top: 1px solid var(--mm-panel-border) !important;
-      background-color: var(--mm-panel-bg) !important;
+      background-color: transparent !important;
       padding: 12px 20px !important;
     }
     /* 弹窗内文本与常用子组件适配 */
@@ -1416,16 +1471,18 @@
     /* 3. 导出弹窗专项目录与内容适配 */
     .nodeExportDialog .el-dialog,
     body.isDark .nodeExportDialog .el-dialog {
-      border-radius: 10px !important;
+      border-radius: 12px !important;
       overflow: hidden !important;
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(24px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 8px 24px var(--mm-panel-shadow) !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
     }
     .nodeExportDialog .exportContainer,
     .nodeExportDialog .exportContainer.isDark,
     .nodeExportDialog .downloadTypeSelectBox {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: transparent !important;
     }
     /* 导出左侧列表面板 */
     .nodeExportDialog .downloadTypeList,
@@ -1555,13 +1612,15 @@
       background-color: transparent !important;
     }
 
-    /* 4. 全局浮动提示与通知 (Message / Notification / Tooltip) */
+    /* 4. 全局浮动提示与通知 (Message / Notification / Tooltip / ContextMenu - 强制毛玻璃) */
     .el-message,
     body.isDark .el-message {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
-      border-radius: 6px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
+      border-radius: 10px !important;
     }
     .el-message .el-message__content,
     body.isDark .el-message .el-message__content {
@@ -1573,10 +1632,12 @@
     }
     .el-notification,
     body.isDark .el-notification {
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-float-bg) !important;
+      backdrop-filter: blur(24px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
-      border-radius: 8px !important;
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.26) !important;
+      border-radius: 12px !important;
     }
     .el-notification__title,
     body.isDark .el-notification__title {
@@ -1597,37 +1658,52 @@
       color: var(--mm-theme-color) !important;
     }
     .el-tooltip__popper.is-dark {
-      background: var(--mm-panel-bg) !important;
+      background: var(--mm-float-bg) !important;
+      backdrop-filter: blur(18px) saturate(1.4) !important;
+      -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
       color: var(--mm-panel-text) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 12px var(--mm-panel-shadow) !important;
+      border-radius: 8px !important;
+      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.22) !important;
     }
     .el-tooltip__popper.is-dark[x-placement^="top"] .popper__arrow {
       border-top-color: var(--mm-panel-border) !important;
     }
     .el-tooltip__popper.is-dark[x-placement^="top"] .popper__arrow::after {
-      border-top-color: var(--mm-panel-bg) !important;
+      border-top-color: var(--mm-panel-bg-solid) !important;
     }
     .el-tooltip__popper.is-dark[x-placement^="bottom"] .popper__arrow {
       border-bottom-color: var(--mm-panel-border) !important;
     }
     .el-tooltip__popper.is-dark[x-placement^="bottom"] .popper__arrow::after {
-      border-bottom-color: var(--mm-panel-bg) !important;
+      border-bottom-color: var(--mm-panel-bg-solid) !important;
     }
+    .contextmenuContainer,
     .contextmenuContainer.listBox,
-    body.isDark .contextmenuContainer.listBox {
-      background: var(--mm-panel-bg) !important;
+    body.isDark .contextmenuContainer,
+    body.isDark .contextmenuContainer.listBox,
+    .contextmenuContainer .subItems,
+    body.isDark .contextmenuContainer .subItems {
+      background: var(--mm-float-bg) !important;
+      backdrop-filter: blur(22px) saturate(1.5) !important;
+      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
       border: 1px solid var(--mm-panel-border) !important;
-      box-shadow: 0 4px 16px var(--mm-panel-shadow) !important;
+      border-radius: 10px !important;
+      padding: 5px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
       color: var(--mm-panel-text) !important;
     }
     .contextmenuContainer .splitLine,
     body.isDark .contextmenuContainer .splitLine {
       background-color: var(--mm-panel-border) !important;
+      margin: 4px 6px !important;
     }
     .contextmenuContainer .item,
     body.isDark .contextmenuContainer .item {
       color: var(--mm-panel-text) !important;
+      border-radius: 6px !important;
+      margin: 1px 0 !important;
+      transition: background-color 0.14s ease, color 0.14s ease !important;
     }
     .contextmenuContainer .item:hover,
     body.isDark .contextmenuContainer .item:hover {

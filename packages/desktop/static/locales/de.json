@@ -771,7 +771,8 @@
       "importCustomThemes": "Benutzerdefinierte Designs importieren",
       "importTheme": "Design importieren",
       "openFolder": "Ordner öffnen",
-      "openThemesFolder": "Design-Ordner öffnen"
+      "openThemesFolder": "Design-Ordner öffnen",
+      "frostedGlass": "Milchglas-Effekt aktivieren"
     },
     "keybindings": {
       "title": "Tastenkürzel",
@@ -2185,8 +2186,6 @@
     "usageTipDesc": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Finder / Explorer / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig."
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "Editor-Milchglas: Ein",
-    "editorFrostedGlassDisabled": "Editor-Milchglas: Aus",
     "untitledHeading": "Ohne Titel",
     "toggleSideBar": "Seitenleiste umschalten",
     "previousTab": "Vorheriger Tab",
@@ -2194,7 +2193,9 @@
     "searchWorkspaceFiles": "Dateien im Arbeitsbereich suchen",
     "sortFiles": "Dateien sortieren",
     "sortAscending": "Aufsteigend",
-    "sortDescending": "Absteigend"
+    "sortDescending": "Absteigend",
+    "frostedGlassEnabled": "Milchglas: Ein",
+    "frostedGlassDisabled": "Milchglas: Aus"
   },
   "statusBar": {
     "wordsReadTime": "{words} Wörter · ca. {mins} Min."

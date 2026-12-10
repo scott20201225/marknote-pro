@@ -804,7 +804,8 @@
       "importCustomThemes": "匯入自訂主題",
       "importTheme": "匯入主題",
       "openFolder": "開啟資料夾",
-      "openThemesFolder": "開啟主題資料夾"
+      "openThemesFolder": "開啟主題資料夾",
+      "frostedGlass": "開啟毛玻璃效果"
     },
     "keybindings": {
       "title": "按鍵綁定",
@@ -2222,8 +2223,6 @@
     "usageTipDesc": "支援直接從工作區外部（系統訪達 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。"
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "編輯區毛玻璃：已開啟",
-    "editorFrostedGlassDisabled": "編輯區毛玻璃：已關閉",
     "untitledHeading": "無標題",
     "toggleSideBar": "切換側邊欄",
     "previousTab": "上一個分頁",
@@ -2231,7 +2230,9 @@
     "searchWorkspaceFiles": "搜尋工作區檔案",
     "sortFiles": "檔案排序",
     "sortAscending": "升冪",
-    "sortDescending": "降冪"
+    "sortDescending": "降冪",
+    "frostedGlassEnabled": "毛玻璃：已開啟",
+    "frostedGlassDisabled": "毛玻璃：已關閉"
   },
   "statusBar": {
     "wordsReadTime": "{words} 詞 · 約 {mins} 分鐘"

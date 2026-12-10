@@ -102,6 +102,7 @@
 		var workspaceRgb = parseRgbColor(workspace, isDark ? { r: 30, g: 30, b: 34 } : { r: 255, g: 255, b: 255 });
 		var panelRgb = parseRgbColor(panel, isDark ? { r: 24, g: 24, b: 28 } : { r: 241, g: 243, b: 244 });
 		var toolbarRgb = parseRgbColor(toolbar, panelRgb);
+		var dialogRgb = parseRgbColor(dialog, panelRgb);
 		var textRgb = parseRgbColor(text, isDark ? { r: 220, g: 223, b: 230 } : { r: 63, g: 63, b: 63 });
 		var borderRgb = parseRgbColor(border, mixRgbColor(workspaceRgb, textRgb, isDark ? 0.22 : 0.16));
 
@@ -112,6 +113,10 @@
 		var surroundBgCss = currentFrosted ? toRgbaColor(panelRgb, 0.74) : surroundBgHex;
 		var panelCss = currentFrosted ? toRgbaColor(panelRgb, 0.76) : panel;
 		var toolbarCss = currentFrosted ? toRgbaColor(toolbarRgb, 0.72) : toolbar;
+		var dialogFrostedCss = currentFrosted ? toRgbaColor(dialogRgb, 0.80) : dialog;
+		var backdropPopupCss = currentFrosted ? 'backdrop-filter:blur(22px) saturate(1.5) !important;-webkit-backdrop-filter:blur(22px) saturate(1.5) !important;' : 'backdrop-filter:none !important;-webkit-backdrop-filter:none !important;';
+		var backdropTooltipCss = currentFrosted ? 'backdrop-filter:blur(18px) saturate(1.4) !important;-webkit-backdrop-filter:blur(18px) saturate(1.4) !important;' : 'backdrop-filter:none !important;-webkit-backdrop-filter:none !important;';
+		var backdropDialogCss = currentFrosted ? 'backdrop-filter:blur(24px) saturate(1.5) !important;-webkit-backdrop-filter:blur(24px) saturate(1.5) !important;' : 'backdrop-filter:none !important;-webkit-backdrop-filter:none !important;';
 		var pageBorderHex = toHexColor(borderRgb);
 		var gridHex = toHexColor(
 			mixRgbColor(
@@ -139,7 +144,7 @@
 			'--toolbar-color:' + toolbarCss + ';--dark-toolbar-color:' + toolbarCss + ';' +
 			'--workspace-color:' + surroundBgCss + ';--dark-workspace-color:' + surroundBgCss + ';' +
 			'--dark-color:' + pageBgCss + ';--ge-dark-color:' + pageBgCss + ';' +
-			'--dialog-color:' + dialog + ';--dark-dialog-color:' + dialog + ';' +
+			'--dialog-color:' + dialogFrostedCss + ';--dark-dialog-color:' + dialogFrostedCss + ';' +
 			'--field-color:' + field + ';--dark-field-color:' + field + ';' +
 			'--card-color:' + toolbar + ';--dark-card-color:' + toolbar + ';' +
 			'--soft-color:' + hover + ';--dark-soft-color:' + hover + ';' +
@@ -161,7 +166,16 @@
 		'.geDiagramContainer{background-color:' + surroundBgCss + ' !important;}' +
 		'.geBackgroundPage{border-color:' + pageBorderHex + ' !important;background-color:' + pageLayerCss + ' !important;box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;}' +
 		'.geRuler{background:' + panelCss + ' !important;}' +
-		'.geToolbarContainer,.geSidebarContainer,.geFormatContainer,.geTabContainer{background-color:' + panelCss + ' !important;}';
+		'.geToolbarContainer,.geSidebarContainer,.geFormatContainer,.geTabContainer{background-color:' + panelCss + ' !important;}' +
+		'html body div.mxPopupMenu,div.mxPopupMenu,.geToolbarMenu,.geMenubarMenu,div.geColorPicker{background:' + dialogFrostedCss + ' !important;' + backdropPopupCss + 'border:1px solid ' + border + ' !important;border-radius:10px !important;padding:5px !important;box-shadow:0 12px 32px rgba(0,0,0,0.24) !important;}' +
+		'html body div.mxTooltip,.geEditor div.mxTooltip,.geEditor .geHint{background:' + dialogFrostedCss + ' !important;' + backdropTooltipCss + 'border:1px solid ' + border + ' !important;border-radius:8px !important;color:' + text + ' !important;box-shadow:0 8px 24px rgba(0,0,0,0.2) !important;}' +
+		'table.mxPopupMenu tr.mxPopupMenuItem td,.geMenubarMenu a,.geToolbarMenu a{border-radius:6px !important;}' +
+		'table.mxPopupMenu tr.mxPopupMenuItemHover,.geMenubarMenu a:hover,.geToolbarMenu a:hover{background-color:' + hover + ' !important;border-radius:6px !important;}' +
+		'.geSidebarContainer .geSidebar .geTitle,.geSidebarContainer .geItem{border-radius:6px !important;}' +
+		'div.geDialog,div.mxWindow{background:' + dialogFrostedCss + ' !important;' + backdropDialogCss + 'border:1px solid ' + border + ' !important;border-radius:12px !important;box-shadow:0 18px 48px rgba(0,0,0,0.28) !important;color:' + text + ' !important;}' +
+		'div.mxWindowTitle{background:transparent !important;border-bottom:1px solid ' + border + ' !important;color:' + text + ' !important;}' +
+		'.geBtn,.geColorBtn,.geDialog button,.mxWindow button,.geSidebarContainer button,.geFormatContainer button,.geFormatContainer select{border-radius:8px !important;}' +
+		'.geDialog input,.geDialog select,.geDialog textarea,.mxWindow input,.mxWindow select,.mxWindow textarea,.geSidebarContainer input,.geFormatContainer input{border-radius:8px !important;}';
 
 		var lightDarkPageBg = 'light-dark(' + pageBgHex + ', ' + pageBgHex + ')';
 		var lightDarkPageBorder = 'light-dark(' + pageBorderHex + ', ' + pageBorderHex + ')';

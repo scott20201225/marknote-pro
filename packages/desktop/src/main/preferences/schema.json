@@ -321,8 +321,8 @@
     "type": "string",
     "default": ""
   },
-  "editorFrostedGlass": {
-    "description": "Theme--Enable frosted glass background for the editor area.",
+  "frostedGlass": {
+    "description": "Theme--Enable frosted glass background across the application.",
     "type": "boolean",
     "default": true
   },

@@ -771,7 +771,8 @@
       "importCustomThemes": "Importar temas personalizados",
       "importTheme": "Importar Tema",
       "openFolder": "Abrir Carpeta",
-      "openThemesFolder": "Abrir carpeta de temas"
+      "openThemesFolder": "Abrir carpeta de temas",
+      "frostedGlass": "Activar vidrio esmerilado"
     },
     "keybindings": {
       "title": "Atajos de Teclado",
@@ -2184,8 +2185,6 @@
     "usageTipDesc": "Arrastra archivos o carpetas desde fuera del espacio (Finder / Explorador / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez."
   },
   "titleBar": {
-    "editorFrostedGlassEnabled": "Vidrio esmerilado del editor: Activado",
-    "editorFrostedGlassDisabled": "Vidrio esmerilado del editor: Desactivado",
     "untitledHeading": "Sin título",
     "toggleSideBar": "Alternar barra lateral",
     "previousTab": "Pestaña anterior",
@@ -2193,7 +2192,9 @@
     "searchWorkspaceFiles": "Buscar archivos del espacio de trabajo",
     "sortFiles": "Ordenar archivos",
     "sortAscending": "Ascendente",
-    "sortDescending": "Descendente"
+    "sortDescending": "Descendente",
+    "frostedGlassEnabled": "Vidrio esmerilado: Activado",
+    "frostedGlassDisabled": "Vidrio esmerilado: Desactivado"
   },
   "statusBar": {
     "wordsReadTime": "{words} palabras · ~{mins} min"

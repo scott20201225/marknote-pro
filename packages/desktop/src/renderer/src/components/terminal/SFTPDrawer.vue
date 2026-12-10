@@ -122,218 +122,6 @@
       </div>
     </div>
 
-    <!-- Right-click Floating Context Menu -->
-    <div
-      v-if="contextMenu.visible"
-      class="sftp-context-menu"
-      :style="{ top: `${contextMenu.y}px`, left: `${contextMenu.x}px` }"
-      @click.stop
-    >
-      <!-- Case 1: Empty area / Blank space context menu -->
-      <template v-if="!contextMenu.item">
-        <!-- 上传到当前目录 -->
-        <div class="context-menu-item" @click="handleContextUploadCurrent" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Upload /></el-icon>
-          <span>{{ t('terminal.sftp.uploadToDir') }}</span>
-        </div>
-
-        <!-- 新建文件 (带常用文本/配置格式子菜单) -->
-        <div
-          class="context-menu-item has-submenu"
-          @mouseenter="handleSubmenuMouseEnter($event)"
-          @mouseleave="handleSubmenuMouseLeave"
-          @click.stop="toggleSubmenu($event)"
-        >
-          <div class="menu-item-inner">
-            <el-icon><DocumentAdd /></el-icon>
-            <span>{{ t('terminal.sftp.newFile') }}</span>
-          </div>
-          <el-icon class="submenu-arrow"><ArrowRight /></el-icon>
-          <div
-            v-show="showSubmenu"
-            class="sftp-submenu"
-            :class="`placement-${submenuPos.placement}`"
-            :style="{
-              position: 'fixed',
-              top: `${submenuPos.y}px`,
-              left: `${submenuPos.x}px`,
-              maxHeight: `${submenuPos.maxHeight}px`
-            }"
-            @mouseenter="handleSubmenuMouseEnter"
-            @mouseleave="handleSubmenuMouseLeave"
-          >
-            <div
-              v-for="tpl in commonFileTemplates"
-              :key="tpl.ext"
-              class="submenu-item"
-              @click.stop="promptNewFileWithTemplate(tpl)"
-            >
-              <span class="tpl-label">{{ tpl.label }}</span>
-              <span class="tpl-ext">.{{ tpl.ext }}</span>
-            </div>
-            <div class="context-menu-divider" />
-            <div class="submenu-item" @click.stop="promptNewFileCustom()">
-              <span>{{ t('terminal.sftp.customFile') }}</span>
-            </div>
-          </div>
-        </div>
-
-        <!-- 新建文件夹 -->
-        <div class="context-menu-item" @click="promptNewFolder" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><FolderAdd /></el-icon>
-          <span>{{ t('terminal.sftp.newFolder') }}</span>
-        </div>
-
-        <div class="context-menu-divider" />
-
-        <!-- 刷新 -->
-        <div class="context-menu-item" @click="handleContextRefresh" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Refresh /></el-icon>
-          <span>{{ t('terminal.sftp.refresh') }}</span>
-        </div>
-      </template>
-
-      <!-- Case 2: Folder item context menu -->
-      <template v-else-if="contextMenu.item.isDirectory">
-        <!-- 打开目录 -->
-        <div class="context-menu-item" @click="handleContextOpen(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><FolderOpened /></el-icon>
-          <span>{{ t('terminal.sftp.openDir') }}</span>
-        </div>
-        <!-- 上传到当前目录 -->
-        <div class="context-menu-item" @click="handleContextUploadToDir(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Upload /></el-icon>
-          <span>{{ t('terminal.sftp.uploadToDir') }}</span>
-        </div>
-        <!-- 新建文件 -->
-        <div
-          class="context-menu-item has-submenu"
-          @mouseenter="handleSubmenuMouseEnter($event)"
-          @mouseleave="handleSubmenuMouseLeave"
-          @click.stop="toggleSubmenu($event)"
-        >
-          <div class="menu-item-inner">
-            <el-icon><DocumentAdd /></el-icon>
-            <span>{{ t('terminal.sftp.newFile') }}</span>
-          </div>
-          <el-icon class="submenu-arrow"><ArrowRight /></el-icon>
-          <div
-            v-show="showSubmenu"
-            class="sftp-submenu"
-            :class="`placement-${submenuPos.placement}`"
-            :style="{
-              position: 'fixed',
-              top: `${submenuPos.y}px`,
-              left: `${submenuPos.x}px`,
-              maxHeight: `${submenuPos.maxHeight}px`
-            }"
-            @mouseenter="handleSubmenuMouseEnter"
-            @mouseleave="handleSubmenuMouseLeave"
-          >
-            <div
-              v-for="tpl in commonFileTemplates"
-              :key="tpl.ext"
-              class="submenu-item"
-              @click.stop="promptNewFileWithTemplate(tpl, contextMenu.item)"
-            >
-              <span class="tpl-label">{{ tpl.label }}</span>
-              <span class="tpl-ext">.{{ tpl.ext }}</span>
-            </div>
-            <div class="context-menu-divider" />
-            <div class="submenu-item" @click.stop="promptNewFileCustom(contextMenu.item)">
-              <span>{{ t('terminal.sftp.customFile') }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- 重命名 -->
-        <div class="context-menu-item" @click="handleContextRename(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><EditPen /></el-icon>
-          <span>{{ t('terminal.sftp.rename') }}</span>
-        </div>
-        <div class="context-menu-divider" />
-        <!-- 删除目录 -->
-        <div class="context-menu-item danger" @click="handleContextDelete(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Delete /></el-icon>
-          <span>{{ t('terminal.sftp.deleteDir') }}</span>
-        </div>
-      </template>
-
-      <!-- Case 3: File item context menu -->
-      <template v-else>
-        <!-- 下载文件 -->
-        <div class="context-menu-item" @click="handleContextDownload(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Download /></el-icon>
-          <span>{{ t('terminal.sftp.downloadFile') }}</span>
-        </div>
-        <!-- 编辑（仅限文本类、配置类文件） -->
-        <div
-          v-if="isEditableTextFile(contextMenu.item.name)"
-          class="context-menu-item"
-          @click="handleContextEdit(contextMenu.item)"
-          @mouseenter="onOtherMenuItemEnter"
-        >
-          <el-icon><Edit /></el-icon>
-          <span>{{ t('terminal.sftp.editFile') }}</span>
-        </div>
-        <!-- 新建文件 -->
-        <div
-          class="context-menu-item has-submenu"
-          @mouseenter="handleSubmenuMouseEnter($event)"
-          @mouseleave="handleSubmenuMouseLeave"
-          @click.stop="toggleSubmenu($event)"
-        >
-          <div class="menu-item-inner">
-            <el-icon><DocumentAdd /></el-icon>
-            <span>{{ t('terminal.sftp.newFile') }}</span>
-          </div>
-          <el-icon class="submenu-arrow"><ArrowRight /></el-icon>
-          <div
-            v-show="showSubmenu"
-            class="sftp-submenu"
-            :class="`placement-${submenuPos.placement}`"
-            :style="{
-              position: 'fixed',
-              top: `${submenuPos.y}px`,
-              left: `${submenuPos.x}px`,
-              maxHeight: `${submenuPos.maxHeight}px`
-            }"
-            @mouseenter="handleSubmenuMouseEnter"
-            @mouseleave="handleSubmenuMouseLeave"
-          >
-            <div
-              v-for="tpl in commonFileTemplates"
-              :key="tpl.ext"
-              class="submenu-item"
-              @click.stop="promptNewFileWithTemplate(tpl)"
-            >
-              <span class="tpl-label">{{ tpl.label }}</span>
-              <span class="tpl-ext">.{{ tpl.ext }}</span>
-            </div>
-            <div class="context-menu-divider" />
-            <div class="submenu-item" @click.stop="promptNewFileCustom()">
-              <span>{{ t('terminal.sftp.customFile') }}</span>
-            </div>
-          </div>
-        </div>
-        <!-- 重命名 -->
-        <div class="context-menu-item" @click="handleContextRename(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><EditPen /></el-icon>
-          <span>{{ t('terminal.sftp.rename') }}</span>
-        </div>
-        <!-- 上传到当前目录 -->
-        <div class="context-menu-item" @click="handleContextUploadCurrent" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Upload /></el-icon>
-          <span>{{ t('terminal.sftp.uploadToDir') }}</span>
-        </div>
-        <div class="context-menu-divider" />
-        <!-- 删除文件 -->
-        <div class="context-menu-item danger" @click="handleContextDelete(contextMenu.item)" @mouseenter="onOtherMenuItemEnter">
-          <el-icon><Delete /></el-icon>
-          <span>{{ t('terminal.sftp.deleteFile') }}</span>
-        </div>
-      </template>
-    </div>
-
     <!-- Remote File Editor Dialog -->
     <el-dialog
       v-model="editorDialog.visible"
@@ -392,15 +180,14 @@ import {
   Download,
   Delete,
   Edit,
-  EditPen,
   Close,
   ArrowLeft,
-  ArrowRight,
   Location,
   Loading,
   Check
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
+import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { t } from '@/i18n'
 import { useTerminalStore } from '@/store/terminal'
 import type { ISftpFileItem, ISftpTransferProgress } from '@shared/types/terminal'
@@ -422,7 +209,6 @@ const pathHistory = ref<string[]>(['/root'])
 const fileList = ref<ISftpFileItem[]>([])
 const loading = ref(false)
 const selectedItem = ref<ISftpFileItem | null>(null)
-const showSubmenu = ref(false)
 
 const commonFileTemplates = [
   { label: 'Text', ext: 'txt', defaultName: 'new_file.txt' },
@@ -438,21 +224,6 @@ const commonFileTemplates = [
   { label: 'Log', ext: 'log', defaultName: 'app.log' },
   { label: 'Python', ext: 'py', defaultName: 'main.py' }
 ]
-const contextMenu = ref<{
-  visible: boolean
-  x: number
-  y: number
-  item: ISftpFileItem | null
-  submenuPlacement: 'left' | 'right'
-  submenuVerticalPlacement: 'top' | 'bottom'
-}>({
-  visible: false,
-  x: 0,
-  y: 0,
-  item: null,
-  submenuPlacement: 'right',
-  submenuVerticalPlacement: 'top'
-})
 const transfers = computed(() => terminalStore.sftpTransfers)
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const targetUploadDir = ref<string>('')
@@ -537,14 +308,12 @@ function navigateBack(): void {
 }
 
 function goToPath(path: string): void {
-  closeContextMenu()
   currentPath.value = path
   pathHistory.value.push(path)
   loadDir(path)
 }
 
 function handleItemDblClick(item: ISftpFileItem): void {
-  closeContextMenu()
   if (item.isDirectory) {
     goToPath(item.path)
   } else {
@@ -555,7 +324,6 @@ function handleItemDblClick(item: ISftpFileItem): void {
 
 async function promptNewFolder(): Promise<void> {
   if (!props.sessionId) return
-  closeContextMenu()
   try {
     const { value: folderName } = await ElMessageBox.prompt(
       t('terminal.sftp.newFolderPrompt'),
@@ -585,19 +353,16 @@ async function promptNewFolder(): Promise<void> {
 }
 
 function triggerUpload(): void {
-  closeContextMenu()
   targetUploadDir.value = ''
   fileInputRef.value?.click()
 }
 
 function handleContextUploadToDir(dirItem: ISftpFileItem): void {
-  closeContextMenu()
   targetUploadDir.value = dirItem.path
   fileInputRef.value?.click()
 }
 
 function handleContextUploadCurrent(): void {
-  closeContextMenu()
   targetUploadDir.value = currentPath.value
   fileInputRef.value?.click()
 }
@@ -671,123 +436,18 @@ async function downloadFile(item: ISftpFileItem): Promise<void> {
   }
 }
 
-const submenuPos = ref<{
-  x: number
-  y: number
-  maxHeight: number
-  placement: 'left' | 'right'
-}>({
-  x: 0,
-  y: 0,
-  maxHeight: 280,
-  placement: 'right'
-})
-
-let lastSubmenuTarget: HTMLElement | null = null
-let submenuHideTimer: ReturnType<typeof setTimeout> | null = null
-
-function updateSubmenuPosition(targetEl?: HTMLElement | null): void {
-  const el = targetEl || lastSubmenuTarget
-  if (!el) return
-  lastSubmenuTarget = el
-
-  const rect = el.getBoundingClientRect()
-  const subWidth = 172
-  const padding = 8
-  const fullContentHeight = 340
-  const maxAvailableHeight = window.innerHeight - padding * 2
-  const desiredHeight = Math.min(fullContentHeight, maxAvailableHeight)
-
-  // 1. 水平位置（左右动态防遮挡）
-  let x = rect.right - 2
-  let placement: 'left' | 'right' = 'right'
-
-  // 如果右侧空间不足（被 DevTools、窗口边缘遮挡），翻转到左侧展开
-  if (rect.right + subWidth > window.innerWidth - padding) {
-    x = rect.left - subWidth + 2
-    placement = 'left'
+function buildNewFileSubmenuItem(inFolder?: ISftpFileItem | null): ContextMenuItem {
+  return {
+    label: t('terminal.sftp.newFile'),
+    submenu: [
+      ...commonFileTemplates.map((tpl) => ({
+        label: `${tpl.label} (.${tpl.ext})`,
+        click: () => { void promptNewFileWithTemplate(tpl, inFolder) }
+      })),
+      { type: 'separator' },
+      { label: t('terminal.sftp.customFile'), click: () => { void promptNewFileCustom(inFolder) } }
+    ]
   }
-  if (x < padding) {
-    x = padding
-  }
-
-  // 2. 垂直位置（上下动态防遮挡）
-  let y = rect.top - 4
-  let maxHeight = desiredHeight
-
-  // 如果下方超出屏幕/窗口底边，向上推移对齐
-  if (y + desiredHeight > window.innerHeight - padding) {
-    y = Math.max(padding, window.innerHeight - desiredHeight - padding)
-    maxHeight = Math.min(desiredHeight, window.innerHeight - y - padding)
-  }
-
-  submenuPos.value = {
-    x,
-    y,
-    maxHeight,
-    placement
-  }
-}
-
-function handleSubmenuMouseEnter(e?: MouseEvent): void {
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  if (e) {
-    const target = (e.currentTarget || e.target) as HTMLElement | null
-    if (target) {
-      const parentRow = target.closest('.has-submenu') as HTMLElement | null
-      updateSubmenuPosition(parentRow || target)
-    }
-  } else if (lastSubmenuTarget) {
-    updateSubmenuPosition(lastSubmenuTarget)
-  }
-  showSubmenu.value = true
-}
-
-function handleSubmenuMouseLeave(): void {
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-  }
-  submenuHideTimer = setTimeout(() => {
-    showSubmenu.value = false
-    submenuHideTimer = null
-  }, 300)
-}
-
-function onOtherMenuItemEnter(): void {
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  showSubmenu.value = false
-}
-
-function toggleSubmenu(e?: MouseEvent): void {
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  if (!showSubmenu.value && e) {
-    const target = (e.currentTarget || e.target) as HTMLElement | null
-    if (target) {
-      const parentRow = target.closest('.has-submenu') as HTMLElement | null
-      updateSubmenuPosition(parentRow || target)
-    }
-  }
-  showSubmenu.value = !showSubmenu.value
-}
-
-function closeContextMenu(): void {
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  contextMenu.value.visible = false
-  contextMenu.value.item = null
-  showSubmenu.value = false
-  lastSubmenuTarget = null
 }
 
 function handleListContextMenu(e: MouseEvent): void {
@@ -800,76 +460,50 @@ function handleListContextMenu(e: MouseEvent): void {
 
 function openEmptyContextMenu(e: MouseEvent): void {
   selectedItem.value = null
-  showSubmenu.value = false
-  lastSubmenuTarget = null
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  const menuWidth = 160
-  const menuHeight = 160
-
-  let x = e.clientX
-  let y = e.clientY
-  if (x + menuWidth > window.innerWidth) {
-    x = Math.max(8, window.innerWidth - menuWidth - 8)
-  }
-  if (y + menuHeight > window.innerHeight) {
-    y = Math.max(8, window.innerHeight - menuHeight - 8)
-  }
-
-  contextMenu.value = {
-    visible: true,
-    x,
-    y,
-    item: null,
-    submenuPlacement: 'right',
-    submenuVerticalPlacement: 'top'
-  }
+  const items: ContextMenuItem[] = [
+    { label: t('terminal.sftp.uploadToDir'), click: () => handleContextUploadCurrent() },
+    buildNewFileSubmenuItem(),
+    { label: t('terminal.sftp.newFolder'), click: () => { void promptNewFolder() } },
+    { type: 'separator' },
+    { label: t('terminal.sftp.refresh'), click: () => handleContextRefresh() }
+  ]
+  popupContextMenu(items, { x: e.clientX, y: e.clientY })
 }
 
 function openContextMenu(item: ISftpFileItem, e: MouseEvent): void {
   selectedItem.value = item
-  showSubmenu.value = false
-  lastSubmenuTarget = null
-  if (submenuHideTimer) {
-    clearTimeout(submenuHideTimer)
-    submenuHideTimer = null
-  }
-  const menuWidth = 150
-  const menuHeight = item.isDirectory ? 180 : 220
-
-  let x = e.clientX
-  let y = e.clientY
-  if (x + menuWidth > window.innerWidth) {
-    x = Math.max(8, window.innerWidth - menuWidth - 8)
-  }
-  if (y + menuHeight > window.innerHeight) {
-    y = Math.max(8, window.innerHeight - menuHeight - 8)
-  }
-
-  contextMenu.value = {
-    visible: true,
-    x,
-    y,
-    item,
-    submenuPlacement: 'right',
-    submenuVerticalPlacement: 'top'
-  }
+  const items: ContextMenuItem[] = item.isDirectory
+    ? [
+        { label: t('terminal.sftp.openDir'), click: () => handleContextOpen(item) },
+        { label: t('terminal.sftp.uploadToDir'), click: () => handleContextUploadToDir(item) },
+        buildNewFileSubmenuItem(item),
+        { label: t('terminal.sftp.rename'), click: () => { void handleContextRename(item) } },
+        { type: 'separator' },
+        { label: t('terminal.sftp.deleteDir'), click: () => { void handleContextDelete(item) } }
+      ]
+    : [
+        { label: t('terminal.sftp.downloadFile'), click: () => handleContextDownload(item) },
+        ...(isEditableTextFile(item.name)
+          ? [{ label: t('terminal.sftp.editFile'), click: () => { void handleContextEdit(item) } }]
+          : []),
+        buildNewFileSubmenuItem(),
+        { label: t('terminal.sftp.rename'), click: () => { void handleContextRename(item) } },
+        { label: t('terminal.sftp.uploadToDir'), click: () => handleContextUploadCurrent() },
+        { type: 'separator' },
+        { label: t('terminal.sftp.deleteFile'), click: () => { void handleContextDelete(item) } }
+      ]
+  popupContextMenu(items, { x: e.clientX, y: e.clientY })
 }
 
 function handleContextOpen(item: ISftpFileItem): void {
-  closeContextMenu()
   goToPath(item.path)
 }
 
 function handleContextDownload(item: ISftpFileItem): void {
-  closeContextMenu()
   downloadFile(item)
 }
 
 function handleContextRefresh(): void {
-  closeContextMenu()
   refreshDir()
 }
 
@@ -899,7 +533,6 @@ async function createFile(dirPath: string, fileName: string): Promise<void> {
 }
 
 async function promptNewFileWithTemplate(tpl: { label: string; ext: string; defaultName: string }, inFolder?: ISftpFileItem | null): Promise<void> {
-  closeContextMenu()
   if (!props.sessionId) return
 
   const targetDir = inFolder?.isDirectory ? inFolder.path : currentPath.value
@@ -933,7 +566,6 @@ async function promptNewFileWithTemplate(tpl: { label: string; ext: string; defa
 }
 
 async function promptNewFileCustom(inFolder?: ISftpFileItem | null): Promise<void> {
-  closeContextMenu()
   if (!props.sessionId) return
 
   const targetDir = inFolder?.isDirectory ? inFolder.path : currentPath.value
@@ -967,7 +599,6 @@ async function promptNewFileCustom(inFolder?: ISftpFileItem | null): Promise<voi
 }
 
 async function handleContextRename(item: ISftpFileItem): Promise<void> {
-  closeContextMenu()
   if (!props.sessionId) return
 
   try {
@@ -1013,7 +644,6 @@ async function handleContextRename(item: ISftpFileItem): Promise<void> {
 }
 
 async function handleContextEdit(item: ISftpFileItem): Promise<void> {
-  closeContextMenu()
   if (!props.sessionId || item.isDirectory) return
 
   editorDialog.value = {
@@ -1094,7 +724,6 @@ function handleBeforeCloseEditor(done: () => void): void {
 }
 
 async function handleContextDelete(item: ISftpFileItem): Promise<void> {
-  closeContextMenu()
   if (!props.sessionId) return
 
   const isDir = item.isDirectory
@@ -1127,13 +756,6 @@ async function handleContextDelete(item: ISftpFileItem): Promise<void> {
   }
 }
 
-function onGlobalContextMenu(e: MouseEvent): void {
-  const target = e.target as HTMLElement
-  if (!target.closest('.sftp-drawer-container')) {
-    closeContextMenu()
-  }
-}
-
 function formatSize(bytes: number): string {
   if (!bytes || bytes <= 0) return '0 B'
   const k = 1024
@@ -1160,16 +782,9 @@ function tryLoadInitialDir(): void {
 }
 
 onMounted(() => {
-  window.addEventListener('click', closeContextMenu)
-  window.addEventListener('contextmenu', onGlobalContextMenu)
   if (props.visible && props.sessionId && (!props.sessionStatus || props.sessionStatus === 'connected')) {
     tryLoadInitialDir()
   }
-})
-
-onBeforeUnmount(() => {
-  window.removeEventListener('click', closeContextMenu)
-  window.removeEventListener('contextmenu', onGlobalContextMenu)
 })
 
 watch(
@@ -1216,14 +831,23 @@ watch(
   min-width: 320px;
   height: 100%;
   flex-shrink: 0;
-  background: var(--sideBarBgColor, #1e1e1e);
-  border-left: 1px solid var(--itemBgColor, #333);
+  background: color-mix(in srgb, var(--floatBgColor, var(--sideBarBgColor, #1e1e1e)) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  border-left: 1px solid var(--floatBorderColor, var(--itemBgColor, #333));
+  box-shadow: -8px 0 28px rgba(0, 0, 0, 0.2);
   display: flex;
   flex-direction: column;
   user-select: none;
   font-size: 12px;
   position: relative;
   z-index: 10;
+}
+
+:global(body.frosted-opaque) .sftp-drawer-container {
+  background: var(--sideBarBgColor, #1e1e1e);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .sftp-header {
@@ -1369,53 +993,6 @@ watch(
   font-size: 11px;
 }
 
-.sftp-context-menu {
-  position: fixed;
-  z-index: 9999;
-  background: var(--sideBarBgColor, #252526);
-  border: 1px solid var(--itemBgColor, #3c3c3c);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
-  border-radius: 6px;
-  padding: 4px;
-  min-width: 130px;
-  display: flex;
-  flex-direction: column;
-  user-select: none;
-  overflow-x: hidden !important;
-}
-
-.context-menu-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--editorColor, #ccc);
-  font-size: 12px;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.context-menu-item:hover {
-  background: var(--sideBarItemHoverBgColor, rgba(255, 255, 255, 0.08));
-  color: var(--themeColor, #409eff);
-}
-
-.context-menu-item.danger {
-  color: #f56c6c;
-}
-
-.context-menu-item.danger:hover {
-  background: rgba(245, 108, 108, 0.15);
-  color: #f56c6c;
-}
-
-.context-menu-divider {
-  height: 1px;
-  background: var(--itemBgColor, #3c3c3c);
-  margin: 4px 6px;
-}
-
 .sftp-editor-dialog :deep(.el-dialog__body) {
   padding: 10px 16px;
 }
@@ -1427,7 +1004,7 @@ watch(
   background: var(--editorBgColor, #1e1e1e);
   color: var(--editorColor, #e0e0e0);
   border: 1px solid var(--itemBgColor, #3c3c3c);
-  border-radius: 4px;
+  border-radius: 8px;
 }
 
 .editor-dirty-badge {
@@ -1455,133 +1032,15 @@ watch(
   opacity: 0.85;
 }
 
-.has-submenu {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.menu-item-inner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex: 1;
-}
-
-.submenu-arrow {
-  font-size: 11px;
-  color: var(--iconColor, #888);
-  margin-left: 8px;
-}
-
-.sftp-submenu {
-  position: fixed;
-  background: var(--sideBarBgColor, #252526);
-  border: 1px solid var(--itemBgColor, #3c3c3c);
-  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.6);
-  border-radius: 6px;
-  padding: 4px 3px 4px 4px;
-  width: 172px;
-  min-width: 172px;
-  box-sizing: border-box;
-  overflow-x: hidden !important;
-  overflow-y: overlay;
-  overflow-y: auto;
-  scrollbar-width: thin;
-  scrollbar-color: transparent transparent;
-  transition: scrollbar-color 0.2s ease;
-  z-index: 10000;
-}
-
-/* 默认滚动条隐形，悬停菜单时优雅浮现细长进度条 */
-.sftp-submenu:hover {
-  scrollbar-color: rgba(255, 255, 255, 0.25) transparent;
-}
-
-/* WebKit / Chromium 极简小巧进度条 (4px 宽，0px 高杜绝横向滚动条) */
-.sftp-submenu::-webkit-scrollbar {
-  width: 4px;
-  height: 0 !important;
-}
-
-.sftp-submenu::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.sftp-submenu::-webkit-scrollbar-thumb {
-  background: transparent;
-  border-radius: 4px;
-  transition: background-color 0.2s ease;
-}
-
-/* 鼠标移入菜单时，右侧显示半透明小进度滑块 */
-.sftp-submenu:hover::-webkit-scrollbar-thumb {
-  background: rgba(255, 255, 255, 0.22);
-}
-
-/* 鼠标移动到右侧滑块上或拖拽滚动时，高亮为主题色提供进度反馈 */
-.sftp-submenu::-webkit-scrollbar-thumb:hover,
-.sftp-submenu::-webkit-scrollbar-thumb:active {
-  background: var(--themeColor, #409eff);
-}
-
-.sftp-submenu.placement-right::before {
-  content: '';
-  position: absolute;
-  top: -12px;
-  bottom: -12px;
-  left: -16px;
-  width: 24px;
-  background: transparent;
-}
-
-.sftp-submenu.placement-left::before {
-  content: '';
-  position: absolute;
-  top: -12px;
-  bottom: -12px;
-  right: -16px;
-  width: 24px;
-  background: transparent;
-}
-
-.submenu-item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: 6px 8px;
-  border-radius: 4px;
-  cursor: pointer;
-  color: var(--editorColor, #ccc);
-  font-size: 12px;
-  white-space: nowrap;
-  box-sizing: border-box;
-  width: 100%;
-  transition: background 0.15s ease, color 0.15s ease;
-}
-
-.submenu-item:hover {
-  background: var(--sideBarItemHoverBgColor, rgba(255, 255, 255, 0.08));
-  color: var(--themeColor, #409eff);
-}
-
-.tpl-label {
-  font-weight: 500;
-  margin-right: 10px;
-  white-space: nowrap;
-}
-
-.tpl-ext {
-  font-size: 11px;
-  opacity: 0.6;
-  white-space: nowrap;
-}
-
 .sftp-header-dropdown-menu {
   max-height: 360px;
   overflow-y: auto;
   overflow-x: hidden !important;
+  padding: 5px !important;
+}
+
+.sftp-header-dropdown-menu .el-dropdown-menu__item {
+  border-radius: 6px;
 }
 
 .sftp-header-dropdown-menu::-webkit-scrollbar {

@@ -463,13 +463,102 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
   const canvasBgCss = isFrosted ? 'transparent' : palette.canvasBg
   const panelCss = isFrosted ? toFrostedColor(palette.panel, 0.78) : palette.panel
   const panelLayerCss = isFrosted ? toFrostedColor(palette.panel, 0.18) : palette.panel
+  const floatCss = isFrosted ? toFrostedColor(palette.elevated, 0.80) : palette.elevated
+  const floatBackdropCss = isFrosted
+    ? 'backdrop-filter: blur(22px) saturate(1.5) !important;\n      -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;'
+    : 'backdrop-filter: none !important;\n      -webkit-backdrop-filter: none !important;'
+  const dialogBackdropCss = isFrosted
+    ? 'backdrop-filter: blur(24px) saturate(1.5) !important;\n      -webkit-backdrop-filter: blur(24px) saturate(1.5) !important;'
+    : 'backdrop-filter: none !important;\n      -webkit-backdrop-filter: none !important;'
   const transparentOrSurface = isFrosted ? 'transparent' : 'var(--ggb-theme-surface)'
   const fadeLayer = isFrosted ? 'none' : undefined
 
+  const permanentFrostedPopupCss = `
+    .GeoGebraFrame .floatingMenuView,
+    .GeoGebraFrame .headeredMenuView,
+    .GeoGebraFrame .menuView,
+    .GeoGebraFrame .mainMenu,
+    .GeoGebraFrame .subMenu,
+    .GeoGebraFrame .contextSubMenu,
+    .GeoGebraFrame .compactMenu,
+    .GeoGebraFrame .menuPicker,
+    .GeoGebraFrame .dropDownPopup,
+    .GeoGebraFrame .autoCompletePopup,
+    .GeoGebraFrame .gwt-SuggestBoxPopup,
+    .GeoGebraFrame .ggb-AlgebraViewSuggestionPopup,
+    .GeoGebraFrame .helpPopupAV,
+    .GeoGebraFrame .optionsPopup,
+    .GeoGebraFrame .appPickerPopup,
+    .GeoGebraFrame .quickStyleBarPopup,
+    .GeoGebraFrame .quickStyleBarFontSizePopup,
+    .GeoGebraFrame .insertPopup,
+    .GeoGebraFrame .previewPointsPopup,
+    .GeoGebraFrame .SymbolTablePopup,
+    .GeoGebraFrame .matPopupPanel,
+    .GeoGebraFrame .gwt-PopupPanel {
+      background-color: ${floatCss} !important;
+      ${floatBackdropCss}
+      border-radius: 10px !important;
+      padding: 5px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
+    }
+    .GeoGebraFrame .dropDownElement,
+    .GeoGebraFrame .menuItemView,
+    .GeoGebraFrame .listMenuItem,
+    .GeoGebraFrame .gwt-MenuItem,
+    .GeoGebraFrame .gwt-SuggestBoxPopup .item {
+      border-radius: 6px !important;
+    }
+    .GeoGebraFrame .dialogComponent,
+    .GeoGebraFrame .gwt-DialogBox,
+    .GeoGebraFrame .MaterialDialogBox {
+      background-color: ${floatCss} !important;
+      ${dialogBackdropCss}
+      border-radius: 12px !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
+    }
+    .GeoGebraFrame .dialogComponent .dialogTitle,
+    .GeoGebraFrame .gwt-DialogBox .Caption,
+    .GeoGebraFrame .MaterialDialogBox .Caption {
+      background-color: transparent !important;
+    }
+    .GeoGebraFrame .dialogComponent button,
+    .GeoGebraFrame .dialogComponent .button,
+    .GeoGebraFrame .MaterialDialogBox button,
+    .GeoGebraFrame .MaterialDialogBox .button,
+    .GeoGebraFrame .gwt-DialogBox button {
+      border-radius: 8px !important;
+    }
+    .GeoGebraFrame .toast,
+    .GeoGebraFrame .snackbarComponent,
+    .GeoGebraFrame .dataImporter {
+      background-color: ${floatCss} !important;
+      ${floatBackdropCss}
+      border-radius: 10px !important;
+    }
+    .GeoGebraFrame .floatingSideSheet,
+    .GeoGebraFrame .PropertiesViewW,
+    .GeoGebraFrame .sideSheet {
+      background-color: ${floatCss} !important;
+      ${floatBackdropCss}
+      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22) !important;
+    }
+    .GeoGebraFrame .quickStylebar {
+      background-color: ${floatCss} !important;
+      ${floatBackdropCss}
+      border-radius: 10px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22) !important;
+    }
+    .GeoGebraFrame .quickStylebar .IconButton,
+    .GeoGebraFrame .graphicsControlsPanel .iconButton {
+      border-radius: 6px !important;
+    }
+  `
+
   // Baseline fidelity: for default 'light' theme, leave stock GeoGebra CSS untouched
-  // except for translucent frosted surfaces when frosted glass is enabled.
+  // except for permanent frosted menus/dialogs and translucent editor surfaces when enabled.
   if (!configuration.dark && configuration.theme === 'light') {
-    if (!isFrosted) return ''
+    if (!isFrosted) return permanentFrostedPopupCss
     return `
       html {
         background-color: transparent !important;
@@ -573,6 +662,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
       .GeoGebraFrame .scientific.tvTable .shaded:after {
         background: none !important;
       }
+      ${permanentFrostedPopupCss}
     `
   }
 
@@ -596,6 +686,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
       --ggb-theme-header: ${panelCss};
       --ggb-theme-header-color: ${palette.headerColor};
       --ggb-theme-elevated: ${palette.elevated};
+      --ggb-theme-float: ${floatCss};
       --ggb-theme-input: ${palette.inputBg};
       --ggb-theme-input-active: ${palette.inputBgActive};
       --ggb-theme-text: ${palette.textPrimary};
@@ -830,10 +921,13 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .SymbolTablePopup,
     .GeoGebraFrame .matPopupPanel,
     .GeoGebraFrame .gwt-PopupPanel {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
+      ${floatBackdropCss}
       color: var(--ggb-theme-text) !important;
       border: 1px solid var(--ggb-theme-border) !important;
-      box-shadow: var(--ggb-theme-shadow) !important;
+      border-radius: 10px !important;
+      padding: 5px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
     }
 
     .GeoGebraFrame .headerDivider,
@@ -856,6 +950,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .matSelectionTable td .gwt-Label {
       background: transparent !important;
       color: var(--ggb-theme-text) !important;
+      border-radius: 6px !important;
       transition: background-color 120ms ease, color 120ms ease !important;
     }
 
@@ -1076,12 +1171,20 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .zoomPanelBtn,
     .GeoGebraFrame .graphicsControlsPanel,
     .GeoGebraFrame .graphicsControlsPanel .iconButton,
-    .GeoGebraFrame .quickStylebar,
     .GeoGebraFrame .quickStylebar .IconButton {
       background-color: var(--ggb-theme-elevated) !important;
       color: var(--ggb-theme-text) !important;
       border-color: var(--ggb-theme-border) !important;
       box-shadow: var(--ggb-theme-shadow) !important;
+      border-radius: 8px !important;
+    }
+    .GeoGebraFrame .quickStylebar {
+      background-color: var(--ggb-theme-float) !important;
+      ${floatBackdropCss}
+      color: var(--ggb-theme-text) !important;
+      border: 1px solid var(--ggb-theme-border) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.22) !important;
     }
     .GeoGebraFrame .zoomPanelBtn:hover,
     .GeoGebraFrame .graphicsControlsPanel .iconButton:hover,
@@ -2021,10 +2124,11 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .floatingSideSheet,
     .GeoGebraFrame .PropertiesViewW,
     .GeoGebraFrame .sideSheet {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
+      ${floatBackdropCss}
       color: var(--ggb-theme-text) !important;
       border-left: 1px solid var(--ggb-theme-border) !important;
-      box-shadow: var(--ggb-theme-shadow) !important;
+      box-shadow: -8px 0 28px rgba(0, 0, 0, 0.22) !important;
     }
     .GeoGebraFrame .sideSheet .titlePanel .title {
       color: var(--ggb-theme-text) !important;
@@ -2040,18 +2144,26 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .dialogComponent,
     .GeoGebraFrame .gwt-DialogBox,
     .GeoGebraFrame .MaterialDialogBox {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
+      ${dialogBackdropCss}
       color: var(--ggb-theme-text) !important;
       border: 1px solid var(--ggb-theme-border) !important;
-      box-shadow: var(--ggb-theme-shadow) !important;
+      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
       border-radius: 12px !important;
     }
     .GeoGebraFrame .dialogComponent .dialogTitle,
     .GeoGebraFrame .gwt-DialogBox .Caption,
     .GeoGebraFrame .MaterialDialogBox .Caption {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: transparent !important;
       color: var(--ggb-theme-text) !important;
       border-bottom: 1px solid var(--ggb-theme-border-subtle) !important;
+    }
+    .GeoGebraFrame .dialogComponent button,
+    .GeoGebraFrame .dialogComponent .button,
+    .GeoGebraFrame .MaterialDialogBox button,
+    .GeoGebraFrame .MaterialDialogBox .button,
+    .GeoGebraFrame .gwt-DialogBox button {
+      border-radius: 8px !important;
     }
     .GeoGebraFrame .dialogContent {
       color: var(--ggb-theme-text) !important;
@@ -2143,29 +2255,33 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
       background-color: var(--ggb-theme-hover) !important;
     }
     .GeoGebraFrame .textEditPopup {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
+      ${floatBackdropCss}
       border: 1px solid var(--ggb-theme-accent) !important;
-      box-shadow: var(--ggb-theme-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
     }
     .GeoGebraFrame .insertPopup,
     .GeoGebraFrame .insertPopup .panelContainer,
     .GeoGebraFrame .insertPopup .tabPanel {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
       color: var(--ggb-theme-text) !important;
     }
     .GeoGebraFrame .insertPopup .group .gwt-Label:hover,
     .GeoGebraFrame .insertPopup .group canvas:hover {
       background-color: var(--ggb-theme-hover) !important;
-      border-radius: 4px !important;
+      border-radius: 6px !important;
     }
 
     .GeoGebraFrame .toast,
     .GeoGebraFrame .snackbarComponent,
     .GeoGebraFrame .dataImporter {
-      background-color: var(--ggb-theme-elevated) !important;
+      background-color: var(--ggb-theme-float) !important;
+      ${floatBackdropCss}
       color: var(--ggb-theme-text) !important;
       border: 1px solid var(--ggb-theme-border) !important;
-      box-shadow: var(--ggb-theme-shadow) !important;
+      border-radius: 10px !important;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
     }
     .GeoGebraFrame .toast .content {
       color: var(--ggb-theme-text) !important;

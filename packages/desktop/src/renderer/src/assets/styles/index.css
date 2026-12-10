@@ -191,23 +191,26 @@ body {
 
 /* Overwrite Element style */
 .el-tooltip__popper {
-  background: var(--floatBgColor);
+  background: color-mix(in srgb, var(--floatBgColor) 84%, transparent);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
   color: var(--sideBarColor);
-  box-shadow: 0 4px 8px 0 var(--floatBorderColor);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2);
   border: solid 1px var(--floatBorderColor);
+  border-radius: 8px;
 }
 
 .el-tooltip__popper[data-popper-placement^='left'] .popper__arrow {
-  border-left-color: #303133;
+  border-left-color: var(--floatBorderColor);
 }
 .el-tooltip__popper[data-popper-placement^='top'] .popper__arrow {
-  border-top-color: #303133;
+  border-top-color: var(--floatBorderColor);
 }
 .el-tooltip__popper[data-popper-placement^='right'] .popper__arrow {
-  border-right-color: #303133;
+  border-right-color: var(--floatBorderColor);
 }
 .el-tooltip__popper[data-popper-placement^='bottom'] .popper__arrow {
-  border-bottom-color: #303133;
+  border-bottom-color: var(--floatBorderColor);
 }
 
 .el-button:hover,
@@ -242,10 +245,14 @@ body {
 
 .el-dialog,
 .el-dialog.ag-dialog-table {
+  --el-dialog-bg-color: color-mix(in srgb, var(--floatBgColor) 78%, transparent);
+  --el-bg-color-overlay: color-mix(in srgb, var(--floatBgColor) 78%, transparent);
   border-radius: 12px;
-  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.22), 0 0 0 1px var(--floatBorderColor);
-  border: solid 1px var(--floatBorderColor);
-  background-color: var(--floatBgColor);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--floatBorderColor);
+  border: 1px solid var(--floatBorderColor);
+  background: color-mix(in srgb, var(--floatBgColor) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
 }
 .el-dialog__header {
   position: relative;
@@ -256,6 +263,7 @@ body {
 .el-input__wrapper,
 .el-select__wrapper {
   background: var(--inputBgColor);
+  border-radius: 8px;
   box-shadow: 0 0 0 1px var(--floatBorderColor) inset;
 }
 
@@ -277,6 +285,7 @@ body {
 
 .el-textarea__inner {
   background: var(--inputBgColor);
+  border-radius: 8px;
   box-shadow: 0 0 0 1px var(--floatBorderColor) inset;
 }
 
@@ -287,14 +296,26 @@ body {
 }
 
 .el-select-dropdown,
-.el-popper.el-select__popper {
+.el-popper.el-select__popper,
+.el-popover.el-popper,
+.el-dropdown__popper.el-popper {
+  border-radius: 10px;
   border-color: var(--floatBorderColor);
+  background: color-mix(in srgb, var(--floatBgColor) 80%, transparent);
+  backdrop-filter: blur(22px) saturate(1.5);
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+}
+
+.el-popper.is-light .el-popper__arrow::before,
+.el-popper.is-dark .el-popper__arrow::before {
   background: var(--floatBgColor);
+  border-color: var(--floatBorderColor);
 }
 
 .el-select-dropdown__item,
 .el-select-dropdown__empty {
   color: var(--editorColor);
+  border-radius: 6px;
 }
 
 .el-select-dropdown__item.hover,
@@ -305,9 +326,12 @@ body {
 }
 
 .el-message-box {
+  border-radius: 12px;
   border: 1px solid var(--floatBorderColor);
-  background: var(--floatBgColor);
-  box-shadow: 0 8px 24px var(--floatShadow);
+  background: color-mix(in srgb, var(--floatBgColor) 78%, transparent);
+  backdrop-filter: blur(24px) saturate(1.5);
+  -webkit-backdrop-filter: blur(24px) saturate(1.5);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28), 0 0 0 1px var(--floatBorderColor);
 }
 
 .el-message-box__title,
@@ -365,7 +389,7 @@ div.el-tab-pane {
   color: var(--buttonFontColor);
   background: var(--buttonBgColor);
   border: var(--buttonBorder);
-  border-radius: 7px;
+  border-radius: 8px;
   box-shadow: var(--buttonShadow);
   padding: 7px 14px;
   transition: background-color 0.14s ease, border-color 0.14s ease, color 0.14s ease;
@@ -538,4 +562,159 @@ button.button-primary:not(.custom):focus,
 .el-select__wrapper .el-tag .el-tag__close:hover {
   background-color: var(--itemBgColor);
   color: var(--editorColor);
+}
+
+/* Unified Frosted Glass & Rounded Geometry for ALL Muya Custom Floating Menus / Toolbars / Tooltips */
+.mu-float-wrapper,
+.mu-float-wrapper.mu-front-menu,
+.mu-float-wrapper.mu-quick-insert-wrapper,
+.mu-float-wrapper.mu-format-picker-container,
+.mu-float-wrapper.mu-link-tools-container,
+.mu-float-wrapper.mu-image-toolbar-container,
+.mu-float-wrapper.mu-table-column-tools-container,
+.mu-float-wrapper.mu-table-row-tools-container,
+.mu-float-wrapper.mu-table-delete-button-container,
+.mu-float-wrapper.mu-preview-tools-container,
+.mu-float-wrapper.mu-footnote-tool-container,
+.mu-float-wrapper.mu-image-selector-wrapper {
+  background: color-mix(in srgb, var(--floatBgColor) 80%, transparent) !important;
+  backdrop-filter: blur(22px) saturate(1.5) !important;
+  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;
+  border: 1px solid var(--floatBorderColor) !important;
+  border-radius: 10px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.24) !important;
+}
+
+.mu-float-wrapper.mu-image-selector-wrapper {
+  border-radius: 12px !important;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28) !important;
+}
+
+.mu-float-wrapper .mu-float-container,
+.mu-front-menu > ul,
+.mu-table-bar-tools ul {
+  background: transparent !important;
+}
+
+.mu-front-menu > ul,
+.mu-table-bar-tools ul {
+  padding: 5px !important;
+}
+
+.mu-front-menu > ul li.item,
+.mu-table-bar-tools li.item,
+.mu-quick-insert .item,
+.mu-list-picker .item,
+.mu-image-picker-wrapper .mu-list-picker .item {
+  border-radius: 6px !important;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.mu-front-menu > ul li.item {
+  padding: 0 10px !important;
+}
+
+.mu-front-menu > ul li.divider {
+  width: auto !important;
+  margin: 4px 8px !important;
+}
+
+.mu-front-menu li.turn-into-menu {
+  padding: 2px 6px !important;
+}
+
+.mu-front-menu li.turn-into-menu .turn-into-item .icon-wrapper,
+.mu-format-picker li.item,
+.mu-link-tools li.item,
+.mu-image-toolbar li.item,
+.mu-table-column-tools li.item,
+.mu-table-row-tools li.item,
+.mu-preview-tools li.item,
+.mu-footnote-tool .btn,
+.mu-table-delete-button {
+  border-radius: 6px !important;
+}
+
+.mu-quick-insert {
+  padding: 0 0 6px !important;
+}
+
+.mu-quick-insert .title {
+  background: color-mix(in srgb, var(--floatBgColor) 86%, transparent) !important;
+  backdrop-filter: blur(16px) !important;
+  -webkit-backdrop-filter: blur(16px) !important;
+  border-bottom: 1px solid var(--floatBorderColor);
+  padding: 8px 14px !important;
+}
+
+.mu-quick-insert .item {
+  margin: 1px 6px !important;
+}
+
+.mu-quick-insert .icon-container {
+  margin-left: 8px !important;
+}
+
+.mu-list-picker .item,
+.mu-image-picker-wrapper .mu-list-picker .item {
+  margin: 1px 4px !important;
+}
+
+.mu-image-selector .input-container input {
+  border-radius: 8px !important;
+  border: 1px solid var(--floatBorderColor) !important;
+}
+
+.mu-tooltip {
+  background: color-mix(in srgb, var(--floatBgColor) 84%, transparent) !important;
+  backdrop-filter: blur(18px) saturate(1.4) !important;
+  -webkit-backdrop-filter: blur(18px) saturate(1.4) !important;
+  border: 1px solid var(--floatBorderColor) !important;
+  border-radius: 8px !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.2) !important;
+}
+
+/* Disable ALL frosted glass translucency and backdrop blur when global frostedGlass is off */
+body.frosted-opaque .el-dialog,
+body.frosted-opaque .el-dialog.ag-dialog-table,
+body.frosted-opaque .el-message-box,
+body.frosted-opaque .el-select-dropdown,
+body.frosted-opaque .el-popper.el-select__popper,
+body.frosted-opaque .el-popover.el-popper,
+body.frosted-opaque .el-dropdown__popper.el-popper,
+body.frosted-opaque .el-popper.is-dark,
+body.frosted-opaque .el-tooltip__popper,
+body.frosted-opaque .lan-share-dialog,
+body.frosted-opaque .lan-remote-dialog,
+body.frosted-opaque .lan-share-qr-dialog,
+body.frosted-opaque .workspace-migration-dialog,
+body.frosted-opaque .kdbx-create-dialog,
+body.frosted-opaque .kdbx-dialog,
+body.frosted-opaque .kdbx-message-box,
+body.frosted-opaque .kdbx-select-popper,
+body.frosted-opaque .kdbx-auto-lock-popover,
+body.frosted-opaque .toc-mode-popover.el-popover,
+body.frosted-opaque .lan-share-files-tooltip,
+body.frosted-opaque .tab-save-status-tooltip.el-popper,
+body.frosted-opaque .mu-float-wrapper,
+body.frosted-opaque .mu-float-wrapper.mu-front-menu,
+body.frosted-opaque .mu-float-wrapper.mu-quick-insert-wrapper,
+body.frosted-opaque .mu-float-wrapper.mu-format-picker-container,
+body.frosted-opaque .mu-float-wrapper.mu-link-tools-container,
+body.frosted-opaque .mu-float-wrapper.mu-image-toolbar-container,
+body.frosted-opaque .mu-float-wrapper.mu-table-column-tools-container,
+body.frosted-opaque .mu-float-wrapper.mu-table-row-tools-container,
+body.frosted-opaque .mu-float-wrapper.mu-table-delete-button-container,
+body.frosted-opaque .mu-float-wrapper.mu-preview-tools-container,
+body.frosted-opaque .mu-float-wrapper.mu-footnote-tool-container,
+body.frosted-opaque .mu-float-wrapper.mu-image-selector-wrapper,
+body.frosted-opaque .mu-quick-insert .title,
+body.frosted-opaque .mu-tooltip {
+  --el-dialog-bg-color: var(--floatBgColor) !important;
+  --el-bg-color: var(--floatBgColor) !important;
+  --el-bg-color-overlay: var(--floatBgColor) !important;
+  --el-fill-color-blank: var(--floatBgColor) !important;
+  background: var(--floatBgColor) !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
 }

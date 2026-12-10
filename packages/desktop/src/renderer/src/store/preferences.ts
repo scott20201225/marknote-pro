@@ -93,7 +93,7 @@ export interface PreferencesState {
   lightModeTheme: string
   darkModeTheme: string
   customCss: string
-  editorFrostedGlass: boolean
+  frostedGlass: boolean
 
   // ----- Spellchecker -----
   spellcheckerEnabled: boolean
@@ -200,7 +200,7 @@ export const usePreferencesStore = defineStore('preferences', {
     lightModeTheme: 'light',
     darkModeTheme: 'dark',
     customCss: '',
-    editorFrostedGlass: true,
+    frostedGlass: true,
 
     spellcheckerEnabled: false,
     spellcheckerNoUnderline: false,
@@ -251,6 +251,10 @@ export const usePreferencesStore = defineStore('preferences', {
         setLanguage(lang)
       }
 
+      if (typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('frosted-opaque', this.frostedGlass === false)
+      }
+
       this.preferenceLoaded = true
     },
 
@@ -278,6 +282,10 @@ export const usePreferencesStore = defineStore('preferences', {
       // Update i18n language if language preference changed
       if (type === 'language' && typeof value === 'string') {
         setLanguage(value)
+      }
+
+      if (type === 'frostedGlass' && typeof document !== 'undefined' && document.body) {
+        document.body.classList.toggle('frosted-opaque', value === false)
       }
 
       // save to electron-store

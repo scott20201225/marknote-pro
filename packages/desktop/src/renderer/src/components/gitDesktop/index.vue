@@ -1,5 +1,5 @@
 <template>
-  <div class="github-desktop-shell" :class="{ 'is-osx': isOsx, 'editor-opaque': !editorFrostedGlass }">
+  <div class="github-desktop-shell" :class="{ 'is-osx': isOsx, 'editor-opaque': !frostedGlass }">
     <div v-if="isOsx" class="github-desktop-title-drag-region" />
     <div
       ref="surfaceRef"
@@ -27,7 +27,7 @@ const { t } = useI18n()
 const surfaceRef = ref<HTMLDivElement | null>(null)
 const preferencesStore = usePreferencesStore()
 const projectStore = useProjectStore()
-const { language, theme, zoom, editorFrostedGlass } = storeToRefs(preferencesStore)
+const { language, theme, zoom, frostedGlass } = storeToRefs(preferencesStore)
 let boundsSyncAnimationFrame = 0
 let surfaceResizeObserver: ResizeObserver | null = null
 
@@ -132,7 +132,7 @@ const readGitHubDesktopThemePayload = (): GitHubDesktopThemePayload => {
   return {
     theme: theme.value,
     isDark: document.body.classList.contains('dark'),
-    frostedGlass: editorFrostedGlass.value !== false,
+    frostedGlass: frostedGlass.value !== false,
     colors
   }
 }
@@ -256,7 +256,7 @@ onMounted(() => {
   bus.on('language-changed', handleLanguageChanged)
 })
 
-watch([theme, editorFrostedGlass], () => {
+watch([theme, frostedGlass], () => {
   syncGitHubDesktopTheme()
 })
 
@@ -312,6 +312,7 @@ onBeforeUnmount(() => {
 }
 
 .github-desktop-shell.editor-opaque {
+  --editor-surround-bg: var(--sideBarBgColor);
   --editor-card-bg: var(--editorBgColor);
 }
 

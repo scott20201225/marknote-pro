@@ -62,7 +62,7 @@ export interface IUserPreferences {
   followSystemTheme?: boolean
   lightModeTheme?: string
   darkModeTheme?: string
-  editorFrostedGlass?: boolean
+  frostedGlass?: boolean
   lastOpenedFolder?: string
   autoNormalizeLineEndings?: boolean
   watcherUsePolling?: boolean
