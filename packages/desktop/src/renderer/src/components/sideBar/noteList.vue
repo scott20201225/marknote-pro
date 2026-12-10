@@ -381,7 +381,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
+  border-left: none;
   background: transparent;
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
@@ -392,11 +392,11 @@ onBeforeUnmount(() => {
   gap: 8px;
   min-height: 34px;
   padding: 0 8px 0 12px;
-  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
+  border-bottom: none;
+  background: transparent;
   transition: background-color 0.14s ease;
 }
 
-.note-list-header.active,
 .note-list-header:hover {
   background: color-mix(in srgb, var(--editorColor) 4%, transparent);
 }
@@ -545,7 +545,7 @@ onBeforeUnmount(() => {
   transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.note-list-header:hover .note-action-button,
+.note-list:hover .note-list-header .note-action-button,
 .note-list-item:hover .note-action-button,
 .note-list-item.current .note-action-button,
 .note-action-button:focus-visible {

@@ -407,7 +407,10 @@ onBeforeUnmount(() => {
   height: 100%;
   width: 100%;
   box-sizing: border-box;
-  background: var(--sideBarBgColor, #232323);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  overflow: hidden;
   color: var(--sideBarColor, rgba(255, 255, 255, 0.7));
   user-select: none;
 }
@@ -421,7 +424,7 @@ onBeforeUnmount(() => {
 .tab-nav {
   display: flex;
   border-bottom: 1px solid var(--floatBorderColor, rgba(255, 255, 255, 0.08));
-  background: var(--sideBarBgColor, #232323);
+  background: transparent;
   -webkit-app-region: no-drag;
 }
 

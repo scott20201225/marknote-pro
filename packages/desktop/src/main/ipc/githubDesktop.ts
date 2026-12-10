@@ -2,7 +2,6 @@ import path from 'path'
 import fs from 'fs-extra'
 import {
   app,
-  BrowserView,
   BrowserWindow,
   dialog,
   ipcMain,
@@ -10,6 +9,7 @@ import {
   session,
   shell,
   systemPreferences,
+  WebContentsView,
   type IpcMainEvent,
   type IpcMainInvokeEvent,
   type OpenDialogOptions,
@@ -56,7 +56,7 @@ import type { GitRepositoryCacheEntry } from '../../shared/types/workspaceMigrat
 const pendingSelectRepoPathByWindow = new Map<number, string>()
 
 interface GitHubDesktopViewEntry {
-  view: BrowserView
+  view: WebContentsView
   loaded: boolean
   currentRepositoryPath: string | null
   currentThemePayload: GitHubDesktopThemePayload | null
@@ -820,7 +820,7 @@ const getOrCreateView = (win: BrowserWindow): GitHubDesktopViewEntry => {
   const existing = views.get(win.id)
   if (existing) return existing
 
-  const view = new BrowserView({
+  const view = new WebContentsView({
     webPreferences: {
       nodeIntegration: true,
       contextIsolation: false,
@@ -828,6 +828,9 @@ const getOrCreateView = (win: BrowserWindow): GitHubDesktopViewEntry => {
       spellcheck: true
     }
   })
+  try {
+    view.setBackgroundColor('#00000000')
+  } catch {}
 
   view.webContents.on('render-process-gone', (_event, details) => {
     log.error('GitHub Desktop renderer gone:', details)
@@ -879,12 +882,15 @@ const showGitHubDesktop = async (
   }
   entry.currentZoomFactor = getShowZoomFactor(win, options)
 
-  if (!win.getBrowserViews().includes(entry.view)) {
-    win.addBrowserView(entry.view)
+  const children = win.contentView.children
+  if (!children.includes(entry.view)) {
+    win.contentView.addChildView(entry.view)
+  } else if (children[children.length - 1] !== entry.view) {
+    win.contentView.removeChildView(entry.view)
+    win.contentView.addChildView(entry.view)
   }
 
   entry.view.setBounds(normalizeBounds(options.bounds))
-  entry.view.setAutoResize({ width: true, height: true })
   setWindowZoomFactor(win, entry.currentZoomFactor, {
     animated: false,
     notifyRenderer: false
@@ -916,8 +922,8 @@ const showGitHubDesktop = async (
 const hideGitHubDesktop = (win: BrowserWindow): void => {
   const entry = views.get(win.id)
   if (!entry) return
-  if (win.getBrowserViews().includes(entry.view)) {
-    win.removeBrowserView(entry.view)
+  if (win.contentView.children.includes(entry.view)) {
+    win.contentView.removeChildView(entry.view)
   }
 }
 

@@ -26,6 +26,7 @@ type ActionKey = keyof MarkNoteProActionTranslations
 interface MarkNoteProThemePayload {
   readonly theme: string
   readonly isDark: boolean
+  readonly frostedGlass?: boolean
   readonly colors: Record<string, string>
 }
 
@@ -97,10 +98,42 @@ const getColor = (
   darkFallback: string = lightFallback
 ): string => sanitize(payload.colors[name], payload.isDark ? darkFallback : lightFallback)
 
+const toRgbaColor = (color: string, alpha: number): string => {
+  const c = color.trim()
+  const clamped = Math.max(0, Math.min(1, alpha))
+  if (c.startsWith('#')) {
+    const hex = c.slice(1)
+    if (hex.length === 3 || hex.length === 4) {
+      const r = parseInt(hex[0] + hex[0], 16)
+      const g = parseInt(hex[1] + hex[1], 16)
+      const b = parseInt(hex[2] + hex[2], 16)
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${clamped})`
+      }
+    } else if (hex.length === 6 || hex.length === 8) {
+      const r = parseInt(hex.slice(0, 2), 16)
+      const g = parseInt(hex.slice(2, 4), 16)
+      const b = parseInt(hex.slice(4, 6), 16)
+      if (!Number.isNaN(r) && !Number.isNaN(g) && !Number.isNaN(b)) {
+        return `rgba(${r}, ${g}, ${b}, ${clamped})`
+      }
+    }
+  }
+  const rgbMatch = c.match(/rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/i)
+  if (rgbMatch) {
+    return `rgba(${rgbMatch[1]}, ${rgbMatch[2]}, ${rgbMatch[3]}, ${clamped})`
+  }
+  return `color-mix(in srgb, ${c} ${Math.round(clamped * 100)}%, transparent)`
+}
+
 const getAdapterCss = (payload: MarkNoteProThemePayload): string => {
+  const isFrosted = payload.frostedGlass !== false
   const background = getColor(payload, 'editorBgColor', '#ffffff', '#24292e')
   const panel = getColor(payload, 'itemBgColor', '#f6f8fa', '#2f363d')
   const toolbar = getColor(payload, 'editorBgColor', '#ffffff', '#24292e')
+  const surfaceBg = isFrosted ? toRgbaColor(background, 0.78) : background
+  const layerBg = isFrosted ? toRgbaColor(panel, 0.18) : panel
+  const toolbarBg = isFrosted ? toRgbaColor(toolbar, 0.22) : toolbar
   const hover = getColor(payload, 'floatHoverColor', '#f3f4f6', '#3a3f4b')
   const border = getColor(payload, 'floatBorderColor', '#d0d7de', '#444c56')
   const contrastBorder = getColor(payload, 'editorColor30', '#8c959f', '#6e7681')
@@ -123,8 +156,8 @@ body.theme-dark {
   --marknotepro-github-action-rail-width: 45px;
   --background-color: ${background};
   --box-background-color: ${background};
-  --box-alt-background-color: ${panel};
-  --box-skeleton-background-color: ${panel};
+  --box-alt-background-color: ${layerBg};
+  --box-skeleton-background-color: ${layerBg};
   --box-border-color: ${border};
   --box-border-contrast-color: ${contrastBorder};
   --box-border-accent-color: ${accent};
@@ -136,7 +169,7 @@ body.theme-dark {
   --text-color: ${text};
   --text-secondary-color: ${textSecondary};
   --text-secondary-color-muted: ${textMuted};
-  --toolbar-background-color: ${toolbar};
+  --toolbar-background-color: ${toolbarBg};
   --toolbar-border-color: ${border};
   --toolbar-text-color: ${text};
   --toolbar-text-secondary-color: ${textSecondary};
@@ -149,7 +182,7 @@ body.theme-dark {
   --toolbar-button-hover-border-color: ${border};
   --toolbar-button-focus-background-color: ${hover};
   --toolbar-button-active-color: ${textStrong};
-  --toolbar-button-active-background-color: ${panel};
+  --toolbar-button-active-background-color: ${layerBg};
   --toolbar-button-active-border-color: ${border};
   --toolbar-button-progress-color: ${accentSofter};
   --toolbar-button-focus-progress-color: ${accentSoft};
@@ -157,8 +190,8 @@ body.theme-dark {
   --toolbar-dropdown-open-progress-color: ${accentSoft};
   --toolbar-badge-background-color: ${payload.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.12)'};
   --toolbar-badge-active-background-color: ${accentSoft};
-  --tab-bar-background-color: ${panel};
-  --tab-bar-active-background-color: ${background};
+  --tab-bar-background-color: ${layerBg};
+  --tab-bar-active-background-color: ${isFrosted ? 'transparent' : background};
   --tab-bar-hover-background-color: ${hover};
   --app-menu-button-color: ${text};
   --app-menu-button-hover-color: ${textStrong};
@@ -191,13 +224,48 @@ body.theme-dark {
 }
 
 html,
-body,
+body {
+  background: ${isFrosted ? 'transparent' : background} !important;
+}
+
 #desktop-app-container {
-  background: ${background};
+  background: ${surfaceBg} !important;
 }
 
 body.marknotepro-theme-adapted {
   color: ${text};
+}
+
+${
+  isFrosted
+    ? `
+body.marknotepro-theme-adapted #desktop-app-chrome,
+body.marknotepro-theme-adapted #desktop-app-contents,
+body.marknotepro-theme-adapted #repository,
+body.marknotepro-theme-adapted #repository-sidebar,
+body.marknotepro-theme-adapted .sidebar,
+body.marknotepro-theme-adapted .panel,
+body.marknotepro-theme-adapted .list:not(.popover-list),
+body.marknotepro-theme-adapted #commit-list,
+body.marknotepro-theme-adapted #commit-list .commit:not(.selected):not(.highlighted):not(:hover),
+body.marknotepro-theme-adapted #history,
+body.marknotepro-theme-adapted #compare-view,
+body.marknotepro-theme-adapted #compare-view .merge-status,
+body.marknotepro-theme-adapted .changes-list-container,
+body.marknotepro-theme-adapted .diff-code-mirror .CodeMirror,
+body.marknotepro-theme-adapted .diff-code-mirror .CodeMirror-gutters,
+body.marknotepro-theme-adapted .diff-code-mirror .CodeMirror-gutter,
+body.marknotepro-theme-adapted .welcome,
+body.marknotepro-theme-adapted .blank-slate,
+body.marknotepro-theme-adapted #no-changes,
+body.marknotepro-theme-adapted .onboarding-tutorial,
+body.marknotepro-theme-adapted .ci-check-run-list,
+body.marknotepro-theme-adapted .tab-bar-item.selected {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+`
+    : ''
 }
 
 body.marknotepro-theme-adapted::before {
@@ -220,8 +288,8 @@ body.marknotepro-theme-adapted #desktop-app-contents {
 body.marknotepro-theme-adapted #desktop-app-title-bar,
 body.marknotepro-theme-adapted #desktop-app-title-bar.light-title-bar,
 body.marknotepro-theme-adapted #desktop-app-toolbar {
-  background: ${toolbar} !important;
-  background-color: ${toolbar} !important;
+  background: ${toolbarBg} !important;
+  background-color: ${toolbarBg} !important;
   border-color: ${border} !important;
 }
 

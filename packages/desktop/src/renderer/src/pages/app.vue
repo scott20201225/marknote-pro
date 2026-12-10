@@ -10,97 +10,99 @@
       'kdbx-open': currentFile?.isKdbx === true,
       'terminal-open': currentFile?.isTerminal === true,
       'code-file-open': currentFile?.isCodeFile === true,
-      'pdf-open': currentFile?.isPdf === true
+      'pdf-open': currentFile?.isPdf === true,
+      'editor-opaque': !editorFrostedGlass
     }"
   >
-    <side-bar v-if="init" />
-
-    <div class="editor-middle">
-      <title-bar
-        :project="projectTree"
-        :pathname="pathname"
-        :filename="filename"
-        :active="windowActive"
-        :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
-        :platform="platform"
-        :is-saved="isSaved"
-      >
-        <template #tabs>
-          <div
-            v-if="init"
-            class="editor-tab-shell title-no-drag"
-            :class="{ 'has-tab-scroll-controls': tabScrollState.show }"
+    <title-bar
+      :project="projectTree"
+      :pathname="pathname"
+      :filename="filename"
+      :active="windowActive"
+      :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
+      :platform="platform"
+      :is-saved="isSaved"
+    >
+      <template #tabs>
+        <div
+          v-if="init"
+          class="editor-tab-shell title-no-drag"
+          :class="{ 'has-tab-scroll-controls': tabScrollState.show }"
+        >
+          <button
+            v-if="tabScrollState.show"
+            class="editor-tab-scroll-button editor-tab-scroll-button-left"
+            type="button"
+            :disabled="!tabScrollState.canLeft"
+            @click="scrollEditorTabs('left')"
           >
-            <button
-              v-if="tabScrollState.show"
-              class="editor-tab-scroll-button editor-tab-scroll-button-left"
-              type="button"
-              :disabled="!tabScrollState.canLeft"
-              @click="scrollEditorTabs('left')"
-            >
-              <el-icon :size="14">
-                <ArrowLeft />
-              </el-icon>
-            </button>
-            <tabs ref="tabsRef" @scroll-state-change="updateTabScrollState" />
-            <button
-              v-if="tabScrollState.show"
-              class="editor-tab-scroll-button editor-tab-scroll-button-right"
-              type="button"
-              :disabled="!tabScrollState.canRight"
-              @click="scrollEditorTabs('right')"
-            >
-              <el-icon :size="14">
-                <ArrowRight />
-              </el-icon>
-            </button>
-          </div>
-        </template>
-      </title-bar>
+            <el-icon :size="14">
+              <ArrowLeft />
+            </el-icon>
+          </button>
+          <tabs ref="tabsRef" @scroll-state-change="updateTabScrollState" />
+          <button
+            v-if="tabScrollState.show"
+            class="editor-tab-scroll-button editor-tab-scroll-button-right"
+            type="button"
+            :disabled="!tabScrollState.canRight"
+            @click="scrollEditorTabs('right')"
+          >
+            <el-icon :size="14">
+              <ArrowRight />
+            </el-icon>
+          </button>
+        </div>
+      </template>
+    </title-bar>
 
-      <div v-if="!init" class="editor-placeholder" />
-      <div v-else class="editor-stage">
-        <recent
-          v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isGeoGebra && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+    <div v-if="!init" class="editor-placeholder" />
+    <div v-else class="editor-body">
+      <side-bar />
+
+      <div class="editor-middle">
+        <div class="editor-stage">
+          <recent
+            v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isGeoGebra && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+          />
+          <editor-with-tabs
+            v-if="hasMarkdownFile"
+            :markdown="markdown"
+            :cursor="cursor"
+            :muya-index-cursor="muyaIndexCursor"
+            :source-code="sourceCode"
+            :text-direction="textDirection"
+            :platform="platform"
+          />
+          <normal-code
+            v-if="currentFile?.isCodeFile === true"
+            :key="currentFile.id"
+            :file="currentFile"
+          />
+          <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
+               never let its absolute surface cover the Markdown editor. -->
+          <drawio v-show="currentFile?.isDrawing === true" />
+          <geogebra v-show="currentFile?.isGeoGebra === true" />
+          <mind-map v-show="currentFile?.isMindMap === true" />
+          <pdf-view v-show="currentFile?.isPdf === true" />
+          <kdbx v-if="currentFile?.isKdbx === true" />
+          <terminal-view v-show="currentFile?.isTerminal === true" :file="currentFile" />
+        </div>
+        <status-bar
+          :project="projectTree"
+          :current-file="currentFile"
+          :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
         />
-        <editor-with-tabs
-          v-if="hasMarkdownFile"
-          :markdown="markdown"
-          :cursor="cursor"
-          :muya-index-cursor="muyaIndexCursor"
-          :source-code="sourceCode"
-          :text-direction="textDirection"
-          :platform="platform"
-        />
-        <normal-code
-          v-if="currentFile?.isCodeFile === true"
-          :key="currentFile.id"
-          :file="currentFile"
-        />
-        <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
-             never let its absolute surface cover the Markdown editor. -->
-        <drawio v-show="currentFile?.isDrawing === true" />
-        <geogebra v-show="currentFile?.isGeoGebra === true" />
-        <mind-map v-show="currentFile?.isMindMap === true" />
-        <pdf-view v-show="currentFile?.isPdf === true" />
-        <kdbx v-if="currentFile?.isKdbx === true" />
-        <terminal-view v-show="currentFile?.isTerminal === true" :file="currentFile" />
+        <kdbx-create-dialog />
+        <command-palette />
+        <export-setting-dialog />
+        <move-node-dialog />
+        <rename />
+        <import-modal />
+        <create-share-modal />
+        <remote-share-modal />
+        <qr-code-modal />
       </div>
-      <status-bar
-        v-if="init"
-        :project="projectTree"
-        :current-file="currentFile"
-        :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
-      />
-      <kdbx-create-dialog />
-      <command-palette />
-      <export-setting-dialog />
-      <move-node-dialog />
-      <rename />
-      <import-modal />
-      <create-share-modal />
-      <remote-share-modal />
-      <qr-code-modal />
     </div>
   </div>
   <switch-git-workspace-modal />
@@ -195,7 +197,7 @@ const pdfFile = ref<{ filePath: string; title: string } | null>(null)
 const lastGestureScale = ref(1)
 
 const { windowActive, platform, init } = storeToRefs(mainStore)
-const { sourceCode, theme, customCss, textDirection, language } = storeToRefs(preferencesStore)
+const { sourceCode, theme, customCss, textDirection, language, editorFrostedGlass } = storeToRefs(preferencesStore)
 const { projectTree, moveDialogVisible } = storeToRefs(projectStore)
 const { currentFile } = storeToRefs(editorStore)
 const { hasOverlay } = storeToRefs(hostOverlayStore)
@@ -375,10 +377,11 @@ watch(customCss, (value, oldValue) => {
 })
 
 watch(
-  [language, theme, () => preferencesStore.preferenceLoaded],
-  ([value, _theme, preferenceLoaded]) => {
+  [language, theme, editorFrostedGlass, () => preferencesStore.preferenceLoaded],
+  ([value, _theme, _frosted, preferenceLoaded]) => {
     if (!preferenceLoaded || !value) return
     nextTick(() => {
+      void window.electron.ipcRenderer.invoke('mt::drawio::configure', getDrawioConfiguration())
       void window.electron.ipcRenderer.invoke('mt::geogebra::configure', getGeoGebraConfiguration())
       void window.electron.ipcRenderer.invoke('mt::mindmap::configure', getMindMapConfiguration())
       void window.electron.ipcRenderer.invoke('mt::pdf::configure', getPdfConfiguration())
@@ -926,7 +929,7 @@ onBeforeUnmount(() => {
 .editor-placeholder,
 .editor-container {
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   position: absolute;
   width: 100vw;
   height: 100vh;
@@ -935,6 +938,21 @@ onBeforeUnmount(() => {
   right: 0;
   bottom: 0;
 }
+.editor-body {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.editor-container {
+  --editor-surround-bg: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
+  --editor-card-bg: color-mix(in srgb, var(--editorBgColor) 78%, transparent);
+}
+.editor-container.editor-opaque {
+  --editor-card-bg: var(--editorBgColor);
+}
 .editor-container .hide {
   z-index: -1;
   opacity: 0;
@@ -942,7 +960,9 @@ onBeforeUnmount(() => {
   left: -10000px;
 }
 .editor-placeholder {
-  background: var(--editorBgColor);
+  flex: 1;
+  width: 100%;
+  background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
 }
 .editor-middle {
   display: flex;
@@ -950,10 +970,10 @@ onBeforeUnmount(() => {
   flex: 1;
   min-width: 0;
   max-width: 100%;
-  height: 100vh;
+  height: 100%;
   position: relative;
   overflow: hidden;
-  background: var(--editorBgColor);
+  background: transparent;
   & > .editor {
     flex: 1;
   }
@@ -983,14 +1003,6 @@ onBeforeUnmount(() => {
   overflow: hidden;
   background: transparent;
   box-shadow: none;
-}
-
-/* BrowserView cannot paint behind the native title row. */
-.editor-container.drawio-open .editor-middle,
-.editor-container.geogebra-open .editor-middle,
-.editor-container.mindmap-open .editor-middle,
-.editor-container.pdf-open .editor-middle {
-  background: var(--editorBgColor);
 }
 
 .editor-tab-shell.has-tab-scroll-controls {

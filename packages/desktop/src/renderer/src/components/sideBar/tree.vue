@@ -53,6 +53,7 @@
               </el-icon>
             </button>
           </div>
+          <div class="tree-body">
           <folder
             v-for="folder of visibleRootFolders"
             :key="folder.id"
@@ -110,6 +111,7 @@
                 {{ t('sideBar.tree.createGroup') }}
               </button>
             </div>
+          </div>
           </div>
         </div>
         <div
@@ -545,9 +547,11 @@ watch(
   letter-spacing: 0.01em;
   color: var(--tree-text-color);
   display: flex;
+  flex-shrink: 0;
   align-items: center;
   gap: 6px;
-  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
+  border-bottom: none;
+  background: transparent;
 }
 
 .tree-panel > .title > span {
@@ -569,7 +573,8 @@ watch(
   background: transparent;
   color: var(--tree-icon-color);
   cursor: pointer;
-  transition: background-color 0.14s ease, color 0.14s ease;
+  opacity: 0;
+  transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
 .note-navigation-toggle:hover {
@@ -599,7 +604,7 @@ watch(
   flex: 1;
 }
 
-.tree-panel > .title.active {
+.tree-panel > .title:hover {
   background: color-mix(in srgb, var(--editorColor) 4%, transparent);
 }
 
@@ -625,8 +630,9 @@ watch(
   transition: opacity 0.14s ease, background-color 0.14s ease, color 0.14s ease;
 }
 
-.tree-panel > .title:hover .tree-action-button,
-.tree-panel > .title.active .tree-action-button,
+.tree-panel:hover .note-navigation-toggle,
+.tree-panel:hover .tree-action-button,
+.note-navigation-toggle:focus-visible,
 .tree-action-button:focus-visible {
   opacity: 1;
 }
@@ -660,24 +666,37 @@ watch(
 .project-tree > .tree-wrapper.tree-wrapper-split {
   display: grid;
   grid-template-columns:
-    minmax(180px, var(--tree-panel-width, 235px))
-    4px
-    minmax(220px, var(--note-list-width, 300px));
+    minmax(160px, var(--tree-panel-width, 235px))
+    8px
+    minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr);
   height: 100%;
   overflow: hidden;
 }
 
 .tree-panel {
+  display: flex;
+  flex-direction: column;
   min-width: 0;
   min-height: 0;
   height: 100%;
+  overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  box-sizing: border-box;
+}
+
+.tree-body {
+  flex: 1;
+  min-height: 0;
   overflow-y: auto;
   overflow-x: hidden;
+  padding: 4px 0;
 }
 
 .tree-split-drag-bar {
-  width: 4px;
+  width: 8px;
   cursor: col-resize;
   background: transparent;
   transition: background 0.15s ease;
@@ -692,10 +711,14 @@ watch(
   min-height: 0;
   height: 100%;
   overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  box-sizing: border-box;
 }
 
 .project-tree > .tree-wrapper::-webkit-scrollbar:vertical,
-.tree-panel::-webkit-scrollbar:vertical,
+.tree-body::-webkit-scrollbar:vertical,
 .note-list-panel .note-list-body::-webkit-scrollbar:vertical {
   width: 8px;
 }
@@ -709,6 +732,10 @@ watch(
   justify-content: space-around;
   align-items: center;
   padding-bottom: 100px;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  box-sizing: border-box;
 }
 
 .open-project .centered-group {

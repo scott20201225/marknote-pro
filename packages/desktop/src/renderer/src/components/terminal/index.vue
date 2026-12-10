@@ -285,7 +285,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   position: relative;
   overflow: hidden;
-  background: var(--editorBgColor, #1e1e1e);
+  background: transparent;
   color: var(--editorColor, #e0e0e0);
 }
 
@@ -296,7 +296,7 @@ onBeforeUnmount(() => {
   height: 36px;
   min-height: 36px;
   padding: 0 12px;
-  background: var(--editorBgColor, #1e1e1e);
+  background: transparent;
   border-bottom: 1px solid var(--itemBgColor, #2d3139);
   user-select: none;
   gap: 12px;
@@ -402,9 +402,13 @@ onBeforeUnmount(() => {
   flex: 1;
   min-height: 0;
   min-width: 0;
+  margin: 0 8px 0 0;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+  box-shadow: 0 0 0 40px var(--editor-surround-bg);
   position: relative;
   overflow: hidden;
-  background: var(--editorBgColor, #1e1e1e);
+  background: var(--editor-card-bg);
 }
 
 .terminal-body-container {
@@ -425,7 +429,7 @@ onBeforeUnmount(() => {
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background: var(--editorBgColor, #1e1e1e);
+  background: transparent;
 }
 
 .terminal-canvas-slot {
@@ -436,7 +440,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  background: var(--editorBgColor, #1e1e1e);
+  background: transparent;
 }
 
 .terminal-not-found-state {
@@ -445,7 +449,7 @@ onBeforeUnmount(() => {
   justify-content: center;
   width: 100%;
   height: 100%;
-  background: var(--editorBgColor, #1e1e1e);
+  background: transparent;
 }
 
 .empty-card {

@@ -321,6 +321,11 @@
     "type": "string",
     "default": ""
   },
+  "editorFrostedGlass": {
+    "description": "Theme--Enable frosted glass background for the editor area.",
+    "type": "boolean",
+    "default": true
+  },
   "spellcheckerEnabled": {
     "description": "Spelling--Whether spell checking is enabled.",
     "type": "boolean",

@@ -284,17 +284,42 @@
 
     window.ALL_THEME_PALETTES = ALL_THEME_PALETTES;
 
+    window.toFrostedColorStr = (colorStr, alpha) => {
+      if (!colorStr || typeof colorStr !== 'string') return colorStr;
+      if (alpha >= 0.999) return colorStr;
+      const s = colorStr.trim();
+      const hex = /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.exec(s);
+      if (hex) {
+        let h = hex[1];
+        if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+        const r = parseInt(h.slice(0, 2), 16);
+        const g = parseInt(h.slice(2, 4), 16);
+        const b = parseInt(h.slice(4, 6), 16);
+        return 'rgba(' + r + ',' + g + ',' + b + ',' + alpha + ')';
+      }
+      const rgb = /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)/i.exec(s);
+      if (rgb) {
+        return 'rgba(' + Math.round(+rgb[1]) + ',' + Math.round(+rgb[2]) + ',' + Math.round(+rgb[3]) + ',' + alpha + ')';
+      }
+      return colorStr;
+    };
+
     window.applyHostUITheme = (themeName, isDark, backgroundColor, colors) => {
       if (themeName) window.currentThemeName = themeName;
       if (colors) window.currentThemeColors = colors;
       const isDarkBool = typeof isDark === 'boolean' ? isDark : false;
+      const isFrosted = window.__mindMapFrosted !== false;
       const palette = (window.currentThemeName && ALL_THEME_PALETTES[window.currentThemeName]) || {};
       const c = window.currentThemeColors || {};
 
       const themeColor = c.themeColor || palette.themeColor || (isDarkBool ? '#409eff' : '#409eff');
-      const uiBg = backgroundColor || window.currentBackgroundColor || c.editorBgColor || palette.editorBgColor || (isDarkBool ? '#1a1b26' : '#ffffff');
-      const panelBg = c.floatBgColor || palette.floatBgColor || (isDarkBool ? '#24283b' : '#ffffff');
-      const sidebarBg = c.sideBarBgColor || palette.sideBarBgColor || (isDarkBool ? '#181822' : '#f5f5f5');
+      const uiBgRaw = backgroundColor || window.currentBackgroundColor || c.editorBgColor || palette.editorBgColor || (isDarkBool ? '#1a1b26' : '#ffffff');
+      const uiBg = isFrosted ? window.toFrostedColorStr(uiBgRaw, 0.78) : uiBgRaw;
+      const panelBgRaw = c.floatBgColor || palette.floatBgColor || (isDarkBool ? '#24283b' : '#ffffff');
+      const panelBg = isFrosted ? window.toFrostedColorStr(panelBgRaw, 0.88) : panelBgRaw;
+      const panelBgSolid = window.toFrostedColorStr(panelBgRaw, 1);
+      const sidebarBgRaw = c.sideBarBgColor || palette.sideBarBgColor || (isDarkBool ? '#181822' : '#f5f5f5');
+      const sidebarBg = isFrosted ? window.toFrostedColorStr(sidebarBgRaw, 0.86) : sidebarBgRaw;
       const panelText = c.editorColor || palette.editorColor || (isDarkBool ? 'rgba(255, 255, 255, 0.9)' : '#333333');
       const panelTextSecondary = c.floatFontColor || c.sideBarColor || palette.floatFontColor || (isDarkBool ? 'rgba(255, 255, 255, 0.6)' : 'rgba(0, 0, 0, 0.6)');
       const panelBorder = isDarkBool ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.08)';
@@ -313,6 +338,7 @@
       rootStyle.setProperty('--mm-theme-color', themeColor);
       rootStyle.setProperty('--mm-ui-bg', uiBg);
       rootStyle.setProperty('--mm-panel-bg', panelBg);
+      rootStyle.setProperty('--mm-panel-bg-solid', panelBgSolid);
       rootStyle.setProperty('--mm-sidebar-bg', sidebarBg);
       rootStyle.setProperty('--mm-panel-border', panelBorder);
       rootStyle.setProperty('--mm-panel-shadow', panelShadow);
@@ -329,7 +355,7 @@
       rootStyle.setProperty('--mm-card-border', cardBorder);
       rootStyle.setProperty('--mm-text-disabled', textDisabled);
 
-      document.documentElement.style.backgroundColor = uiBg;
+      document.documentElement.style.backgroundColor = 'transparent';
       if (document.body) {
         document.body.style.backgroundColor = uiBg;
       }
@@ -344,6 +370,7 @@
       const initBg = urlParams.get('bg') || '';
       const initTheme = urlParams.get('theme') || '';
       const isDarkParam = urlParams.get('dark') === '1';
+      window.__mindMapFrosted = urlParams.get('frosted') !== '0';
       window.currentBackgroundColor = initBg;
       window.currentThemeName = initTheme;
       window.applyHostUITheme(initTheme, isDarkParam, initBg, null);
@@ -352,13 +379,31 @@
   <link href="dist/css/chunk-vendors.css?720fe4d863ea0fdcc0fb" rel="stylesheet">
   <link href="dist/css/app.css?720fe4d863ea0fdcc0fb" rel="stylesheet">
   <style>
-    html, body, #app, .container, .editContainer {
+    html {
       width: 100%;
       height: 100%;
       margin: 0;
       padding: 0;
       overflow: hidden !important;
-      background-color: transparent;
+      background-color: transparent !important;
+    }
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden !important;
+    }
+    #app, .container, .editContainer, .mindMapContainer {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      padding: 0;
+      overflow: hidden !important;
+      background-color: transparent !important;
+    }
+    .mindMapContainer, .smm-mind-map-svg, .smm-mind-map-container {
+      background-color: transparent !important;
     }
     html::-webkit-scrollbar,
     body::-webkit-scrollbar,
@@ -427,6 +472,7 @@
       --mm-theme-color: #409eff;
       --mm-ui-bg: #ffffff;
       --mm-panel-bg: #ffffff;
+      --mm-panel-bg-solid: #ffffff;
       --mm-sidebar-bg: #f5f5f5;
       --mm-panel-border: rgba(0, 0, 0, 0.08);
       --mm-panel-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
@@ -575,7 +621,7 @@
       position: relative !important;
       z-index: 1 !important;
       padding: 4px 2px !important;
-      background-color: var(--mm-panel-bg) !important;
+      background-color: var(--mm-panel-bg-solid, #ffffff) !important;
       border: 1px solid var(--mm-panel-border) !important;
       border-right: none !important;
       border-top-right-radius: 0 !important;
@@ -2106,7 +2152,7 @@
           const bg = currentBackgroundColor || window.__currentBackgroundColor
           if (bg) {
             if (this.themeConfig) this.themeConfig.backgroundColor = bg
-            if (this.el) this.el.style.backgroundColor = bg
+            if (this.el) this.el.style.backgroundColor = 'transparent'
           }
           if (this.themeConfig) {
             this.themeConfig.backgroundImage = 'none'
@@ -2127,7 +2173,7 @@
           const bg = currentBackgroundColor || window.__currentBackgroundColor
           if (bg) {
             if (this.themeConfig) this.themeConfig.backgroundColor = bg
-            if (this.el) this.el.style.backgroundColor = bg
+            if (this.el) this.el.style.backgroundColor = 'transparent'
           }
           if (this.themeConfig) {
             this.themeConfig.backgroundImage = 'none'
@@ -2217,8 +2263,11 @@
       if (themeConfig !== undefined) currentThemeConfig = themeConfig
 
       if (currentBackgroundColor) {
-        document.documentElement.style.backgroundColor = currentBackgroundColor
-        document.body.style.backgroundColor = currentBackgroundColor
+        const surfaceBg = window.__mindMapFrosted !== false
+          ? window.toFrostedColorStr(currentBackgroundColor, 0.78)
+          : currentBackgroundColor
+        document.documentElement.style.backgroundColor = 'transparent'
+        document.body.style.backgroundColor = surfaceBg
       }
 
       if (window.__mindMap) {
@@ -2241,7 +2290,7 @@
             backgroundRepeat: 'no-repeat'
           }
           if (currentBackgroundColor) {
-            mergedConfig.backgroundColor = currentBackgroundColor
+            mergedConfig.backgroundColor = 'transparent'
           }
           window.__mindMap.setThemeConfig(mergedConfig)
         } else if (themeChanged && typeof window.__mindMap.render === 'function') {
@@ -2249,9 +2298,7 @@
         }
 
         if (window.__mindMap.el) {
-          if (currentBackgroundColor) {
-            window.__mindMap.el.style.backgroundColor = currentBackgroundColor
-          }
+          window.__mindMap.el.style.backgroundColor = 'transparent'
           window.__mindMap.el.style.backgroundImage = 'none'
         }
         if (window.__mindMap.themeConfig) {
@@ -2325,6 +2372,9 @@
       currentLocalConfig.isDark = isDarkBool
       applyLocalConfig({ isDark: isDarkBool, enableAi: false })
 
+      if (typeof payload.frostedGlass === 'boolean') {
+        window.__mindMapFrosted = payload.frostedGlass
+      }
       if (payload.theme) currentThemeName = payload.theme
       if (payload.colors) currentThemeColors = payload.colors
       applyHostUITheme(payload.theme, isDarkBool, payload.backgroundColor, payload.colors)
@@ -2403,8 +2453,11 @@
       }
 
       if (currentBackgroundColor) {
-        document.documentElement.style.backgroundColor = currentBackgroundColor
-        document.body.style.backgroundColor = currentBackgroundColor
+        const surfaceBg = window.__mindMapFrosted !== false
+          ? window.toFrostedColorStr(currentBackgroundColor, 0.78)
+          : currentBackgroundColor
+        document.documentElement.style.backgroundColor = 'transparent'
+        document.body.style.backgroundColor = surfaceBg
       }
 
       if (!hasInitedApp) {
@@ -2441,6 +2494,9 @@
           switchMindMapLanguage(payload.language);
         }
 
+        if (typeof payload.frostedGlass === 'boolean') {
+          window.__mindMapFrosted = payload.frostedGlass
+        }
         if (payload.theme) currentThemeName = payload.theme
         if (payload.colors) currentThemeColors = payload.colors
         applyHostUITheme(payload.theme, isDarkBool, payload.backgroundColor, payload.colors)

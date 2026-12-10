@@ -4,7 +4,7 @@ import fsPromises from 'fs/promises'
 import { inflateRawSync } from 'zlib'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { app, BrowserView, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
 import { writeFile } from '../filesystem'
@@ -17,9 +17,10 @@ import {
 } from './theme'
 
 const GEOGEBRA_EXTENSION = '.ggb'
+const VIEW_BORDER_RADIUS = 12
 
 interface GeoGebraDocumentEntry {
-  view: BrowserView
+  view: WebContentsView
   filePath: string
   mode: GeoGebraMode
   loaded: boolean
@@ -44,7 +45,8 @@ const DEFAULT_GEOGEBRA_CONFIGURATION: GeoGebraConfiguration = {
   language: 'zh-CN',
   dark: false,
   theme: 'light',
-  colors: {}
+  colors: {},
+  frostedGlass: true
 }
 
 const normalizeGeoGebraConfiguration = (
@@ -57,7 +59,8 @@ const normalizeGeoGebraConfiguration = (
     Object.entries(configuration?.colors ?? {}).filter(
       ([, value]) => typeof value === 'string' && value.length < 160
     )
-  )
+  ),
+  frostedGlass: configuration?.frostedGlass !== false
 })
 
 
@@ -76,7 +79,7 @@ const applyGeoGebraTheme = async (
   if (css) entry.themeStyleKey = await entry.view.webContents.insertCSS(css)
 
   const palette = computeGeoGebraThemePalette(configuration)
-  void syncGeoGebraGraphics(entry.view.webContents, palette)
+  void syncGeoGebraGraphics(entry.view.webContents, palette, configuration.frostedGlass !== false)
 }
 
 export const isGeoGebraFile = (pathname: string): boolean =>
@@ -169,7 +172,11 @@ const normalizeGeoGebraLanguage = (language: string | undefined): string => {
   return language.replace('_', '-')
 }
 
-const getGeoGebraUrl = (mode: GeoGebraMode, language: string): string => {
+const getGeoGebraUrl = (
+  mode: GeoGebraMode,
+  language: string,
+  frostedGlass = true
+): string => {
   const webapp = findGeoGebraWebapp()
   if (!webapp) {
     throw new Error(
@@ -198,6 +205,7 @@ const getGeoGebraUrl = (mode: GeoGebraMode, language: string): string => {
   url.searchParams.set('lang', normalizeGeoGebraLanguage(language))
   url.searchParams.set('showAppsPicker', 'false')
   url.searchParams.set('enableFileFeatures', 'false')
+  url.searchParams.set('marknoteFrosted', frostedGlass ? '1' : '0')
   if (mode === 'graphing' || mode === 'probability') url.searchParams.set('subApp', mode)
   return url.toString()
 }
@@ -285,6 +293,78 @@ const GEOGEBRA_HOST_LAYOUT_SCRIPT = `
     window.__marknoteDismissGeoGebraAutoSave = dismissRecoverAutoSavedDialog
     dismissRecoverAutoSavedDialog()
 
+    if (window.__ggbFrostedGlass === undefined) {
+      try {
+        window.__ggbFrostedGlass =
+          new URLSearchParams(window.location.search).get('marknoteFrosted') !== '0'
+      } catch {
+        window.__ggbFrostedGlass = true
+      }
+    }
+
+    if (
+      typeof HTMLCanvasElement !== 'undefined' &&
+      HTMLCanvasElement.prototype &&
+      !window.__marknoteGeoGebraWebGLPatched
+    ) {
+      window.__marknoteGeoGebraWebGLPatched = true
+      const wrapWebGLContext = (gl) => {
+        if (!gl || gl.__marknoteClearWrapped) return gl
+        gl.__marknoteClearWrapped = true
+        const origClearColor = gl.clearColor
+        const origClear = gl.clear
+        if (typeof origClearColor === 'function') {
+          gl.clearColor = function (r, g, b, a) {
+            this.__ggbLastClearColor = [r, g, b, a]
+            const fbo =
+              typeof this.getParameter === 'function'
+                ? this.getParameter(this.FRAMEBUFFER_BINDING)
+                : null
+            if (window.__ggbFrostedGlass !== false && fbo === null) {
+              return origClearColor.call(this, 0, 0, 0, 0)
+            }
+            return origClearColor.call(this, r, g, b, a)
+          }
+        }
+        if (typeof origClear === 'function') {
+          gl.clear = function (mask) {
+            const fbo =
+              typeof this.getParameter === 'function'
+                ? this.getParameter(this.FRAMEBUFFER_BINDING)
+                : null
+            if (
+              typeof origClearColor === 'function' &&
+              fbo === null &&
+              (mask & this.COLOR_BUFFER_BIT) !== 0
+            ) {
+              if (window.__ggbFrostedGlass !== false) {
+                origClearColor.call(this, 0, 0, 0, 0)
+              } else if (Array.isArray(this.__ggbLastClearColor)) {
+                origClearColor.apply(this, this.__ggbLastClearColor)
+              }
+            }
+            return origClear.call(this, mask)
+          }
+        }
+        return gl
+      }
+
+      const rawGetContext = HTMLCanvasElement.prototype.getContext
+      HTMLCanvasElement.prototype.getContext = function (type, options) {
+        if (
+          typeof type === 'string' &&
+          (type === 'webgl' || type === 'webgl2' || type === 'experimental-webgl')
+        ) {
+          const nextOpts =
+            options && typeof options === 'object' ? { ...options } : {}
+          nextOpts.alpha = true
+          const gl = rawGetContext.call(this, type, nextOpts)
+          return wrapWebGLContext(gl)
+        }
+        return rawGetContext.apply(this, arguments)
+      }
+    }
+
     if (!window.__marknoteGeoGebraMarginTopPatched) {
       window.__marknoteGeoGebraMarginTopPatched = true
       const rawGetAttribute = Element.prototype.getAttribute
@@ -369,12 +449,33 @@ const GEOGEBRA_HOST_LAYOUT_SCRIPT = `
   })()
 `
 
+const attachView = (win: BrowserWindow, view: WebContentsView): boolean => {
+  const children = win.contentView.children
+  const wasAttached = children.includes(view)
+  if (!wasAttached) {
+    win.contentView.addChildView(view)
+  } else if (children[children.length - 1] !== view) {
+    win.contentView.removeChildView(view)
+    win.contentView.addChildView(view)
+  }
+  try {
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
+  return wasAttached
+}
+
+const detachView = (win: BrowserWindow, view: WebContentsView): void => {
+  if (!win.isDestroyed() && win.contentView.children.includes(view)) {
+    win.contentView.removeChildView(view)
+  }
+}
+
 const createDocumentEntry = (
   win: BrowserWindow,
   filePath: string,
   mode: GeoGebraMode
 ): GeoGebraDocumentEntry => {
-  const view = new BrowserView({
+  const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -383,6 +484,10 @@ const createDocumentEntry = (
       preload: path.join(__dirname, '../preload/index.js')
     }
   })
+  try {
+    view.setBackgroundColor('#00000000')
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
   const entry = { view, filePath, mode, loaded: false }
   getOrCreateWindowEntry(win).documents.set(filePath, entry)
   viewOwners.set(view.webContents.id, { windowId: win.id, filePath })
@@ -406,7 +511,9 @@ const ensureViewLoaded = async (
 ): Promise<void> => {
   if (entry.loaded) return
   entry.loaded = true
-  await entry.view.webContents.loadURL(getGeoGebraUrl(entry.mode, configuration.language))
+  await entry.view.webContents.loadURL(
+    getGeoGebraUrl(entry.mode, configuration.language, configuration.frostedGlass !== false)
+  )
   if (!entry.controlsStyleKey && !entry.view.webContents.isDestroyed()) {
     entry.controlsStyleKey = await entry.view.webContents.insertCSS(`
       html,
@@ -506,14 +613,13 @@ const showGeoGebraView = (win: BrowserWindow, bounds: Rectangle): void => {
   if (!entry) return
   windowEntry.visible = true
   for (const document of windowEntry.documents.values()) {
-    if (document !== entry && win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
+    if (document !== entry) {
+      detachView(win, document.view)
     }
   }
-  const wasAttached = win.getBrowserViews().includes(entry.view)
-  if (!wasAttached) win.addBrowserView(entry.view)
+  const wasAttached = attachView(win, entry.view)
   const normalizedBounds = normalizeBounds(bounds)
-  // BrowserView bounds are relative to Electron's native content area. Clamp
+  // WebContentsView bounds are relative to Electron's native content area. Clamp
   // the renderer-measured editing surface rectangle against the actual native
   // content dimensions so it never overflows the window during resize/restore.
   const [contentWidth, contentHeight] = win.getContentSize()
@@ -552,14 +658,13 @@ const showGeoGebraView = (win: BrowserWindow, bounds: Rectangle): void => {
         .catch(() => undefined)
     }
   }
-  win.setTopBrowserView(entry.view)
 }
 
 const syncGeoGebraViewBounds = (win: BrowserWindow, bounds: Rectangle): void => {
   const windowEntry = views.get(win.id)
   // The renderer component stays mounted to preserve the embedded editor, but
   // its resize observers can still emit stale bounds after a tab switch.
-  // Never let those bounds re-add a hidden native BrowserView.
+  // Never let those bounds re-add a hidden native view.
   if (!windowEntry?.visible) return
   showGeoGebraView(win, bounds)
 }
@@ -569,7 +674,7 @@ export const hideGeoGebraView = (win: BrowserWindow): void => {
   if (!windowEntry) return
   windowEntry.visible = false
   for (const document of windowEntry.documents.values()) {
-    if (win.getBrowserViews().includes(document.view)) win.removeBrowserView(document.view)
+    detachView(win, document.view)
   }
 }
 
@@ -1127,7 +1232,7 @@ const closeDocument = (win: BrowserWindow, filePath: string): void => {
   const normalizedPath = normalizeGeoGebraPath(filePath)
   const entry = windowEntry?.documents.get(normalizedPath)
   if (!windowEntry || !entry) return
-  if (win.getBrowserViews().includes(entry.view)) win.removeBrowserView(entry.view)
+  detachView(win, entry.view)
   viewOwners.delete(entry.view.webContents.id)
   windowEntry.documents.delete(normalizedPath)
   if (windowEntry.activePath === normalizedPath) windowEntry.activePath = null

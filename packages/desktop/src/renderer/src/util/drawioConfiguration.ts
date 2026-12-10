@@ -39,6 +39,7 @@ export const getDrawioConfiguration = (): DrawioConfiguration => {
     language: preferencesStore.language,
     dark: document.body.classList.contains('dark'),
     theme: preferencesStore.theme,
-    colors: readThemeColors()
+    colors: readThemeColors(),
+    frostedGlass: preferencesStore.editorFrostedGlass !== false
   }
 }

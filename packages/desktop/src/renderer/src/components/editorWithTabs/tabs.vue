@@ -464,9 +464,9 @@ defineExpose({
     border: none !important;
     background: transparent !important;
     color: var(--tab-text-color);
-    font-size: 12px;
-    line-height: 28px;
-    height: 28px;
+    font-size: 12.5px;
+    line-height: 30px;
+    height: 30px;
     max-width: 240px;
     display: flex;
     align-items: center;

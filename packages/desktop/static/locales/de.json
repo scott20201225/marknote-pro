@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "Bitte wählen Sie vor dem Import einen Arbeitsbereich in der Seitenleiste aus."
     },
     "toc": {
-      "title": "Inhaltsverzeichnis"
+      "title": "Inhaltsverzeichnis",
+      "rightDynamic": "Dynamische Gliederung rechts",
+      "leftFixed": "Feste Gliederung links"
     },
     "icons": {
       "files": "Dateien",
@@ -2177,5 +2179,16 @@
     "errShaMismatch": "SHA-256-Prüfung fehlgeschlagen für {id}",
     "usageTipTitle": "Bedienungshinweis",
     "usageTipDesc": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Finder / Explorer / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig."
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "Editor-Milchglas: Ein",
+    "editorFrostedGlassDisabled": "Editor-Milchglas: Aus",
+    "untitledHeading": "Ohne Titel",
+    "toggleSideBar": "Seitenleiste umschalten",
+    "previousTab": "Vorheriger Tab",
+    "nextTab": "Nächster Tab"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} Wörter · ca. {mins} Min."
   }
 }

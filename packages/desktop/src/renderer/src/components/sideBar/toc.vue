@@ -100,7 +100,7 @@ const handleClick = (data: { slug?: unknown }): void => {
   list-style: none;
   display: flex;
   flex-direction: column;
-  background: var(--editorBgColor);
+  background: transparent;
   color: var(--editorColor);
 }
 

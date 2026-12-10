@@ -3,7 +3,7 @@ import fsPromises from 'fs/promises'
 import crypto from 'crypto'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { app, BrowserView, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
 import type { DrawioConfiguration } from '../../shared/types/ipc'
@@ -13,8 +13,10 @@ const DRAWIO_EXTENSION = '.drawio'
 const EMPTY_DRAWIO =
   '<mxfile host="MarkNotePro"><diagram id="page-1" name="Page-1"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/></root></mxGraphModel></diagram></mxfile>'
 
+const VIEW_BORDER_RADIUS = 12
+
 interface DrawioDocumentEntry {
-  view: BrowserView
+  view: WebContentsView
   filePath: string
   loaded: boolean
   saveWaiters: Array<{ resolve: () => void; reject: (error: unknown) => void }>
@@ -49,7 +51,8 @@ const normalizeDrawioConfiguration = (
     language: typeof configuration?.language === 'string' ? configuration.language : 'zh-CN',
     dark: configuration?.dark === true,
     theme: typeof configuration?.theme === 'string' ? configuration.theme : 'light',
-    colors
+    colors,
+    frostedGlass: configuration?.frostedGlass !== false
   }
 }
 
@@ -101,13 +104,14 @@ const getDrawioFrameUrl = (configuration: DrawioConfiguration): string => {
   url.searchParams.set('dark', configuration.dark ? '1' : '0')
   url.searchParams.set('marknoteproTheme', configuration.theme)
   url.searchParams.set('marknoteproThemeColors', JSON.stringify(configuration.colors))
+  url.searchParams.set('marknoteproFrosted', configuration.frostedGlass !== false ? '1' : '0')
   return url.toString()
 }
 
 const getHostHtml = (): string => `<!doctype html>
 <html lang="zh-CN"><head><meta charset="UTF-8"><title>Draw.io</title>
-<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;overflow:hidden}body{background:#fff}</style>
-</head><body><iframe id="drawio" title="Draw.io 绘图编辑器"></iframe><script>
+<style>html,body,iframe{width:100%;height:100%;margin:0;border:0;overflow:hidden;background:transparent}</style>
+</head><body><iframe id="drawio" title="Draw.io 绘图编辑器" allowtransparency="true"></iframe><script>
 const frame=document.getElementById('drawio')
 let pendingFrameUrl=null
 let frameReady=false
@@ -116,6 +120,7 @@ const loadFrame=(url)=>{if(typeof url!=='string'||!url)return;frameReady=false;f
 const saveDiagram=async(xml)=>{const payload=window.__marknoteDrawioPayload;if(!payload||typeof xml!=='string')return;await window.electron.ipcRenderer.invoke('mt::drawio::save',xml);payload.xml=xml;postToDrawio({action:'status',messageKey:'allChangesSaved',modified:false});if(pendingFrameUrl){const next=pendingFrameUrl;pendingFrameUrl=null;payload.frameUrl=next;loadFrame(next)}}
 window.electron.ipcRenderer.on('mt::drawio::init',(_event,payload)=>{window.__marknoteDrawioPayload=payload;loadFrame(payload.frameUrl)})
 window.electron.ipcRenderer.on('mt::drawio::configure',(_event,payload)=>{const current=window.__marknoteDrawioPayload;if(!current)return;window.__marknoteDrawioPayload={...current,...payload};if(!frameReady){loadFrame(payload.frameUrl);return}pendingFrameUrl=payload.frameUrl;postToDrawio({action:'invokeAction',actionName:'save'})})
+window.electron.ipcRenderer.on('mt::drawio::frosted',(_event,frosted)=>{postToDrawio({action:'marknotepro-frosted',frosted:Boolean(frosted)})})
 window.electron.ipcRenderer.on('mt::drawio::request-exit',()=>postToDrawio({action:'exit'}))
 window.electron.ipcRenderer.on('mt::drawio::invoke-action',(_event,actionName)=>{if(typeof actionName==='string'&&actionName)postToDrawio({action:'invokeAction',actionName})})
 window.electron.ipcRenderer.on('mt::drawio::request-save',()=>postToDrawio({action:'invokeAction',actionName:'save'}))
@@ -235,7 +240,7 @@ const getOrCreateWindowEntry = (win: BrowserWindow): DrawioWindowEntry => {
     documents: new Map(),
     activePath: null,
     autoSave: true,
-    configuration: { language: 'zh-CN', dark: false, theme: 'light', colors: {} }
+    configuration: { language: 'zh-CN', dark: false, theme: 'light', colors: {}, frostedGlass: true }
   }
   views.set(win.id, entry)
   win.on('closed', () => {
@@ -249,8 +254,27 @@ const getOrCreateWindowEntry = (win: BrowserWindow): DrawioWindowEntry => {
   return entry
 }
 
+const attachView = (win: BrowserWindow, view: WebContentsView): void => {
+  const children = win.contentView.children
+  if (!children.includes(view)) {
+    win.contentView.addChildView(view)
+  } else if (children[children.length - 1] !== view) {
+    win.contentView.removeChildView(view)
+    win.contentView.addChildView(view)
+  }
+  try {
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
+}
+
+const detachView = (win: BrowserWindow, view: WebContentsView): void => {
+  if (!win.isDestroyed() && win.contentView.children.includes(view)) {
+    win.contentView.removeChildView(view)
+  }
+}
+
 const createDocumentEntry = (win: BrowserWindow, filePath: string): DrawioDocumentEntry => {
-  const view = new BrowserView({
+  const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -259,6 +283,10 @@ const createDocumentEntry = (win: BrowserWindow, filePath: string): DrawioDocume
       preload: path.join(__dirname, '../preload/index.js')
     }
   })
+  try {
+    view.setBackgroundColor('#00000000')
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
   const entry: DrawioDocumentEntry = { view, filePath, loaded: false, saveWaiters: [] }
   getOrCreateWindowEntry(win).documents.set(filePath, entry)
   viewOwners.set(view.webContents.id, { windowId: win.id, filePath })
@@ -289,25 +317,20 @@ const showDrawioView = (win: BrowserWindow, bounds: Rectangle): void => {
   const entry = getActiveDocument(win)
   if (!windowEntry || !entry) return
   for (const document of windowEntry.documents.values()) {
-    if (document !== entry && win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
-    }
+    if (document !== entry) detachView(win, document.view)
   }
-  if (!win.getBrowserViews().includes(entry.view)) win.addBrowserView(entry.view)
+  attachView(win, entry.view)
   entry.view.setBounds(normalizeBounds(bounds))
-  win.setTopBrowserView(entry.view)
 }
 
 export const hideDrawioView = (win: BrowserWindow, closeTab = false): void => {
   const windowEntry = views.get(win.id)
   const entry = getActiveDocument(win)
   if (!windowEntry || !entry) return
-  // All Drawio views may remain attached while switching between Drawio tabs,
-  // so remove every view only when the editor switches back to Markdown.
   for (const document of windowEntry.documents.values()) {
-    if (win.getBrowserViews().includes(document.view)) win.removeBrowserView(document.view)
+    detachView(win, document.view)
   }
-  // Tab changes only hide the BrowserView. The explicit Draw.io "Exit"
+  // Tab changes only hide the view. The explicit Draw.io "Exit"
   // action is the sole caller that also closes the renderer tab.
   if (closeTab) win.webContents.send('mt::drawio::closed', { filePath: entry.filePath })
 }
@@ -407,10 +430,15 @@ const closeDrawioDocument = (win: BrowserWindow, filePath: string): void => {
   const normalizedPath = normalizeDrawioPath(filePath)
   const entry = windowEntry?.documents.get(normalizedPath)
   if (!windowEntry || !entry) return
-  if (win.getBrowserViews().includes(entry.view)) win.removeBrowserView(entry.view)
+  detachView(win, entry.view)
   viewOwners.delete(entry.view.webContents.id)
   windowEntry.documents.delete(normalizedPath)
   if (windowEntry.activePath === normalizedPath) windowEntry.activePath = null
+  if (!entry.view.webContents.isDestroyed()) {
+    try {
+      entry.view.webContents.close()
+    } catch {}
+  }
 }
 
 export const openDrawioFile = async (
@@ -478,15 +506,24 @@ export const registerDrawioHandlers = (): void => {
   ipcMain.handle('mt::drawio::configure', (event, configuration: DrawioConfiguration) => {
     const owner = BrowserWindow.fromWebContents(event.sender)
     if (!owner) return
-    // Cache the renderer's current preferences even before the first Drawio
-    // BrowserView exists. File-menu and restored-tab opens can then build their
-    // first frame URL from the real MarkNotePro settings.
     const entry = getOrCreateWindowEntry(owner)
-    entry.configuration = normalizeDrawioConfiguration(configuration)
+    const prev = entry.configuration
+    const next = normalizeDrawioConfiguration(configuration)
+    entry.configuration = next
+    const onlyFrostedChanged =
+      prev.language === next.language &&
+      prev.dark === next.dark &&
+      prev.theme === next.theme &&
+      JSON.stringify(prev.colors) === JSON.stringify(next.colors) &&
+      prev.frostedGlass !== next.frostedGlass
     for (const document of entry.documents.values()) {
-      document.view.webContents.send('mt::drawio::configure', {
-        frameUrl: getDrawioFrameUrl(entry.configuration)
-      })
+      if (onlyFrostedChanged) {
+        document.view.webContents.send('mt::drawio::frosted', next.frostedGlass !== false)
+      } else {
+        document.view.webContents.send('mt::drawio::configure', {
+          frameUrl: getDrawioFrameUrl(entry.configuration)
+        })
+      }
     }
   })
   ipcMain.handle(

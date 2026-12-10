@@ -2,7 +2,7 @@ import fs from 'fs-extra'
 import fsPromises from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { app, BrowserView, BrowserWindow, dialog, ipcMain, nativeTheme } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, nativeTheme, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
 import { onInternalChannel } from '../utils/internalIpc'
@@ -11,9 +11,10 @@ import type { IUserPreferences } from '../../shared/types/preferences'
 import type { PdfConfiguration } from '../../shared/types/ipc'
 
 const PDF_EXTENSION = '.pdf'
+const VIEW_BORDER_RADIUS = 12
 
 interface PdfDocumentEntry {
-  view: BrowserView
+  view: WebContentsView
   filePath: string
   loaded: boolean
   lastBounds?: Rectangle
@@ -140,13 +141,34 @@ const getOrCreateWindowEntry = (win: BrowserWindow): PdfWindowEntry => {
   return entry
 }
 
+const attachView = (win: BrowserWindow, view: WebContentsView): boolean => {
+  const children = win.contentView.children
+  const wasAttached = children.includes(view)
+  if (!wasAttached) {
+    win.contentView.addChildView(view)
+  } else if (children[children.length - 1] !== view) {
+    win.contentView.removeChildView(view)
+    win.contentView.addChildView(view)
+  }
+  try {
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
+  return wasAttached
+}
+
+const detachView = (win: BrowserWindow, view: WebContentsView): void => {
+  if (!win.isDestroyed() && win.contentView.children.includes(view)) {
+    win.contentView.removeChildView(view)
+  }
+}
+
 const createDocumentEntry = (
   win: BrowserWindow,
   filePath: string,
   _configuration?: PdfConfiguration
 ): PdfDocumentEntry => {
   const windowEntry = getOrCreateWindowEntry(win)
-  const view = new BrowserView({
+  const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -155,6 +177,10 @@ const createDocumentEntry = (
       preload: path.join(__dirname, '../preload/index.js')
     }
   })
+  try {
+    view.setBackgroundColor('#00000000')
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
 
   const entry: PdfDocumentEntry = {
     view,
@@ -194,7 +220,8 @@ const ensureViewLoaded = async (
       dark: config.dark,
       theme: config.theme,
       colors: config.colors,
-      language: config.language
+      language: config.language,
+      frostedGlass: config.frostedGlass !== false
     })
     return
   }
@@ -214,6 +241,7 @@ const ensureViewLoaded = async (
   viewerUrl.searchParams.set('dark', config.dark ? '1' : '0')
   viewerUrl.searchParams.set('theme', config.theme || 'light')
   viewerUrl.searchParams.set('colors', JSON.stringify(config.colors || {}))
+  viewerUrl.searchParams.set('frosted', config.frostedGlass !== false ? '1' : '0')
   viewerUrl.hash = `locale=${encodeURIComponent(lang)}`
 
   entry.view.webContents.once('did-finish-load', () => {
@@ -221,7 +249,8 @@ const ensureViewLoaded = async (
       dark: config.dark,
       theme: config.theme,
       colors: config.colors,
-      language: lang
+      language: lang,
+      frostedGlass: config.frostedGlass !== false
     })
   })
 
@@ -242,13 +271,12 @@ export const showPdfView = (win: BrowserWindow, bounds: Rectangle): void => {
 
   windowEntry.visible = true
   for (const document of windowEntry.documents.values()) {
-    if (document !== entry && win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
+    if (document !== entry) {
+      detachView(win, document.view)
     }
   }
 
-  const wasAttached = win.getBrowserViews().includes(entry.view)
-  if (!wasAttached) win.addBrowserView(entry.view)
+  const wasAttached = attachView(win, entry.view)
 
   const normalizedBounds = normalizeBounds(bounds)
   const [contentWidth, contentHeight] = win.getContentSize()
@@ -275,7 +303,6 @@ export const showPdfView = (win: BrowserWindow, bounds: Rectangle): void => {
     entry.lastBounds = boundedBounds
     entry.view.setBounds(boundedBounds)
   }
-  win.setTopBrowserView(entry.view)
 }
 
 export const syncPdfViewBounds = (win: BrowserWindow, bounds: Rectangle): void => {
@@ -288,9 +315,7 @@ export const hidePdfView = (win: BrowserWindow): void => {
   const windowEntry = views.get(win.id)
   if (windowEntry) windowEntry.visible = false
   for (const document of windowEntry?.documents.values() ?? []) {
-    if (win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
-    }
+    detachView(win, document.view)
   }
 }
 
@@ -461,9 +486,7 @@ export const closePdfFile = (win: BrowserWindow, filePath: string): void => {
   const entry = windowEntry.documents.get(filePath)
   if (entry) {
     viewOwners.delete(entry.view.webContents.id)
-    if (win.getBrowserViews().includes(entry.view)) {
-      win.removeBrowserView(entry.view)
-    }
+    detachView(win, entry.view)
     if (!entry.view.webContents.isDestroyed()) {
       try {
         entry.view.webContents.close()
@@ -522,7 +545,8 @@ export const initPdfIpc = (): void => {
           dark: windowEntry.configuration.dark,
           theme: windowEntry.configuration.theme,
           colors: windowEntry.configuration.colors,
-          language: windowEntry.configuration.language
+          language: windowEntry.configuration.language,
+          frostedGlass: windowEntry.configuration.frostedGlass !== false
         })
       }
     }
@@ -593,7 +617,8 @@ export const initPdfIpc = (): void => {
         dark: config.dark,
         theme: config.theme,
         colors: config.colors,
-        language: config.language
+        language: config.language,
+        frostedGlass: config.frostedGlass !== false
       })
     }
   })

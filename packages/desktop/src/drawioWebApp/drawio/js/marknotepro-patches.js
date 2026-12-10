@@ -71,7 +71,16 @@
 		};
 	}
 
+	var currentFrosted = (typeof urlParams === 'undefined' || urlParams.marknoteproFrosted !== '0');
+	var latestGraph = null;
+
+	function toRgbaColor(rgb, alpha) {
+		if (alpha >= 0.999) return toHexColor(rgb);
+		return 'rgba(' + clampChannel(rgb.r) + ',' + clampChannel(rgb.g) + ',' + clampChannel(rgb.b) + ',' + alpha + ')';
+	}
+
 	function applyMarkNoteProTheme(graph) {
+		if (graph != null) latestGraph = graph;
 		var colors = getMarkNoteProThemeColors();
 		if (colors == null) return;
 
@@ -92,11 +101,17 @@
 
 		var workspaceRgb = parseRgbColor(workspace, isDark ? { r: 30, g: 30, b: 34 } : { r: 255, g: 255, b: 255 });
 		var panelRgb = parseRgbColor(panel, isDark ? { r: 24, g: 24, b: 28 } : { r: 241, g: 243, b: 244 });
+		var toolbarRgb = parseRgbColor(toolbar, panelRgb);
 		var textRgb = parseRgbColor(text, isDark ? { r: 220, g: 223, b: 230 } : { r: 63, g: 63, b: 63 });
 		var borderRgb = parseRgbColor(border, mixRgbColor(workspaceRgb, textRgb, isDark ? 0.22 : 0.16));
 
 		var pageBgHex = toHexColor(workspaceRgb);
 		var surroundBgHex = toHexColor(panelRgb);
+		var pageBgCss = currentFrosted ? toRgbaColor(workspaceRgb, 0.78) : pageBgHex;
+		var pageLayerCss = currentFrosted ? toRgbaColor(workspaceRgb, 0.22) : pageBgHex;
+		var surroundBgCss = currentFrosted ? toRgbaColor(panelRgb, 0.74) : surroundBgHex;
+		var panelCss = currentFrosted ? toRgbaColor(panelRgb, 0.76) : panel;
+		var toolbarCss = currentFrosted ? toRgbaColor(toolbarRgb, 0.72) : toolbar;
 		var pageBorderHex = toHexColor(borderRgb);
 		var gridHex = toHexColor(
 			mixRgbColor(
@@ -117,11 +132,13 @@
 		// Draw.io resolves its UI through light-dark() pairs. Both values receive
 		// the MarkNotePro palette; the regular dark-mode flag still controls its
 		// dark-specific icons, grid behaviour and dialog variants.
-		style.textContent = ':root{' +
-			'--ge-panel-color:' + panel + ';--ge-dark-panel-color:' + panel + ';' +
-			'--toolbar-color:' + toolbar + ';--dark-toolbar-color:' + toolbar + ';' +
-			'--workspace-color:' + surroundBgHex + ';--dark-workspace-color:' + surroundBgHex + ';' +
-			'--dark-color:' + pageBgHex + ';--ge-dark-color:' + pageBgHex + ';' +
+		style.textContent =
+			'html,body,body.geEditor{background:transparent !important;}' +
+			':root{' +
+			'--ge-panel-color:' + panelCss + ';--ge-dark-panel-color:' + panelCss + ';' +
+			'--toolbar-color:' + toolbarCss + ';--dark-toolbar-color:' + toolbarCss + ';' +
+			'--workspace-color:' + surroundBgCss + ';--dark-workspace-color:' + surroundBgCss + ';' +
+			'--dark-color:' + pageBgCss + ';--ge-dark-color:' + pageBgCss + ';' +
 			'--dialog-color:' + dialog + ';--dark-dialog-color:' + dialog + ';' +
 			'--field-color:' + field + ';--dark-field-color:' + field + ';' +
 			'--card-color:' + toolbar + ';--dark-card-color:' + toolbar + ';' +
@@ -141,9 +158,10 @@
 			'--accent-text-color:' + accent + ';--dark-accent-text-color:' + accent + ';' +
 			'--focus-color:' + accent + ';--dark-focus-color:' + accent + ';' +
 		'}' +
-		'.geDiagramContainer{background-color:' + surroundBgHex + ' !important;}' +
-		'.geBackgroundPage{border-color:' + pageBorderHex + ' !important;box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;}' +
-		'.geRuler{background:' + pageBgHex + ' !important;}';
+		'.geDiagramContainer{background-color:' + surroundBgCss + ' !important;}' +
+		'.geBackgroundPage{border-color:' + pageBorderHex + ' !important;background-color:' + pageLayerCss + ' !important;box-shadow:0 2px 10px rgba(0,0,0,0.18) !important;}' +
+		'.geRuler{background:' + panelCss + ' !important;}' +
+		'.geToolbarContainer,.geSidebarContainer,.geFormatContainer,.geTabContainer{background-color:' + panelCss + ' !important;}';
 
 		var lightDarkPageBg = 'light-dark(' + pageBgHex + ', ' + pageBgHex + ')';
 		var lightDarkPageBorder = 'light-dark(' + pageBorderHex + ', ' + pageBorderHex + ')';
@@ -627,4 +645,14 @@
 	}
 
 	applyPatches();
+	window.addEventListener('message', function (event) {
+		var message = event && event.data;
+		if (typeof message === 'string') {
+			try { message = JSON.parse(message); } catch (e) { return; }
+		}
+		if (message && message.action === 'marknotepro-frosted') {
+			currentFrosted = message.frosted !== false;
+			applyMarkNoteProTheme(latestGraph);
+		}
+	});
 })();

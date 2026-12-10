@@ -449,21 +449,151 @@ export const computeGeoGebraThemePalette = (
  * Builds the comprehensive stylesheet to inject into GeoGebra's web view.
  * Covers all UI component layers with design tokens.
  */
+const toFrostedColor = (colorStr: string, alpha: number): string => {
+  if (alpha >= 0.999) return colorStr
+  const parsed = parseColor(colorStr)
+  if (!parsed) return colorStr
+  return `rgba(${parsed.r}, ${parsed.g}, ${parsed.b}, ${alpha})`
+}
+
 export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): string => {
+  const isFrosted = configuration.frostedGlass !== false
+  const palette = computeGeoGebraThemePalette(configuration)
+  const surfaceCss = isFrosted ? toFrostedColor(palette.surface, 0.78) : palette.surface
+  const canvasBgCss = isFrosted ? 'transparent' : palette.canvasBg
+  const panelCss = isFrosted ? toFrostedColor(palette.panel, 0.78) : palette.panel
+  const panelLayerCss = isFrosted ? toFrostedColor(palette.panel, 0.18) : palette.panel
+  const transparentOrSurface = isFrosted ? 'transparent' : 'var(--ggb-theme-surface)'
+  const fadeLayer = isFrosted ? 'none' : undefined
+
   // Baseline fidelity: for default 'light' theme, leave stock GeoGebra CSS untouched
+  // except for translucent frosted surfaces when frosted glass is enabled.
   if (!configuration.dark && configuration.theme === 'light') {
-    return ''
+    if (!isFrosted) return ''
+    return `
+      html {
+        background-color: transparent !important;
+      }
+
+      body,
+      body.application {
+        background-color: ${surfaceCss} !important;
+      }
+
+      .GeoGebraFrame,
+      .GeoGebraFrame .gwt-SplitLayoutPanel.neutral-0,
+      .GeoGebraFrame .main,
+      .GeoGebraFrame .dockPanel,
+      .GeoGebraFrame .dockPanelParent,
+      .GeoGebraFrame .euclidianViewPanel,
+      .GeoGebraFrame .EuclidianPanel,
+      .GeoGebraFrame .EuclidianPanel3D,
+      .GeoGebraFrame .euclidianView,
+      .GeoGebraFrame .euclidianView3D,
+      .GeoGebraFrame .EuclidianView3D,
+      .GeoGebraFrame .euclidianView2,
+      .GeoGebraFrame .EuclidianPanel2,
+      .GeoGebraFrame .algebraView,
+      .GeoGebraFrame .toolbar,
+      .GeoGebraFrame .toolbar .header,
+      .GeoGebraFrame .header,
+      .GeoGebraFrame .header .contents,
+      .GeoGebraFrame .header .center,
+      .GeoGebraFrame .euclidianViewPanel canvas:not(.overlayGraphics),
+      .GeoGebraFrame .EuclidianPanel canvas:not(.overlayGraphics),
+      .GeoGebraFrame .EuclidianPanel3D canvas:not(.overlayGraphics),
+      .GeoGebraFrame .euclidianView canvas:not(.overlayGraphics),
+      .GeoGebraFrame .euclidianView3D canvas:not(.overlayGraphics),
+      .GeoGebraFrame .EuclidianView3D canvas:not(.overlayGraphics),
+      .GeoGebraFrame .euclidianView2 canvas:not(.overlayGraphics),
+      .GeoGebraFrame .EuclidianPanel2 canvas:not(.overlayGraphics) {
+        background-color: transparent !important;
+      }
+
+      .GeoGebraFrame .header-open-landscape,
+      .GeoGebraFrame .header-close-landscape,
+      .GeoGebraFrame .header-open-portrait,
+      .GeoGebraFrame .header-close-portrait,
+      .GeoGebraFrame .algebraPanel,
+      .GeoGebraFrame .toolsPanel,
+      .GeoGebraFrame .tvTable .values thead th,
+      .GeoGebraFrame .tvTable .values thead th.emptyColumn,
+      .GeoGebraFrame .spreadsheetStyleBar,
+      .GeoGebraFrame .geogebraweb-table-spreadsheet td.SVheader,
+      .GeoGebraFrame .geogebraweb-table-spreadsheet.upperCorner td,
+      .GeoGebraFrame .geogebraweb-table-spreadsheet-lowerLeftCorner,
+      .GeoGebraFrame .cas_header,
+      .GeoGebraFrame .panelScientificDefaults > div {
+        background-color: ${panelLayerCss} !important;
+      }
+
+      .GeoGebraFrame .panelScientificDefaults > div {
+        background: ${panelLayerCss} !important;
+      }
+
+      .GeoGebraFrame .tableViewParent,
+      .GeoGebraFrame .tableViewMain,
+      .GeoGebraFrame .tvTable,
+      .GeoGebraFrame .tvTable .mainScrollPanel,
+      .GeoGebraFrame .tvTable .outerScrollPanel,
+      .GeoGebraFrame .tvTable .valueScroller,
+      .GeoGebraFrame .tvTable .values,
+      .GeoGebraFrame .spreadsheetStyleBarParent,
+      .GeoGebraFrame .spreadsheetPanel,
+      .GeoGebraFrame .SpreadsheetWrapView,
+      .GeoGebraFrame .geogebraweb-table-spreadsheet,
+      .GeoGebraFrame .geogebraweb-table-spreadsheet td,
+      .GeoGebraFrame .probabilityTab,
+      .GeoGebraFrame .probabilityTab .tabPanel,
+      .GeoGebraFrame .probabilityTab .panelContainer,
+      .GeoGebraFrame .probabilityTab .PlotPanelPlus,
+      .GeoGebraFrame .probCalcPlotPanel,
+      .GeoGebraFrame .distributionPanel,
+      .GeoGebraFrame .distributionPanel .parameterHolder,
+      .GeoGebraFrame .distributionPanel .probabilityResultRow,
+      .GeoGebraFrame .probCalcPanel,
+      .GeoGebraFrame .casView,
+      .GeoGebraFrame .casView table,
+      .GeoGebraFrame .CAS-table,
+      .GeoGebraFrame .CAS-table > tbody > tr > td,
+      .GeoGebraFrame .CAS_inputPanel,
+      .GeoGebraFrame .CAS_outputPanel,
+      .GeoGebraFrame .PlotPanelPlus canvas,
+      .GeoGebraFrame .probabilityTab .PlotPanelPlus canvas,
+      .GeoGebraFrame .probCalcPlotPanel canvas,
+      .GeoGebraFrame .tab.scientific,
+      .GeoGebraFrame .panelScientificDefaults,
+      .GeoGebraFrame .algebraPanelScientific,
+      .GeoGebraFrame .algebraPanelScientificSmallScreen,
+      .GeoGebraFrame .undoRedoSettingsPanelScientific {
+        background-color: transparent !important;
+      }
+
+      .GeoGebraFrame .tvTable .shaded:after,
+      .GeoGebraFrame .scientific.tvTable .shaded:after {
+        background: none !important;
+      }
+    `
   }
 
-  const palette = computeGeoGebraThemePalette(configuration)
-
   return `
+    html {
+      background-color: transparent !important;
+    }
+
+    body,
+    body.application {
+      background-color: var(--ggb-theme-surface) !important;
+    }
+
+    :root,
     .GeoGebraFrame {
       /* Comprehensive Design Tokens */
-      --ggb-theme-surface: ${palette.surface};
-      --ggb-theme-canvas-bg: ${palette.canvasBg};
-      --ggb-theme-panel: ${palette.panel};
-      --ggb-theme-header: ${palette.headerBg};
+      --ggb-theme-surface: ${surfaceCss};
+      --ggb-theme-canvas-bg: ${canvasBgCss};
+      --ggb-theme-panel: ${panelCss};
+      --ggb-theme-panel-layer: ${panelLayerCss};
+      --ggb-theme-header: ${panelCss};
       --ggb-theme-header-color: ${palette.headerColor};
       --ggb-theme-elevated: ${palette.elevated};
       --ggb-theme-input: ${palette.inputBg};
@@ -591,13 +721,16 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .gwt-SplitLayoutPanel.neutral-0,
     .GeoGebraFrame .main,
     .GeoGebraFrame .dockPanel,
+    .GeoGebraFrame .dockPanelParent,
     .GeoGebraFrame .euclidianViewPanel,
     .GeoGebraFrame .EuclidianPanel,
     .GeoGebraFrame .EuclidianPanel3D,
     .GeoGebraFrame .euclidianView,
     .GeoGebraFrame .euclidianView3D,
-    .GeoGebraFrame .EuclidianView3D {
-      background-color: var(--ggb-theme-surface) !important;
+    .GeoGebraFrame .EuclidianView3D,
+    .GeoGebraFrame .euclidianView2,
+    .GeoGebraFrame .EuclidianPanel2 {
+      background-color: transparent !important;
       color: var(--ggb-theme-text) !important;
     }
 
@@ -1065,13 +1198,17 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .toolbar,
     .GeoGebraFrame .toolbar .header,
     .GeoGebraFrame .header,
+    .GeoGebraFrame .header .contents,
+    .GeoGebraFrame .header .center {
+      background-color: transparent !important;
+      color: var(--ggb-theme-text) !important;
+    }
+
     .GeoGebraFrame .header-open-landscape,
     .GeoGebraFrame .header-close-landscape,
     .GeoGebraFrame .header-open-portrait,
-    .GeoGebraFrame .header-close-portrait,
-    .GeoGebraFrame .header .contents,
-    .GeoGebraFrame .header .center {
-      background-color: var(--ggb-theme-panel) !important;
+    .GeoGebraFrame .header-close-portrait {
+      background-color: var(--ggb-theme-panel-layer) !important;
       color: var(--ggb-theme-text) !important;
     }
 
@@ -1136,12 +1273,17 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     }
 
     /* 工具面板整体与分类标题 (Tools Panel) */
-    .GeoGebraFrame .toolsPanel,
+    .GeoGebraFrame .toolsPanel {
+      background-color: var(--ggb-theme-panel-layer) !important;
+      color: var(--ggb-theme-text) !important;
+      border-color: var(--ggb-theme-border-subtle) !important;
+    }
+
     .GeoGebraFrame .toolsPanel .categoryPanel,
     .GeoGebraFrame .toolPanel,
     .GeoGebraFrame .toolBPanel,
     .GeoGebraFrame .toolbarPanel {
-      background-color: var(--ggb-theme-panel) !important;
+      background-color: transparent !important;
       color: var(--ggb-theme-text) !important;
       border-color: var(--ggb-theme-border-subtle) !important;
     }
@@ -1233,9 +1375,12 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     }
 
     /* 代数区表达式列表项与边框 (Algebra View Rows & Borders) */
-    .GeoGebraFrame .algebraView,
     .GeoGebraFrame .algebraPanel {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: var(--ggb-theme-panel-layer) !important;
+    }
+
+    .GeoGebraFrame .algebraView {
+      background-color: transparent !important;
     }
 
     .GeoGebraFrame .avItem,
@@ -1243,7 +1388,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .newRadioButtonTreeItemParent {
       border-top: 1px solid var(--ggb-theme-border-subtle) !important;
       border-bottom: 1px solid var(--ggb-theme-border-subtle) !important;
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: transparent !important;
       transition: background-color 150ms ease !important;
     }
 
@@ -1555,7 +1700,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .tvTable .outerScrollPanel,
     .GeoGebraFrame .tvTable .valueScroller,
     .GeoGebraFrame .tvTable .values {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
     }
 
@@ -1577,7 +1722,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     /* 数值表表头 (Sticky Header: 如 x 及函数列标题与菜单按钮) */
     .GeoGebraFrame .tvTable .values thead th,
     .GeoGebraFrame .tvTable .values thead th.emptyColumn {
-      background-color: var(--ggb-theme-panel) !important;
+      background-color: var(--ggb-theme-panel-layer) !important;
       border: 1px solid var(--ggb-theme-border) !important;
       color: var(--ggb-theme-text) !important;
     }
@@ -1632,23 +1777,31 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
 
     /* 表格遮罩渐变：使用主题背景色淡出，彻底清除硬编码白色渐变 */
     .GeoGebraFrame .tvTable .shaded:after {
-      background: linear-gradient(to left, var(--ggb-theme-surface) 70px, transparent 120px),
-                  linear-gradient(to top, var(--ggb-theme-surface) 20px, transparent 52px) !important;
+      background: ${
+        fadeLayer ??
+        'linear-gradient(to left, var(--ggb-theme-surface) 70px, transparent 120px), linear-gradient(to top, var(--ggb-theme-surface) 20px, transparent 52px)'
+      } !important;
     }
 
     /* 科学计算器下的表格没有右侧占位空列，原生样式仅保留底部纵向淡出，不能叠加右侧横向遮罩否则会遮挡最右侧 g(x) 列内容与边框 */
     .GeoGebraFrame .scientific.tvTable .shaded:after {
-      background: linear-gradient(to top, var(--ggb-theme-surface) 20px, transparent 52px) !important;
+      background: ${
+        fadeLayer ??
+        'linear-gradient(to top, var(--ggb-theme-surface) 20px, transparent 52px)'
+      } !important;
     }
 
     /* =========================================================================
        6.2 电子表格视图 (Spreadsheet View: Canvas & HTML Grid & StyleBar)
        ========================================================================= */
     /* 电子表格工具条 (Spreadsheet Style Bar) */
-    .GeoGebraFrame .spreadsheetStyleBarParent,
+    .GeoGebraFrame .spreadsheetStyleBarParent {
+      background-color: transparent !important;
+    }
+
     .GeoGebraFrame .spreadsheetStyleBar,
     .GeoGebraFrame .toolPanelHeading .spreadsheetStyleBar {
-      background-color: var(--ggb-theme-panel) !important;
+      background-color: var(--ggb-theme-panel-layer) !important;
       border-bottom: 1px solid var(--ggb-theme-border-subtle) !important;
     }
 
@@ -1671,23 +1824,23 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     /* 电子表格面板容器与滚动覆盖层 */
     .GeoGebraFrame .spreadsheetPanel,
     .GeoGebraFrame .SpreadsheetWrapView {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
     }
 
     .GeoGebraFrame .spreadsheetScrollOverlay {
-      scrollbar-color: var(--ggb-theme-border) var(--ggb-theme-surface) !important;
+      scrollbar-color: var(--ggb-theme-border) transparent !important;
     }
 
     .GeoGebraFrame .spreadsheetScrollOverlay::-webkit-scrollbar {
       width: 8px !important;
       height: 8px !important;
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: transparent !important;
     }
 
     .GeoGebraFrame .spreadsheetScrollOverlay::-webkit-scrollbar-track,
     .GeoGebraFrame .spreadsheetScrollOverlay::-webkit-scrollbar-corner {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: transparent !important;
     }
 
     .GeoGebraFrame .spreadsheetScrollOverlay::-webkit-scrollbar-thumb {
@@ -1704,12 +1857,12 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
 
     /* HTML 表格模式电子表格 (Classic Grid) */
     .GeoGebraFrame .geogebraweb-table-spreadsheet {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
     }
 
     .GeoGebraFrame .geogebraweb-table-spreadsheet td {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       border-right: 1px solid var(--ggb-theme-border-subtle) !important;
       border-bottom: 1px solid var(--ggb-theme-border-subtle) !important;
       color: var(--ggb-theme-text) !important;
@@ -1718,7 +1871,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .geogebraweb-table-spreadsheet td.SVheader,
     .GeoGebraFrame .geogebraweb-table-spreadsheet.upperCorner td,
     .GeoGebraFrame .geogebraweb-table-spreadsheet-lowerLeftCorner {
-      background-color: var(--ggb-theme-panel) !important;
+      background-color: var(--ggb-theme-panel-layer) !important;
       border-color: var(--ggb-theme-border-subtle) !important;
       color: var(--ggb-theme-text) !important;
     }
@@ -1751,11 +1904,12 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .probabilityTab .tabPanel,
     .GeoGebraFrame .probabilityTab .panelContainer,
     .GeoGebraFrame .probabilityTab .PlotPanelPlus,
+    .GeoGebraFrame .probCalcPlotPanel,
     .GeoGebraFrame .distributionPanel,
     .GeoGebraFrame .distributionPanel .parameterHolder,
     .GeoGebraFrame .distributionPanel .probabilityResultRow,
     .GeoGebraFrame .probCalcPanel {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
     }
 
@@ -1801,17 +1955,18 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
        ========================================================================= */
     .GeoGebraFrame .tab.scientific,
     .GeoGebraFrame .panelScientificDefaults,
-    .GeoGebraFrame .panelScientificDefaults > div,
     .GeoGebraFrame .algebraPanelScientific,
     .GeoGebraFrame .algebraPanelScientificSmallScreen,
     .GeoGebraFrame .undoRedoSettingsPanelScientific {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
     }
 
     .GeoGebraFrame .panelScientificDefaults > div {
-      background: var(--ggb-theme-surface) !important;
-      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3) !important;
+      background: ${isFrosted ? 'var(--ggb-theme-panel-layer)' : 'var(--ggb-theme-surface)'} !important;
+      color: var(--ggb-theme-text) !important;
+      ${isFrosted ? 'border: 1px solid var(--ggb-theme-border-subtle) !important;' : ''}
+      box-shadow: 0 4px 16px rgba(0, 0, 0, ${isFrosted ? 0.16 : 0.3}) !important;
     }
 
     .GeoGebraFrame .undoRedoSettingsPanelScientific .gwt-Button,
@@ -1833,13 +1988,13 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .CAS-table > tbody > tr > td,
     .GeoGebraFrame .CAS_inputPanel,
     .GeoGebraFrame .CAS_outputPanel {
-      background-color: var(--ggb-theme-surface) !important;
+      background-color: ${transparentOrSurface} !important;
       color: var(--ggb-theme-text) !important;
       border-color: var(--ggb-theme-border) !important;
     }
 
     .GeoGebraFrame .cas_header {
-      background-color: var(--ggb-theme-panel) !important;
+      background-color: var(--ggb-theme-panel-layer) !important;
       color: var(--ggb-theme-text-muted) !important;
       border-color: var(--ggb-theme-border) !important;
     }
@@ -2111,6 +2266,7 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
     .GeoGebraFrame .PlotPanelPlus canvas,
     .GeoGebraFrame .probabilityTab .PlotPanelPlus canvas,
     .GeoGebraFrame .probCalcPlotPanel canvas {
+      background-color: transparent !important;
       filter: invert(0.88) hue-rotate(180deg) brightness(0.95) contrast(0.95) !important;
     }
 
@@ -2162,13 +2318,16 @@ export const buildGeoGebraThemeCss = (configuration: GeoGebraConfiguration): str
  */
 export const syncGeoGebraGraphics = async (
   webContents: WebContents,
-  palette: GeoGebraThemePalette
+  palette: GeoGebraThemePalette,
+  frostedGlass = true
 ): Promise<void> => {
   if (webContents.isDestroyed()) return
   try {
     await webContents.executeJavaScript(`
       (() => {
+        window.__ggbFrostedGlass = ${frostedGlass ? 'true' : 'false'};
         window.__ggbDarkTheme = ${palette.isDark};
+        window.__ggbCanvasBg = ${JSON.stringify(palette.canvasBg)};
         window.__ggbThemePalette = ${JSON.stringify({
           surface: palette.surface,
           panel: palette.panel,
@@ -2189,6 +2348,7 @@ export const syncGeoGebraGraphics = async (
         if (!window.__ggbFillRectHooked) {
           window.__ggbFillRectHooked = true;
           const origFillRect = CanvasRenderingContext2D.prototype.fillRect;
+          const origDrawImage = CanvasRenderingContext2D.prototype.drawImage;
           const origStroke = CanvasRenderingContext2D.prototype.stroke;
           const origFillText = CanvasRenderingContext2D.prototype.fillText;
           const origFill = CanvasRenderingContext2D.prototype.fill;
@@ -2209,10 +2369,12 @@ export const syncGeoGebraGraphics = async (
               fs === 'rgba(255,255,255,1)' ||
               fs === 'rgba(255,255,255,1.0)'
             ) {
-              return p.surface;
+              return window.__ggbFrostedGlass ? '__CLEAR__' : p.surface;
             }
             if (fs === '#f3f2f7' || fs === 'rgb(243,242,247)' || fs === 'rgba(243,242,247,1)') {
-              return p.panel;
+              return window.__ggbFrostedGlass
+                ? (window.__ggbDarkTheme ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.04)')
+                : p.panel;
             }
             if (fs === '#e6e6eb' || fs === 'rgb(230,230,235)' || fs === 'rgba(230,230,235,1)') {
               return p.hoverStrong;
@@ -2306,6 +2468,9 @@ export const syncGeoGebraGraphics = async (
                 if (isSpreadsheetCanvas(el) && window.__ggbThemePalette) {
                   const fs = normalizeStyle(this.fillStyle);
                   const mapped = mapSpreadsheetFillRectColor(fs, window.__ggbThemePalette);
+                  if (mapped === '__CLEAR__') {
+                    return this.clearRect(x, y, w, h);
+                  }
                   if (mapped) {
                     const prev = this.fillStyle;
                     this.fillStyle = mapped;
@@ -2315,28 +2480,103 @@ export const syncGeoGebraGraphics = async (
                       this.fillStyle = prev;
                     }
                   }
-                } else if (window.__ggbDarkTheme) {
-                  const inEditor = el.closest && el.closest(
-                    '.algebraView, .algebraPanel, .scrollableTextBox, .latexItem, .newRadioButtonTreeItemParent, .avItem, .avInputItem, .tableEditor, .tableEditorWrap, .tvTable, .spreadsheetEditor, .mathTextField, .evInputEditor, .previewPanel, .insertPopup, .textDialog'
-                  );
-                  if (inEditor) {
-                    const fs = normalizeStyle(this.fillStyle);
-                    if (
-                      fs === '#ffffff' ||
-                      fs === '#fff' ||
-                      fs === 'white' ||
-                      fs === 'rgb(255,255,255)' ||
-                      fs === 'rgba(255,255,255,1)' ||
-                      fs === 'rgba(255,255,255,1.0)' ||
-                      (fs.startsWith('rgba(255,255,255') && !fs.includes(',0)'))
-                    ) {
+                } else {
+                  if (window.__ggbFrostedGlass && el.width >= 60 && el.height >= 60) {
+                    const m = typeof this.getTransform === 'function' ? this.getTransform() : null;
+                    const scaleX = m ? Math.max(Math.abs(m.a), Math.abs(m.b)) || 1 : (window.devicePixelRatio || 1);
+                    const scaleY = m ? Math.max(Math.abs(m.c), Math.abs(m.d)) || 1 : (window.devicePixelRatio || 1);
+                    const cssW = el.clientWidth || (el.width / scaleX);
+                    const cssH = el.clientHeight || (el.height / scaleY);
+                    const coversBacking = x <= 1 && y <= 1 && w * scaleX >= el.width - 4 && h * scaleY >= el.height - 4;
+                    const coversCss = x <= 1 && y <= 1 && w >= cssW - 2 && h >= cssH - 2;
+                    const isEuclidianOrPlotTarget =
+                      !el.isConnected ||
+                      (el.closest && el.closest('.euclidianViewPanel, .EuclidianPanel, .EuclidianPanel3D, .euclidianView, .euclidianView3D, .EuclidianView3D, .euclidianView2, .EuclidianPanel2, .PlotPanelPlus, .probCalcPlotPanel'));
+                    if ((coversBacking || coversCss) && isEuclidianOrPlotTarget) {
                       return this.clearRect(x, y, w, h);
+                    }
+                  }
+                  if (window.__ggbDarkTheme) {
+                    const inEditor = el.closest && el.closest(
+                      '.algebraView, .algebraPanel, .scrollableTextBox, .latexItem, .newRadioButtonTreeItemParent, .avItem, .avInputItem, .tableEditor, .tableEditorWrap, .tvTable, .spreadsheetEditor, .mathTextField, .evInputEditor, .previewPanel, .insertPopup, .textDialog'
+                    );
+                    if (inEditor) {
+                      const fs = normalizeStyle(this.fillStyle);
+                      if (
+                        fs === '#ffffff' ||
+                        fs === '#fff' ||
+                        fs === 'white' ||
+                        fs === 'rgb(255,255,255)' ||
+                        fs === 'rgba(255,255,255,1)' ||
+                        fs === 'rgba(255,255,255,1.0)' ||
+                        (fs.startsWith('rgba(255,255,255') && !fs.includes(',0)'))
+                      ) {
+                        return this.clearRect(x, y, w, h);
+                      }
                     }
                   }
                 }
               } catch (e) {}
             }
             return origFillRect.call(this, x, y, w, h);
+          };
+
+          CanvasRenderingContext2D.prototype.drawImage = function(source, ...rest) {
+            const el = this.canvas;
+            if (
+              window.__ggbFrostedGlass &&
+              el &&
+              el.isConnected &&
+              el.width >= 60 &&
+              el.height >= 60 &&
+              source &&
+              source instanceof HTMLCanvasElement &&
+              !source.isConnected &&
+              source.width >= 60 &&
+              source.height >= 60 &&
+              (!this.globalCompositeOperation || this.globalCompositeOperation === 'source-over')
+            ) {
+              const target = el.closest && el.closest(
+                '.euclidianViewPanel, .EuclidianPanel, .EuclidianPanel3D, .euclidianView, .euclidianView3D, .EuclidianView3D, .euclidianView2, .EuclidianPanel2, .PlotPanelPlus, .probCalcPlotPanel'
+              );
+              if (target) {
+                let dx = 0;
+                let dy = 0;
+                let dw = source.width;
+                let dh = source.height;
+                if (rest.length === 2) {
+                  dx = rest[0];
+                  dy = rest[1];
+                } else if (rest.length === 4) {
+                  dx = rest[0];
+                  dy = rest[1];
+                  dw = rest[2];
+                  dh = rest[3];
+                } else if (rest.length === 8) {
+                  dx = rest[4];
+                  dy = rest[5];
+                  dw = rest[6];
+                  dh = rest[7];
+                }
+                const m = typeof this.getTransform === 'function' ? this.getTransform() : null;
+                const scaleX = m ? Math.max(Math.abs(m.a), Math.abs(m.b)) || 1 : (window.devicePixelRatio || 1);
+                const scaleY = m ? Math.max(Math.abs(m.c), Math.abs(m.d)) || 1 : (window.devicePixelRatio || 1);
+                const cssW = el.clientWidth || (el.width / scaleX);
+                const cssH = el.clientHeight || (el.height / scaleY);
+                if (
+                  dx <= 1 &&
+                  dy <= 1 &&
+                  ((dw * scaleX >= el.width - 4 && dh * scaleY >= el.height - 4) ||
+                    (dw >= cssW - 2 && dh >= cssH - 2))
+                ) {
+                  this.save();
+                  this.setTransform(1, 0, 0, 1, 0, 0);
+                  this.clearRect(0, 0, el.width, el.height);
+                  this.restore();
+                }
+              }
+            }
+            return origDrawImage.call(this, source, ...rest);
           };
 
           CanvasRenderingContext2D.prototype.stroke = function(...args) {
@@ -2573,6 +2813,23 @@ export const syncGeoGebraGraphics = async (
           try { api.setGraphicsOptions(2, opts) } catch (e) {}
           try { api.setGraphicsOptions(3, opts) } catch (e) {}
           try { api.setGraphicsOptions(-1, opts) } catch (e) {}
+          if (window.__ggbFrostedGlass) {
+            try {
+              const canvases = document.querySelectorAll(
+                '.euclidianViewPanel canvas, .EuclidianPanel canvas, .EuclidianPanel3D canvas, .euclidianView canvas, .euclidianView3D canvas, .EuclidianView3D canvas, .euclidianView2 canvas, .EuclidianPanel2 canvas, .PlotPanelPlus canvas, .probCalcPlotPanel canvas, canvas.spreadsheetWidget'
+              );
+              for (let i = 0; i < canvases.length; i++) {
+                const c = canvases[i];
+                const ctx = c.getContext && c.getContext('2d');
+                if (ctx) {
+                  ctx.save();
+                  ctx.setTransform(1, 0, 0, 1, 0, 0);
+                  ctx.clearRect(0, 0, c.width, c.height);
+                  ctx.restore();
+                }
+              }
+            } catch (e) {}
+          }
           try { if (typeof api.refreshViews === 'function') api.refreshViews() } catch (e) {}
           refreshSpreadsheetView()
           syncPenColor()

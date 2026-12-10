@@ -53,14 +53,14 @@ const includesTopLevel = computed(() => currentFile.value?.headingNumberingInclu
   justify-content: center;
   box-sizing: border-box;
   gap: 2px;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   font-family: inherit;
 }
 
 .ordered-heading-icon b {
   display: block;
-  font-size: 8px;
+  font-size: 9px;
   font-weight: 600;
   line-height: 1;
   transform: translateY(0.5px);
@@ -71,13 +71,13 @@ const includesTopLevel = computed(() => currentFile.value?.headingNumberingInclu
   flex-direction: column;
   justify-content: center;
   gap: 3px;
-  height: 8px;
+  height: 9px;
 }
 
 .ordered-heading-icon i {
   display: block;
-  width: 7px;
-  height: 1px;
+  width: 8px;
+  height: 1.2px;
   background: currentColor;
 }
 
@@ -85,15 +85,15 @@ const includesTopLevel = computed(() => currentFile.value?.headingNumberingInclu
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 20px;
   font-family: inherit;
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 700;
   line-height: 1;
 }
 
 .heading-level-icon::first-letter {
-  font-size: 14px;
+  font-size: 15px;
 }
 </style>

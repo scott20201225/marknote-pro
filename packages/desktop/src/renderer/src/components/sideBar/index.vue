@@ -2,6 +2,7 @@
   <div
     ref="sideBar"
     class="side-bar"
+    :class="{ 'is-osx': isOsx }"
     :style="[!rightColumn ? { 'min-width': '45px' } : {}, { width: `${finalSideBarWidth}px` }]"
   >
     <div class="left-column">
@@ -79,9 +80,10 @@ import SideBarLanShare from './lanShare.vue'
 import SideBarMarkShare from './markShare.vue'
 import { storeToRefs } from 'pinia'
 import bus from '@/bus'
+import { isOsx } from '@/util'
 import type { TabDescriptor } from './types'
 
-const TREE_MODE_MIN_WIDTH = 220
+const TREE_MODE_MIN_WIDTH = 252
 
 const layoutStore = useLayoutStore()
 const projectStore = useProjectStore()
@@ -109,7 +111,7 @@ const finalSideBarWidth = computed<number>(() => {
     ? minimumVisibleWidth.value
     : sideBarViewWidth.value
   if (rightColumn.value === 'files' && noteNavigationMode.value === 'tree-list') {
-    return baseWidth + noteListViewWidth.value + 4
+    return baseWidth + noteListViewWidth.value + 8
   }
   return baseWidth
 })
@@ -331,13 +333,13 @@ const handleLeftBottomClick = (name: string): void => {
   flex-shrink: 0;
   flex-grow: 0;
   width: 280px;
-  height: 100vh;
-  min-width: 220px;
+  height: 100%;
+  min-width: 252px;
   position: relative;
   color: var(--sideBarColor);
   user-select: none;
   background: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent) !important;
-  border-right: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent) !important;
+  border-right: none !important;
 }
 
 .side-bar .left-column svg {
@@ -350,9 +352,24 @@ const handleLeftBottomClick = (name: string): void => {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  padding: 42px 0 10px;
+  padding: 2px 0 10px;
   box-sizing: border-box;
-  border-right: 1px solid color-mix(in srgb, var(--editorColor) 6%, transparent);
+  border-right: none;
+}
+
+.side-bar .right-column {
+  height: 100%;
+  padding: 0 8px 8px 2px;
+  box-sizing: border-box;
+}
+
+.side-bar :deep(.tree-view > .title),
+.side-bar :deep(.title-spacer) {
+  display: none;
+}
+
+.side-bar :deep(.side-bar-search .search-wrapper) {
+  margin-top: 10px;
 }
 
 .left-column > ul {

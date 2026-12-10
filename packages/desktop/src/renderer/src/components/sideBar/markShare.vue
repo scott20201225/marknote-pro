@@ -500,6 +500,11 @@ const onDeviceDrop = async (peerKey: string, e: DragEvent): Promise<void> => {
   height: 100%;
   width: 100%;
   overflow: hidden;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  box-sizing: border-box;
+  padding-top: 8px;
   color: var(--sideBarColor);
 }
 

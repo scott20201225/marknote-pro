@@ -3,7 +3,28 @@
  * Bridges PDFViewerApplication state & events with Electron main/renderer processes.
  */
 
-function applyThemeColors(colors = {}, dark = false) {
+function withFrostedAlpha(colorStr, alpha) {
+  if (!colorStr || typeof colorStr !== 'string' || alpha >= 0.999) return colorStr
+  const s = colorStr.trim()
+  const hexMatch = /^#([0-9a-f]{3,8})$/i.exec(s)
+  if (hexMatch) {
+    let h = hexMatch[1]
+    if (h.length === 3 || h.length === 4) {
+      h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2]
+    }
+    const r = parseInt(h.slice(0, 2), 16)
+    const g = parseInt(h.slice(2, 4), 16)
+    const b = parseInt(h.slice(4, 6), 16)
+    return `rgba(${r}, ${g}, ${b}, ${alpha})`
+  }
+  const rgbMatch = /^rgba?\(\s*([0-9.]+)\s*,\s*([0-9.]+)\s*,\s*([0-9.]+)/i.exec(s)
+  if (rgbMatch) {
+    return `rgba(${Math.round(parseFloat(rgbMatch[1]))}, ${Math.round(parseFloat(rgbMatch[2]))}, ${Math.round(parseFloat(rgbMatch[3]))}, ${alpha})`
+  }
+  return colorStr
+}
+
+function applyThemeColors(colors = {}, dark = false, frostedGlass = true) {
   const root = document.documentElement
   if (dark) {
     root.classList.add('dark')
@@ -13,8 +34,10 @@ function applyThemeColors(colors = {}, dark = false) {
     root.removeAttribute('data-theme')
   }
 
-  const editorBg = colors.editorBgColor || (dark ? '#1e1e1e' : '#f8f9fa')
-  const sidebarBg = colors.sideBarBgColor || (dark ? '#252526' : '#f3f4f6')
+  const editorBgRaw = colors.editorBgColor || (dark ? '#1e1e1e' : '#f8f9fa')
+  const sidebarBgRaw = colors.sideBarBgColor || (dark ? '#252526' : '#f3f4f6')
+  const editorBg = frostedGlass ? withFrostedAlpha(editorBgRaw, 0.78) : editorBgRaw
+  const sidebarBg = frostedGlass ? withFrostedAlpha(sidebarBgRaw, 0.28) : sidebarBgRaw
   const sidebarHoverBg = colors.sideBarItemHoverBgColor || (dark ? 'rgba(255, 255, 255, 0.08)' : 'rgba(0, 0, 0, 0.05)')
   const floatBg = colors.floatBgColor || (dark ? '#28282d' : '#ffffff')
   const floatHoverBg = colors.floatHoverColor || (dark ? 'rgba(255, 255, 255, 0.1)' : 'rgba(0, 0, 0, 0.06)')
@@ -23,6 +46,8 @@ function applyThemeColors(colors = {}, dark = false) {
   const borderColor = colors.tableBorderColor || colors.floatBorderColor || (dark ? '#3c3c3c' : '#e5e7eb')
   const themeColor = colors.themeColor || '#409eff'
 
+  root.style.backgroundColor = 'transparent'
+  if (document.body) document.body.style.backgroundColor = 'transparent'
   root.style.setProperty('--mt-editor-bg', editorBg)
   root.style.setProperty('--mt-sidebar-bg', sidebarBg)
   root.style.setProperty('--mt-sidebar-hover-bg', sidebarHoverBg)
@@ -47,7 +72,8 @@ function initBridge() {
   } catch (e) {
     console.warn('Failed to parse initial colors from URL', e)
   }
-  applyThemeColors(initialColors, isDark)
+  const initialFrosted = params.get('frosted') !== '0'
+  applyThemeColors(initialColors, isDark, initialFrosted)
 
   const ipc = window.electron?.ipcRenderer
   let isModified = false
@@ -196,7 +222,7 @@ function initBridge() {
     })
     ipc.on('mt::pdf::theme', (_event, payload) => {
       if (payload) {
-        applyThemeColors(payload.colors, payload.dark)
+        applyThemeColors(payload.colors, payload.dark, payload.frostedGlass !== false)
         if (payload.language) {
           const applyLanguage = async () => {
             const app = window.PDFViewerApplication

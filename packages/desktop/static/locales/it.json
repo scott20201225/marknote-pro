@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "Seleziona un'area di lavoro nella barra laterale prima di importare."
     },
     "toc": {
-      "title": "Table Of Contents"
+      "title": "Table Of Contents",
+      "rightDynamic": "Struttura dinamica a destra",
+      "leftFixed": "Struttura fissa a sinistra"
     },
     "icons": {
       "files": "File",
@@ -2176,5 +2178,16 @@
     "errShaMismatch": "Verifica SHA-256 non riuscita per {id}",
     "usageTipTitle": "Come usare",
     "usageTipDesc": "Trascina file o cartelle dall'esterno (Finder / Esplora / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi."
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "Vetro satinato editor: Attivo",
+    "editorFrostedGlassDisabled": "Vetro satinato editor: Disattivo",
+    "untitledHeading": "Senza titolo",
+    "toggleSideBar": "Attiva/Disattiva barra laterale",
+    "previousTab": "Scheda precedente",
+    "nextTab": "Scheda successiva"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} parole · ~{mins} min"
   }
 }

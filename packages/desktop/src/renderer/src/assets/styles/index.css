@@ -1,7 +1,7 @@
 /* Common CSS use by both light and dark themes */
 :root {
-  --titleBarHeight: 40px;
-  --tabBarHeight: 40px;
+  --titleBarHeight: 44px;
+  --tabBarHeight: 44px;
   --statusBarHeight: 26px;
   --editorAreaWidth: 750px;
 
@@ -133,7 +133,7 @@
 
 ::-webkit-scrollbar,
 ::-webkit-scrollbar-corner {
-  background: transparent;
+  background: transparent !important;
 }
 
 ::-webkit-scrollbar:vertical {

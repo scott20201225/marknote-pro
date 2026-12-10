@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "Veuillez sélectionner un espace de travail dans la barre latérale avant d'importer."
     },
     "toc": {
-      "title": "Table des matières"
+      "title": "Table des matières",
+      "rightDynamic": "Plan dynamique à droite",
+      "leftFixed": "Plan fixe à gauche"
     },
     "icons": {
       "files": "Fichiers",
@@ -2176,5 +2178,16 @@
     "errShaMismatch": "Échec de vérification SHA-256 pour {id}",
     "usageTipTitle": "Mode d'emploi",
     "usageTipDesc": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Finder / Explorateur / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils."
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "Effet verre dépoli de l'éditeur : Activé",
+    "editorFrostedGlassDisabled": "Effet verre dépoli de l'éditeur : Désactivé",
+    "untitledHeading": "Sans titre",
+    "toggleSideBar": "Afficher/Masquer la barre latérale",
+    "previousTab": "Onglet précédent",
+    "nextTab": "Onglet suivant"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} mots · ~{mins} min"
   }
 }

@@ -155,10 +155,16 @@ onBeforeUnmount(() => {
 <style scoped>
 .mindmap-surface {
   position: absolute;
-  inset: 0;
+  top: 0;
+  left: 0;
+  right: 8px;
+  bottom: 0;
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--editorBgColor);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+  box-shadow: 0 0 0 40px var(--editor-surround-bg);
+  background: transparent;
 }
 </style>

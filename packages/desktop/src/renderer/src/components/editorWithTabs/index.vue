@@ -185,16 +185,19 @@ onBeforeUnmount(() => {
   min-height: 0;
   display: flex;
   flex-direction: column;
-  padding: 0;
+  padding: 0 8px 0 0;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--editorBgColor);
+  background: transparent;
   & > .container {
     flex: 1;
     min-height: 0;
     display: flex;
     overflow: hidden;
-    background: var(--editorBgColor);
+    border-radius: 12px;
+    border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+    background: var(--editor-card-bg);
+    box-shadow: 0 0 0 40px var(--editor-surround-bg);
   }
 }
 

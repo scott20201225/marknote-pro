@@ -5,24 +5,111 @@
       { active: active },
       { frameless: titleBarStyle === 'custom' },
       { isOsx: isOsx },
-      { 'sidebar-collapsed': isOsx && isSidebarCollapsed },
+      { fullscreen: isFullScreen },
+      { 'sidebar-collapsed': isSidebarCollapsed },
       { 'native-frame': !showTitleBar }
     ]"
     @dblclick.self="toggleMaxmizeOnMacOS"
   >
     <div
-      v-if="showCustomTitleBar"
-      class="left-toolbar title-no-drag"
+      class="title-bar-left"
+      :style="leftClusterStyle"
+      @dblclick.self="toggleMaxmizeOnMacOS"
     >
       <div
-        class="frameless-titlebar-menu title-no-drag"
-        @click.stop="handleMenuClick"
+        v-if="showCustomTitleBar"
+        class="left-toolbar title-no-drag"
       >
-        <span class="text-center-vertical">&#9776;</span>
+        <div
+          class="frameless-titlebar-menu title-no-drag"
+          @click.stop="handleMenuClick"
+        >
+          <span class="text-center-vertical">&#9776;</span>
+        </div>
+      </div>
+
+      <div class="title-bar-left-actions title-no-drag">
+        <el-tooltip
+          :content="t('titleBar.toggleSideBar')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :aria-label="t('titleBar.toggleSideBar')"
+            :aria-pressed="!isSidebarCollapsed"
+            @click.stop="toggleSideBar"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="4" width="18" height="16" rx="2" />
+              <line x1="9" y1="4" x2="9" y2="20" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-tooltip
+          :content="t('titleBar.previousTab')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :disabled="tabs.length <= 1"
+            :aria-label="t('titleBar.previousTab')"
+            @click.stop="switchTab(false)"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12" />
+              <polyline points="12 19 5 12 12 5" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-tooltip
+          :content="t('titleBar.nextTab')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :disabled="tabs.length <= 1"
+            :aria-label="t('titleBar.nextTab')"
+            @click.stop="switchTab(true)"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="5" y1="12" x2="19" y2="12" />
+              <polyline points="12 5 19 12 12 19" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-tooltip
+          :content="editorFrostedGlass ? t('titleBar.editorFrostedGlassEnabled') : t('titleBar.editorFrostedGlassDisabled')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :class="{ 'is-active': editorFrostedGlass }"
+            :aria-label="editorFrostedGlass ? t('titleBar.editorFrostedGlassEnabled') : t('titleBar.editorFrostedGlassDisabled')"
+            :aria-pressed="editorFrostedGlass"
+            @click.stop="toggleEditorFrostedGlass"
+          >
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <rect x="4" y="4" width="16" height="16" rx="4" />
+              <line x1="9" y1="9" x2="14" y2="9" opacity="0.7" />
+              <line x1="9" y1="14" x2="15" y2="14" opacity="0.45" />
+            </svg>
+          </button>
+        </el-tooltip>
       </div>
     </div>
 
-    <div class="title-bar-tabs-slot">
+    <div class="title-bar-tabs-slot" @dblclick.self="toggleMaxmizeOnMacOS">
       <slot name="tabs" />
     </div>
 
@@ -41,7 +128,7 @@
           :aria-label="t('menu.view.sourceCodeMode')"
           @click.stop="toggleSourceCodeMode"
         >
-          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
             <polyline points="16 18 22 12 16 6" />
             <polyline points="8 6 2 12 8 18" />
           </svg>
@@ -64,7 +151,7 @@
             :aria-label="showDocumentToc ? t('sideBar.toc.leftFixed') : t('sideBar.toc.rightDynamic')"
             @click.stop="layoutStore.TOGGLE_DOCUMENT_TOC()"
           >
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
               <rect x="3" y="4" width="18" height="16" rx="2" />
               <line x1="15" y1="4" x2="15" y2="20" />
             </svg>
@@ -173,11 +260,18 @@ onMounted(async () => {
   } catch {}
 })
 
-const { titleBarStyle, sourceCode } = storeToRefs(preferencesStore)
+const { titleBarStyle, sourceCode, editorFrostedGlass } = storeToRefs(preferencesStore)
 const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
-const { currentFile } = storeToRefs(editorStore)
+const { currentFile, tabs } = storeToRefs(editorStore)
 
 const isSidebarCollapsed = computed(() => effectiveSideBarWidth.value < 120)
+
+const leftClusterStyle = computed(() => {
+  if (!isSidebarCollapsed.value) {
+    return { width: `${effectiveSideBarWidth.value}px` }
+  }
+  return undefined
+})
 
 const hasMarkdownFile = computed(
   () =>
@@ -207,6 +301,22 @@ const setDocumentTocMode = (leftFixed: boolean) => {
   if (showDocumentToc.value !== leftFixed) {
     layoutStore.TOGGLE_DOCUMENT_TOC()
   }
+}
+
+const toggleSideBar = () => {
+  layoutStore.TOGGLE_SIDE_BAR()
+}
+
+const switchTab = (next: boolean) => {
+  if (tabs.value.length <= 1) return
+  editorStore.CYCLE_TABS(next)
+}
+
+const toggleEditorFrostedGlass = () => {
+  preferencesStore.SET_SINGLE_PREFERENCE({
+    type: 'editorFrostedGlass',
+    value: !editorFrostedGlass.value
+  })
 }
 
 watch(
@@ -292,25 +402,51 @@ onBeforeUnmount(() => {
 .title-bar {
   -webkit-app-region: drag;
   user-select: none;
-  background: color-mix(in srgb, var(--sideBarBgColor) 28%, var(--editorBgColor) 72%);
-  border-bottom: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
-  height: var(--titleBarHeight, 40px);
-  flex: 0 0 var(--titleBarHeight, 40px);
+  background: var(--editor-surround-bg, color-mix(in srgb, var(--sideBarBgColor) 74%, transparent));
+  border-bottom: none;
+  height: var(--titleBarHeight, 44px);
+  flex: 0 0 var(--titleBarHeight, 44px);
   width: 100%;
   box-sizing: border-box;
-  padding: 0 10px 0 4px;
+  padding: 0 10px 0 0;
   color: var(--editorColor50);
   position: relative;
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 0;
   z-index: 20;
-  transition: padding-left 0.16s ease, color 0.25s ease;
+  transition: color 0.25s ease;
   cursor: default;
 }
 
-.title-bar.sidebar-collapsed {
-  padding-left: 44px;
+.title-bar-left {
+  height: 100%;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  padding: 0 8px 0 10px;
+  transition: padding-left 0.16s ease;
+}
+
+.title-bar.isOsx:not(.fullscreen) .title-bar-left {
+  padding-left: 88px;
+}
+
+.title-bar.isOsx.fullscreen .title-bar-left {
+  padding-left: 12px;
+}
+
+.title-bar-left-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.title-bar.sidebar-collapsed .title-bar-tabs-slot {
+  padding-left: 6px;
 }
 
 .title-bar.native-frame {
@@ -341,7 +477,7 @@ onBeforeUnmount(() => {
   height: 100%;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 5px;
   flex-shrink: 0;
 }
 
@@ -349,20 +485,30 @@ onBeforeUnmount(() => {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 32px;
+  height: 32px;
   padding: 0;
   border: none;
-  border-radius: 7px;
+  border-radius: 8px;
   background: transparent;
   color: color-mix(in srgb, var(--editorColor) 55%, transparent);
   cursor: pointer;
   transition: background-color 0.14s ease, color 0.14s ease;
 }
 
-:deep(.titlebar-quick-button:hover) {
+:deep(.titlebar-quick-button.titlebar-left-button) {
+  width: 32px;
+  height: 32px;
+}
+
+:deep(.titlebar-quick-button:hover:not(:disabled)) {
   background: color-mix(in srgb, var(--editorColor) 7%, transparent);
   color: var(--editorColor80);
+}
+
+:deep(.titlebar-quick-button:disabled) {
+  opacity: 0.35;
+  cursor: default;
 }
 
 :deep(.titlebar-quick-button.is-active) {

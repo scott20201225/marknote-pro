@@ -39,6 +39,7 @@ export const getPdfConfiguration = (): PdfConfiguration => {
     language: preferencesStore.language || 'zh-CN',
     dark: document.body.classList.contains('dark'),
     theme: preferencesStore.theme || 'light',
-    colors: readThemeColors()
+    colors: readThemeColors(),
+    frostedGlass: preferencesStore.editorFrostedGlass !== false
   }
 }

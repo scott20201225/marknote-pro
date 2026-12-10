@@ -59,6 +59,7 @@
   "lightModeTheme": "light",
   "darkModeTheme": "dark",
   "customCss": "",
+  "editorFrostedGlass": true,
 
   "spellcheckerEnabled": false,
   "spellcheckerNoUnderline": false,

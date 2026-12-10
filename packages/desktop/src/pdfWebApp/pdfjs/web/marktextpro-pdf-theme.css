@@ -40,17 +40,31 @@
 }
 
 /* Outer layout and background */
-#outerContainer,
-#viewerContainer {
+html,
+body {
+  background-color: transparent !important;
+}
+
+#outerContainer {
   background-color: var(--mt-editor-bg, #f8f9fa) !important;
 }
 
+#mainContainer,
+#viewerContainer {
+  background-color: transparent !important;
+}
+
 /* Toolbar styling */
-.toolbar,
-#toolbarContainer,
-#toolbarViewer {
+#toolbarContainer {
   background-color: var(--mt-sidebar-bg, #ffffff) !important;
   border-bottom: 1px solid var(--mt-border-color, #e5e7eb) !important;
+  color: var(--mt-text-color, #333333) !important;
+  box-shadow: none !important;
+}
+
+.toolbar,
+#toolbarViewer {
+  background-color: transparent !important;
   color: var(--mt-text-color, #333333) !important;
   box-shadow: none !important;
 }
@@ -82,9 +96,12 @@
   box-shadow: 2px 0 8px rgba(0, 0, 0, 0.12) !important;
 }
 
-#viewsManagerHeader {
-  background-color: var(--mt-sidebar-bg) !important;
-  border-bottom: 1px solid var(--mt-border-color) !important;
+#viewsManagerHeader,
+#sidebarContent,
+#toolbarSidebar,
+#outlineView,
+#outlinesView {
+  background-color: transparent !important;
   color: var(--mt-text-color) !important;
 }
 
@@ -94,18 +111,9 @@
   color: var(--mt-text-color) !important;
 }
 
-#sidebarContainer,
-#sidebarContent,
-#toolbarSidebar {
+#sidebarContainer {
   background-color: var(--mt-sidebar-bg) !important;
   border-right: 1px solid var(--mt-border-color) !important;
-  color: var(--mt-text-color) !important;
-}
-
-/* Outline Tree styling */
-#outlineView,
-#outlinesView {
-  background-color: var(--mt-sidebar-bg) !important;
   color: var(--mt-text-color) !important;
 }
 

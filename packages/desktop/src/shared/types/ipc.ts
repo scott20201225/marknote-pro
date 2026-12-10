@@ -70,6 +70,7 @@ import type { MenuTemplate, MenuPopupPosition } from './menu'
 export interface GitHubDesktopThemePayload {
   theme: string
   isDark: boolean
+  frostedGlass?: boolean
   colors: Record<string, string>
 }
 
@@ -114,6 +115,7 @@ export interface DrawioConfiguration {
   dark: boolean
   theme: string
   colors: Record<string, string>
+  frostedGlass?: boolean
 }
 
 export interface GeoGebraConfiguration {
@@ -121,6 +123,7 @@ export interface GeoGebraConfiguration {
   dark: boolean
   theme: string
   colors: Record<string, string>
+  frostedGlass?: boolean
 }
 
 export interface MindMapConfiguration {
@@ -131,6 +134,7 @@ export interface MindMapConfiguration {
   backgroundColor?: string
   themeConfig?: Record<string, unknown>
   colors?: Record<string, string>
+  frostedGlass?: boolean
 }
 
 export interface PdfConfiguration {
@@ -138,6 +142,7 @@ export interface PdfConfiguration {
   dark: boolean
   theme: string
   colors: Record<string, string>
+  frostedGlass?: boolean
 }
 
 export interface DrawioExportPayload {

@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "Selecione um espaço de trabalho na barra lateral antes de importar."
     },
     "toc": {
-      "title": "Índice"
+      "title": "Índice",
+      "rightDynamic": "Estrutura dinâmica à direita",
+      "leftFixed": "Estrutura fixa à esquerda"
     },
     "icons": {
       "files": "Arquivos",
@@ -2176,5 +2178,16 @@
     "errShaMismatch": "Falha na verificação SHA-256 para {id}",
     "usageTipTitle": "Como usar",
     "usageTipDesc": "Arraste arquivos ou pastas de fora do espaço (Finder / Explorador / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos."
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "Vidro fosco do editor: Ativado",
+    "editorFrostedGlassDisabled": "Vidro fosco do editor: Desativado",
+    "untitledHeading": "Sem título",
+    "toggleSideBar": "Alternar barra lateral",
+    "previousTab": "Aba anterior",
+    "nextTab": "Próxima aba"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} palavras · ~{mins} min"
   }
 }

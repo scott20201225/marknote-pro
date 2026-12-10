@@ -146,9 +146,13 @@ watch(language, () => syncConfiguration(true))
 .pdf-surface {
   position: relative;
   flex: 1;
-  width: 100%;
+  width: calc(100% - 8px);
   height: 100%;
+  margin: 0 8px 0 0;
   overflow: hidden;
-  background: var(--editorBgColor, #ffffff);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+  box-shadow: 0 0 0 40px var(--editor-surround-bg);
+  background: transparent;
 }
 </style>

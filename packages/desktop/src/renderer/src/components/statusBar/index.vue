@@ -71,7 +71,7 @@ const props = defineProps<{
   wordCount?: FileWordCount | null
 }>()
 
-const { t, locale } = useI18n()
+const { t } = useI18n()
 const editorStore = useEditorStore()
 
 const show = ref<'word' | 'paragraph' | 'character' | 'all'>('word')
@@ -115,8 +115,7 @@ const wordSummary = computed(() => {
   if (show.value === 'word') {
     const words = Number(props.wordCount.word) || 0
     const mins = Math.max(1, Math.ceil(words / 300))
-    const isZh = String(locale.value || '').toLowerCase().startsWith('zh')
-    return isZh ? `${words} 词 · 约 ${mins} 分钟` : `${words} words · ~${mins} min`
+    return t('statusBar.wordsReadTime', { words, mins })
   }
   return `${METRIC_LABELS[show.value].short} ${props.wordCount[show.value]}`
 })
@@ -145,8 +144,8 @@ const handleSaveClick = (): void => {
   font-size: 11px;
   line-height: 1;
   color: color-mix(in srgb, var(--editorColor) 52%, transparent);
-  background: var(--editorBgColor);
-  border-top: 1px solid color-mix(in srgb, var(--editorColor) 7%, transparent);
+  background: var(--editor-surround-bg, color-mix(in srgb, var(--sideBarBgColor) 74%, transparent));
+  border-top: none;
 }
 
 .status-left,

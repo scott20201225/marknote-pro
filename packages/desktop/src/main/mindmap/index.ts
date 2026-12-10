@@ -2,7 +2,7 @@ import fs from 'fs-extra'
 import fsPromises from 'fs/promises'
 import path from 'path'
 import { pathToFileURL } from 'url'
-import { app, BrowserView, BrowserWindow, dialog, ipcMain } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
 import { writeFile } from '../filesystem'
@@ -12,6 +12,7 @@ import { getMindMapThemeInfo } from '../../common/mindmapTheme'
 import { t } from '../i18n'
 
 const MINDMAP_EXTENSION = '.smm'
+const VIEW_BORDER_RADIUS = 12
 const DEFAULT_MINDMAP_DATA = {
   root: {
     data: {
@@ -51,7 +52,7 @@ const getInitialMindMapData = (
 }
 
 interface MindMapDocumentEntry {
-  view: BrowserView
+  view: WebContentsView
   filePath: string
   loaded: boolean
   lastBounds?: Rectangle
@@ -115,7 +116,8 @@ const getOrCreateWindowEntry = (win: BrowserWindow): MindMapWindowEntry => {
       mindMapTheme: lastKnownMindMapConfig?.mindMapTheme || defaultThemeInfo.mindMapTheme,
       backgroundColor: lastKnownMindMapConfig?.backgroundColor || defaultThemeInfo.backgroundColor,
       themeConfig: lastKnownMindMapConfig?.themeConfig || defaultThemeInfo.themeConfig,
-      colors: lastKnownMindMapConfig?.colors
+      colors: lastKnownMindMapConfig?.colors,
+      frostedGlass: lastKnownMindMapConfig?.frostedGlass !== false
     }
   }
   views.set(win.id, entry)
@@ -135,17 +137,35 @@ const getOrCreateWindowEntry = (win: BrowserWindow): MindMapWindowEntry => {
   return entry
 }
 
+const attachView = (win: BrowserWindow, view: WebContentsView): boolean => {
+  const children = win.contentView.children
+  const wasAttached = children.includes(view)
+  if (!wasAttached) {
+    win.contentView.addChildView(view)
+  } else if (children[children.length - 1] !== view) {
+    win.contentView.removeChildView(view)
+    win.contentView.addChildView(view)
+  }
+  try {
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch {}
+  return wasAttached
+}
+
+const detachView = (win: BrowserWindow, view: WebContentsView): void => {
+  if (!win.isDestroyed() && win.contentView.children.includes(view)) {
+    win.contentView.removeChildView(view)
+  }
+}
+
 const createDocumentEntry = (
   win: BrowserWindow,
   filePath: string,
-  configuration?: MindMapConfiguration
+  _configuration?: MindMapConfiguration
 ): MindMapDocumentEntry => {
   const windowEntry = getOrCreateWindowEntry(win)
-  const effectiveConfig = configuration || windowEntry.configuration
-  const themeInfo = getMindMapThemeInfo(effectiveConfig.theme)
-  const backgroundColor = effectiveConfig.backgroundColor || themeInfo.backgroundColor
 
-  const view = new BrowserView({
+  const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
       sandbox: true,
@@ -154,12 +174,11 @@ const createDocumentEntry = (
       preload: path.join(__dirname, '../preload/index.js')
     }
   })
-  if (backgroundColor) {
-    try {
-      view.setBackgroundColor(backgroundColor)
-    } catch (e) {
-      log.warn('设置 BrowserView 初始背景色失败:', e)
-    }
+  try {
+    view.setBackgroundColor('#00000000')
+    view.setBorderRadius(VIEW_BORDER_RADIUS)
+  } catch (e) {
+    log.warn('设置 WebContentsView 初始背景色失败:', e)
   }
   const entry: MindMapDocumentEntry = { view, filePath, loaded: false }
   windowEntry.documents.set(filePath, entry)
@@ -207,6 +226,7 @@ const ensureViewLoaded = async (
     backgroundColor?: string
     themeConfig?: Record<string, unknown>
     colors?: Record<string, string>
+    frostedGlass?: boolean
   }
 ): Promise<void> => {
   if (entry.loaded) {
@@ -225,6 +245,7 @@ const ensureViewLoaded = async (
   if (initialPayload.theme) urlObj.searchParams.set('theme', initialPayload.theme)
   if (initialPayload.backgroundColor) urlObj.searchParams.set('bg', initialPayload.backgroundColor)
   urlObj.searchParams.set('dark', initialPayload.isDark ? '1' : '0')
+  urlObj.searchParams.set('frosted', initialPayload.frostedGlass !== false ? '1' : '0')
   if (initialPayload.language) urlObj.searchParams.set('lang', initialPayload.language)
   const fileUrl = urlObj.toString()
 
@@ -246,21 +267,16 @@ export const showMindMapView = (win: BrowserWindow, bounds: Rectangle): void => 
   windowEntry.lastBounds = bounds
   const entry = getActiveDocument(win)
   if (!entry) return
-  const themeInfo = getMindMapThemeInfo(windowEntry.configuration.theme)
-  const backgroundColor = windowEntry.configuration.backgroundColor || themeInfo.backgroundColor
-  if (backgroundColor) {
-    try {
-      entry.view.setBackgroundColor(backgroundColor)
-    } catch {}
-  }
+  try {
+    entry.view.setBackgroundColor('#00000000')
+  } catch {}
   windowEntry.visible = true
   for (const document of windowEntry.documents.values()) {
-    if (document !== entry && win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
+    if (document !== entry) {
+      detachView(win, document.view)
     }
   }
-  const wasAttached = win.getBrowserViews().includes(entry.view)
-  if (!wasAttached) win.addBrowserView(entry.view)
+  const wasAttached = attachView(win, entry.view)
   const normalizedBounds = normalizeBounds(bounds)
   const [contentWidth, contentHeight] = win.getContentSize()
   const x = Math.min(normalizedBounds.x, Math.max(0, contentWidth - 1))
@@ -285,7 +301,6 @@ export const showMindMapView = (win: BrowserWindow, bounds: Rectangle): void => 
     entry.lastBounds = boundedBounds
     entry.view.setBounds(boundedBounds)
   }
-  win.setTopBrowserView(entry.view)
 }
 
 export const syncMindMapViewBounds = (win: BrowserWindow, bounds: Rectangle): void => {
@@ -298,9 +313,7 @@ export const hideMindMapView = (win: BrowserWindow): void => {
   const windowEntry = views.get(win.id)
   if (windowEntry) windowEntry.visible = false
   for (const document of windowEntry?.documents.values() ?? []) {
-    if (win.getBrowserViews().includes(document.view)) {
-      win.removeBrowserView(document.view)
-    }
+    detachView(win, document.view)
   }
 }
 
@@ -366,7 +379,8 @@ export const openMindMapFile = async (
         mindMapTheme,
         backgroundColor,
         themeConfig,
-        colors: windowEntry.configuration.colors
+        colors: windowEntry.configuration.colors,
+        frostedGlass: windowEntry.configuration.frostedGlass !== false
       })
     } catch (error) {
       log.error('打开思维导图文件失败:', error)
@@ -377,11 +391,9 @@ export const openMindMapFile = async (
       return
     }
   } else {
-    if (backgroundColor) {
-      try {
-        entry.view.setBackgroundColor(backgroundColor)
-      } catch {}
-    }
+    try {
+      entry.view.setBackgroundColor('#00000000')
+    } catch {}
   }
 
   windowEntry.activePath = filePath
@@ -487,9 +499,7 @@ export const closeMindMapDocument = (win: BrowserWindow, filePath: string): void
   const entry = windowEntry.documents.get(filePath)
   if (!entry) return
 
-  if (win.getBrowserViews().includes(entry.view)) {
-    win.removeBrowserView(entry.view)
-  }
+  detachView(win, entry.view)
   viewOwners.delete(entry.view.webContents.id)
   if (!entry.view.webContents.isDestroyed()) {
     try {
@@ -517,11 +527,9 @@ export const configureMindMap = (win: BrowserWindow, configuration: MindMapConfi
       : themeInfo.isDark
 
   for (const doc of windowEntry.documents.values()) {
-    if (backgroundColor) {
-      try {
-        doc.view.setBackgroundColor(backgroundColor)
-      } catch {}
-    }
+    try {
+      doc.view.setBackgroundColor('#00000000')
+    } catch {}
     if (!doc.view.webContents.isDestroyed()) {
       doc.view.webContents.send('mt::mindmap::set-theme', {
         isDark,
@@ -530,7 +538,8 @@ export const configureMindMap = (win: BrowserWindow, configuration: MindMapConfi
         mindMapTheme,
         backgroundColor,
         themeConfig,
-        colors: windowEntry.configuration.colors
+        colors: windowEntry.configuration.colors,
+        frostedGlass: windowEntry.configuration.frostedGlass !== false
       })
       doc.view.webContents.send('mt::mindmap::set-language', {
         language: windowEntry.configuration.language
@@ -1022,7 +1031,8 @@ export const registerMindMapHandlers = (): void => {
       mindMapTheme,
       backgroundColor,
       themeConfig,
-      colors: windowEntry.configuration.colors
+      colors: windowEntry.configuration.colors,
+      frostedGlass: windowEntry.configuration.frostedGlass !== false
     }
   })
 }

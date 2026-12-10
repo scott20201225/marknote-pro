@@ -200,8 +200,11 @@ export const setWindowZoomFactor = (
   let changed = false
 
   changed = setWebContentsZoomFactor(webContents, nextZoom, animated) || changed
-  for (const view of win.getBrowserViews()) {
-    changed = setWebContentsZoomFactor(view.webContents, nextZoom, animated) || changed
+  for (const view of [...win.getBrowserViews(), ...(win.contentView?.children ?? [])]) {
+    const wc = (view as { webContents?: Electron.WebContents }).webContents
+    if (wc) {
+      changed = setWebContentsZoomFactor(wc, nextZoom, animated) || changed
+    }
   }
 
   if (changed && notifyRenderer) {

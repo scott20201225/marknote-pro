@@ -48,7 +48,8 @@ export const getMindMapConfiguration = (): MindMapConfiguration => {
     mindMapTheme: themeInfo.mindMapTheme,
     backgroundColor: themeInfo.backgroundColor,
     themeConfig: themeInfo.themeConfig,
-    colors: readThemeColors()
+    colors: readThemeColors(),
+    frostedGlass: preferencesStore.editorFrostedGlass !== false
   }
 }
 

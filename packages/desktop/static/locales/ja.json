@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "インポートする前に、サイドバーでワークスペースを選択してください。"
     },
     "toc": {
-      "title": "目次"
+      "title": "目次",
+      "rightDynamic": "右側ダイナミック目次",
+      "leftFixed": "左側固定目次"
     },
     "icons": {
       "files": "ファイル",
@@ -2176,5 +2178,16 @@
     "errShaMismatch": "{id} の SHA-256 整合性検証に失敗しました",
     "usageTipTitle": "使い方ヒント",
     "usageTipDesc": "ワークスペース外（Finder / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。"
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "編集エリアすりガラス：オン",
+    "editorFrostedGlassDisabled": "編集エリアすりガラス：オフ",
+    "untitledHeading": "無題",
+    "toggleSideBar": "サイドバーを切り替え",
+    "previousTab": "前のタブ",
+    "nextTab": "次のタブ"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} 語 · 約 {mins} 分"
   }
 }

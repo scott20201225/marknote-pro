@@ -296,7 +296,9 @@
       "selectWorkspaceFirstDetail": "İçe aktarmadan önce kenar çubuğunda bir çalışma alanı seçin."
     },
     "toc": {
-      "title": "İçindekiler"
+      "title": "İçindekiler",
+      "rightDynamic": "Sağ Dinamik Anahat",
+      "leftFixed": "Sol Sabit Anahat"
     },
     "icons": {
       "files": "Dosyalar",
@@ -2176,5 +2178,16 @@
     "errShaMismatch": "{id} için SHA-256 doğrulaması başarısız",
     "usageTipTitle": "Nasıl Kullanılır",
     "usageTipDesc": "Çalışma alanı dışından (Finder / Gezgin / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin."
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "Düzenleyici Buzlu Cam: Açık",
+    "editorFrostedGlassDisabled": "Düzenleyici Buzlu Cam: Kapalı",
+    "untitledHeading": "Başlıksız",
+    "toggleSideBar": "Kenar Çubuğunu Aç/Kapat",
+    "previousTab": "Önceki Sekme",
+    "nextTab": "Sonraki Sekme"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} kelime · ~{mins} dk"
   }
 }

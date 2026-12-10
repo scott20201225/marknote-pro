@@ -101,6 +101,7 @@ export type RequestChannels = {
   'marknotepro-theme-updated': (payload: {
     theme: string
     isDark: boolean
+    frostedGlass?: boolean
     colors: Record<string, string>
   }) => void
   'marknotepro-locale-updated': (payload: {

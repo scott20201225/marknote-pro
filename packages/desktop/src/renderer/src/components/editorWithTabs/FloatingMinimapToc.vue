@@ -114,7 +114,7 @@ const flatHeadings = computed<FlatHeading[]>(() => {
     .filter((item) => typeof item.slug === 'string' && item.slug.length > 0)
     .map((item) => ({
       slug: String(item.slug),
-      content: String(item.content ?? '').trim() || 'Untitled',
+      content: String(item.content ?? '').trim() || t('titleBar.untitledHeading'),
       lvl: Number(item.lvl) || 1
     }))
 })

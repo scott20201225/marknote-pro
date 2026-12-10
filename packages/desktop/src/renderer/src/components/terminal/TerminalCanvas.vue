@@ -71,15 +71,41 @@ const xtermRef = ref<HTMLDivElement | null>(null)
 let term: Terminal | null = null
 let fitAddon: FitAddon | null = null
 let searchAddon: SearchAddon | null = null
+let webglAddon: WebglAddon | null = null
 let unregisterDataListener: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
 
 const showSearch = ref(false)
 const searchQuery = ref('')
 
-function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme>) {
+function syncWebglRenderer(): void {
+  if (!term) return
+  const frosted = preferencesStore.editorFrostedGlass !== false
+  if (frosted) {
+    if (webglAddon) {
+      webglAddon.dispose()
+      webglAddon = null
+    }
+    return
+  }
+  if (!webglAddon) {
+    try {
+      const addon = new WebglAddon()
+      addon.onContextLoss(() => {
+        addon.dispose()
+        if (webglAddon === addon) webglAddon = null
+      })
+      term.loadAddon(addon)
+      webglAddon = addon
+    } catch (e) {
+      console.warn('WebGL terminal addon not supported, falling back to canvas', e)
+    }
+  }
+}
+
+function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme>, frosted: boolean) {
   return {
-    background: themeColors.background,
+    background: frosted ? 'rgba(0, 0, 0, 0)' : themeColors.background,
     foreground: themeColors.foreground,
     cursor: themeColors.cursor || themeColors.foreground,
     cursorAccent: themeColors.cursorAccent || themeColors.background,
@@ -106,14 +132,21 @@ function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme
 
 function applyTheme(): void {
   const appTheme = preferencesStore.theme || 'light'
+  const frosted = preferencesStore.editorFrostedGlass !== false
   const themeColors = getAdaptiveTerminalTheme(appTheme)
 
+  syncWebglRenderer()
+
   if (containerRef.value) {
-    containerRef.value.style.backgroundColor = themeColors.background
+    containerRef.value.style.backgroundColor = 'transparent'
   }
 
   if (term) {
-    term.options.theme = buildXtermTheme(themeColors)
+    term.options.theme = buildXtermTheme(themeColors, frosted)
+    const vp = term.element?.querySelector('.xterm-viewport') as HTMLElement | null
+    if (vp) {
+      vp.style.backgroundColor = frosted ? 'transparent' : themeColors.background
+    }
   }
 }
 
@@ -135,12 +168,14 @@ function fitAndSyncSize(forceResize = false): void {
 function initTerminal(): void {
   if (!xtermRef.value) return
 
+  const initialFrosted = preferencesStore.editorFrostedGlass !== false
   const initialTheme = getAdaptiveTerminalTheme(preferencesStore.theme || 'light')
   if (containerRef.value) {
-    containerRef.value.style.backgroundColor = initialTheme.background
+    containerRef.value.style.backgroundColor = 'transparent'
   }
 
   term = new Terminal({
+    allowTransparency: true,
     fontFamily: terminalStore.fontFamily,
     fontSize: terminalStore.fontSize,
     cursorBlink: terminalStore.cursorBlink,
@@ -150,7 +185,7 @@ function initTerminal(): void {
     // translating bare LF (\n) into CRLF breaks readline/TUI line-wrap & cursor movement.
     convertEol: props.session.type === 'serial' || props.session.type === 'rawSocket',
     cursorStyle: 'block',
-    theme: buildXtermTheme(initialTheme)
+    theme: buildXtermTheme(initialTheme, initialFrosted)
   })
 
   fitAddon = new FitAddon()
@@ -160,17 +195,6 @@ function initTerminal(): void {
   term.loadAddon(searchAddon)
 
   term.open(xtermRef.value)
-
-  // Try loading WebGL addon for GPU accelerated rendering
-  try {
-    const webglAddon = new WebglAddon()
-    webglAddon.onContextLoss(() => {
-      webglAddon.dispose()
-    })
-    term.loadAddon(webglAddon)
-  } catch (e) {
-    console.warn('WebGL terminal addon not supported, falling back to canvas', e)
-  }
 
   applyTheme()
 
@@ -382,9 +406,9 @@ watch(
   }
 )
 
-// Watch app theme changes
+// Watch app theme and frosted glass changes
 watch(
-  () => preferencesStore.theme,
+  () => [preferencesStore.theme, preferencesStore.editorFrostedGlass],
   () => {
     applyTheme()
   }
@@ -474,6 +498,10 @@ onBeforeUnmount(() => {
     resizeObserver.disconnect()
     resizeObserver = null
   }
+  if (webglAddon) {
+    webglAddon.dispose()
+    webglAddon = null
+  }
   if (term) {
     term.dispose()
     term = null
@@ -500,7 +528,7 @@ defineExpose({
   overflow: hidden;
   display: flex;
   flex-direction: column;
-  background-color: var(--editorBgColor, #1e1e1e);
+  background-color: transparent;
 }
 
 .terminal-xterm-host {
@@ -511,6 +539,12 @@ defineExpose({
   min-height: 0;
   overflow: hidden;
   background-color: transparent;
+}
+
+.terminal-xterm-host :deep(.xterm),
+.terminal-xterm-host :deep(.xterm-viewport),
+.terminal-xterm-host :deep(.xterm-screen) {
+  background-color: transparent !important;
 }
 
 .terminal-search-bar {

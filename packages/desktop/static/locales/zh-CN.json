@@ -2393,5 +2393,16 @@
     "errShaMismatch": "文件 {id} 完整性校验（SHA-256）失败",
     "usageTipTitle": "使用提示",
     "usageTipDesc": "支持直接从工作区外部（系统访达 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。"
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "编辑区毛玻璃：已开启",
+    "editorFrostedGlassDisabled": "编辑区毛玻璃：已关闭",
+    "untitledHeading": "无标题",
+    "toggleSideBar": "切换侧边栏",
+    "previousTab": "上一个标签页",
+    "nextTab": "下一个标签页"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} 词 · 约 {mins} 分钟"
   }
 }

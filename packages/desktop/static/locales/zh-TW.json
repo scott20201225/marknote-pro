@@ -326,7 +326,9 @@
       "selectWorkspaceFirstDetail": "請先在側邊欄選擇一個工作區再匯入。"
     },
     "toc": {
-      "title": "目錄"
+      "title": "目錄",
+      "rightDynamic": "右側動態目錄",
+      "leftFixed": "左側固定目錄"
     },
     "icons": {
       "files": "筆記",
@@ -2214,5 +2216,16 @@
     "errShaMismatch": "檔案 {id} 完整性驗證（SHA-256）失敗",
     "usageTipTitle": "使用提示",
     "usageTipDesc": "支援直接從工作區外部（系統訪達 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。"
+  },
+  "titleBar": {
+    "editorFrostedGlassEnabled": "編輯區毛玻璃：已開啟",
+    "editorFrostedGlassDisabled": "編輯區毛玻璃：已關閉",
+    "untitledHeading": "無標題",
+    "toggleSideBar": "切換側邊欄",
+    "previousTab": "上一個分頁",
+    "nextTab": "下一個分頁"
+  },
+  "statusBar": {
+    "wordsReadTime": "{words} 詞 · 約 {mins} 分鐘"
   }
 }

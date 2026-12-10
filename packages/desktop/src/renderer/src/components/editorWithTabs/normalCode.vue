@@ -391,11 +391,15 @@ onBeforeUnmount(() => {
 <style>
 .normal-code-container {
   position: relative;
-  width: 100%;
+  width: calc(100% - 8px);
   height: 100%;
+  margin: 0 8px 0 0;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--editorBgColor);
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+  background: var(--editor-card-bg);
+  box-shadow: 0 0 0 40px var(--editor-surround-bg);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -407,7 +411,7 @@ onBeforeUnmount(() => {
   width: 100%;
   box-sizing: border-box;
   overflow: hidden;
-  background: var(--editorBgColor);
+  background: transparent;
   color: var(--editorColor);
   flex: 1;
   position: relative;
@@ -420,13 +424,18 @@ onBeforeUnmount(() => {
   font-family: var(--codeFontFamily, monospace);
   font-size: var(--codeFontSize, 14px);
   line-height: 1.6;
-  background: transparent;
+  background: transparent !important;
   flex: 1;
+}
+
+.normal-code-editor .CodeMirror-scroll,
+.normal-code-editor .CodeMirror-sizer {
+  background: transparent !important;
 }
 
 .normal-code-editor .CodeMirror-gutters {
   border-right: 1px solid var(--borderColor, #333);
-  background-color: var(--sideBarBgColor, transparent);
+  background-color: color-mix(in srgb, var(--sideBarBgColor) 28%, transparent) !important;
 }
 
 .normal-code-editor .CodeMirror-linenumber {

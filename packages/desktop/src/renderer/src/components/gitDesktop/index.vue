@@ -27,8 +27,9 @@ const { t } = useI18n()
 const surfaceRef = ref<HTMLDivElement | null>(null)
 const preferencesStore = usePreferencesStore()
 const projectStore = useProjectStore()
-const { language, theme, zoom } = storeToRefs(preferencesStore)
+const { language, theme, zoom, editorFrostedGlass } = storeToRefs(preferencesStore)
 let boundsSyncAnimationFrame = 0
+let surfaceResizeObserver: ResizeObserver | null = null
 
 const GITHUB_DESKTOP_THEME_VARIABLES = [
   'themeColor',
@@ -131,6 +132,7 @@ const readGitHubDesktopThemePayload = (): GitHubDesktopThemePayload => {
   return {
     theme: theme.value,
     isDark: document.body.classList.contains('dark'),
+    frostedGlass: editorFrostedGlass.value !== false,
     colors
   }
 }
@@ -243,12 +245,18 @@ onMounted(() => {
   window.electron.ipcRenderer.on('mt::github-desktop::workspace-selected', applyWorkspacePath)
   window.electron.ipcRenderer.on('mt::github-desktop::workspace-selected-silent', applyWorkspacePathSilently)
   window.addEventListener('resize', syncBounds)
+  if (typeof ResizeObserver !== 'undefined' && surfaceRef.value) {
+    surfaceResizeObserver = new ResizeObserver(() => {
+      syncBounds()
+    })
+    surfaceResizeObserver.observe(surfaceRef.value)
+  }
   window.addEventListener('marknotepro:resume-native-editor', resumeAfterHostOverlay)
   window.addEventListener('marktextpro:resume-native-editor', resumeAfterHostOverlay)
   bus.on('language-changed', handleLanguageChanged)
 })
 
-watch(theme, () => {
+watch([theme, editorFrostedGlass], () => {
   syncGitHubDesktopTheme()
 })
 
@@ -271,6 +279,10 @@ const handleLanguageChanged = (locale?: unknown): void => {
 }
 
 onBeforeUnmount(() => {
+  if (surfaceResizeObserver) {
+    surfaceResizeObserver.disconnect()
+    surfaceResizeObserver = null
+  }
   if (surfaceRef.value) surfaceRef.value.style.backgroundImage = ''
   if (boundsSyncAnimationFrame) {
     window.cancelAnimationFrame(boundsSyncAnimationFrame)
@@ -294,7 +306,7 @@ onBeforeUnmount(() => {
   min-width: 0;
   min-height: 0;
   overflow: hidden;
-  background: var(--editorBgColor);
+  background: transparent;
 }
 
 .github-desktop-surface {
@@ -315,6 +327,7 @@ onBeforeUnmount(() => {
   left: 0;
   height: var(--titleBarHeight);
   z-index: 2;
+  background: color-mix(in srgb, var(--sideBarBgColor, var(--editorBgColor)) 78%, transparent);
   user-select: none;
   -webkit-app-region: drag;
   app-region: drag;

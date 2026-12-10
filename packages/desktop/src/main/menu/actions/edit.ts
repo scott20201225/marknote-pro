@@ -42,11 +42,14 @@ ipcMain.on('mt::ask-for-image-auto-path', (e, { pathname, src, id }) => {
 // --- Menu actions -------------------------------------------------------------
 
 const getFocusedBrowserViewWebContents = (win: BrowserWindow): Electron.WebContents | null => {
-  const views = win.getBrowserViews()
-  const focusedView = views.find(
-    (v) => !v.webContents.isDestroyed() && v.webContents.isFocused()
-  )
-  return focusedView ? focusedView.webContents : null
+  const childViews = [...win.getBrowserViews(), ...(win.contentView?.children ?? [])]
+  for (const view of childViews) {
+    const wc = (view as { webContents?: Electron.WebContents }).webContents
+    if (wc && !wc.isDestroyed() && wc.isFocused()) {
+      return wc
+    }
+  }
+  return null
 }
 
 export const editorUndo = (win: Win): void => {

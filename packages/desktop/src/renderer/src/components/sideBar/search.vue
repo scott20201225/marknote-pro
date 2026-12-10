@@ -327,6 +327,11 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   height: 100%;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 10%, transparent);
+  background: color-mix(in srgb, var(--editorBgColor) 28%, transparent);
+  overflow: hidden;
+  box-sizing: border-box;
 }
 .search-wrapper {
   display: flex;

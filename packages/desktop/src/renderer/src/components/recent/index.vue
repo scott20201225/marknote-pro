@@ -30,9 +30,14 @@ const message = computed(() => {
 
 <style scoped>
 .recent-files-projects {
-  background: var(--editorBgColor);
+  background: var(--editor-card-bg);
   flex: 1;
   min-height: 0;
+  margin: 0 8px 0 0;
+  border-radius: 12px;
+  border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
+  box-shadow: 0 0 0 40px var(--editor-surround-bg);
+  overflow: hidden;
   display: flex;
   align-items: center;
   justify-content: space-around;
