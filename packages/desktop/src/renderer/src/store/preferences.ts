@@ -18,7 +18,7 @@ export type PreferHeadingStyle = 'atx' | 'setext'
 export type FrontmatterType = '-' | ';' | '{' | '+'
 export type SequenceTheme = 'hand' | 'simple'
 export type ScreenshotSaveMethod = 'attachment' | 'base64'
-export type FileSortBy = 'created' | 'modified' | 'title'
+export type FileSortBy = 'created' | 'modified' | 'title' | 'type' | 'size'
 export type FileSortOrder = 'asc' | 'desc'
 export type NoteNavigationMode = 'tree' | 'tree-list'
 
@@ -141,7 +141,7 @@ export const usePreferencesStore = defineStore('preferences', {
     zoom: 1.0,
     hideScrollbar: false,
     wordWrapInToc: false,
-    fileSortBy: 'created',
+    fileSortBy: 'title',
     fileSortOrder: 'asc',
     startUpAction: 'folder',
     restoreLayoutState: true,

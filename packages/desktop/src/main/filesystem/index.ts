@@ -1,4 +1,5 @@
 import { readlinkSync, ensureDir } from 'fs-extra'
+import fsPromises from 'fs/promises'
 import path from 'path'
 import writeFileAtomic from 'write-file-atomic'
 import { isDirectory, isFile, isSymbolicLink } from 'common/filesystem'
@@ -37,6 +38,18 @@ export const writeFile = async(
   // deleted folder first so an (auto)save into it still succeeds (#3509).
   await ensureDir(path.dirname(pathname))
 
+  let previousBirthtimeMs = 0
+  if (process.platform === 'darwin') {
+    try {
+      const existingStat = await fsPromises.stat(pathname)
+      if (Number.isFinite(existingStat.birthtimeMs) && existingStat.birthtimeMs > 0) {
+        previousBirthtimeMs = existingStat.birthtimeMs
+      }
+    } catch {
+      // File does not exist yet — no prior birthtime to preserve.
+    }
+  }
+
   // Durable atomic save: write to a temp file in the target's directory, fsync
   // it, then rename it over the target. This survives an application crash AND
   // a power loss / OS reboot — the fsync before the rename is what closes the
@@ -46,4 +59,21 @@ export const writeFile = async(
   // symlink to its target, and uses a unique temp name — all of which a plain
   // temp+rename dropped.
   await writeFileAtomic(pathname, content, options)
+
+  if (process.platform === 'darwin' && previousBirthtimeMs > 0) {
+    try {
+      const updatedStat = await fsPromises.stat(pathname)
+      if (previousBirthtimeMs < updatedStat.birthtimeMs) {
+        const birthDate = new Date(previousBirthtimeMs)
+        const mtimeDate = new Date(Math.max(updatedStat.mtimeMs, previousBirthtimeMs))
+        // On macOS APFS/HFS+, utimes() with a timestamp earlier than current
+        // birthtime lowers the inode's birthtime; a second utimes() restores the
+        // save mtime without resetting birthtime.
+        await fsPromises.utimes(pathname, birthDate, birthDate)
+        await fsPromises.utimes(pathname, mtimeDate, mtimeDate)
+      }
+    } catch {
+      // Best-effort birthtime preservation; the atomic save itself succeeded.
+    }
+  }
 }

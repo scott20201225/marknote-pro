@@ -10,6 +10,7 @@ import staticCommands, {
   getCommandsWithDescriptions,
   type CommandDescriptor
 } from '../commands'
+import getCommandDescriptionById from '../commands/descriptions'
 
 type Command = CommandDescriptor
 type Root = { subcommands: Command[] }
@@ -18,9 +19,33 @@ export const useCommandCenterStore = defineStore('commandCenter', () => {
   const rootCommand = ref<Root>(
     new RootCommand(staticCommands as unknown as CommandDescriptor[]) as Root
   )
+  const runtimeCommands: Command[] = []
+  let cachedKeybindingMap: Record<string, string> = {}
+
+  const applyShortcuts = (commands: Command[]): void => {
+    for (const entry of commands) {
+      const value = cachedKeybindingMap[entry.id]
+      if (value) {
+        entry.shortcut = normalizeAccelerator(value)
+      }
+    }
+  }
 
   function REGISTER_COMMAND(command: Command): void {
-    rootCommand.value.subcommands.push(command)
+    const existingRuntimeIdx = runtimeCommands.findIndex((c) => c.id === command.id)
+    if (existingRuntimeIdx !== -1) {
+      runtimeCommands[existingRuntimeIdx] = command
+    } else {
+      runtimeCommands.push(command)
+    }
+
+    const existingSubIdx = rootCommand.value.subcommands.findIndex((c) => c.id === command.id)
+    if (existingSubIdx !== -1) {
+      rootCommand.value.subcommands[existingSubIdx] = command
+    } else {
+      rootCommand.value.subcommands.push(command)
+    }
+    applyShortcuts([command])
   }
 
   function SORT_COMMANDS(): void {
@@ -29,14 +54,30 @@ export const useCommandCenterStore = defineStore('commandCenter', () => {
     )
   }
 
-  async function LISTEN_COMMAND_CENTER_BUS(): Promise<void> {
-    rootCommand.value.subcommands = await getCommandsWithDescriptions()
+  async function syncCommandsWithDescriptions(): Promise<void> {
+    const staticList = await getCommandsWithDescriptions()
+    const mergedById = new Map<string, Command>()
+    for (const cmd of staticList) {
+      mergedById.set(cmd.id, cmd)
+    }
+    for (const cmd of runtimeCommands) {
+      const localized = getCommandDescriptionById(cmd.id)
+      if (localized) {
+        cmd.description = localized
+      }
+      mergedById.set(cmd.id, cmd)
+    }
+    const nextCommands = Array.from(mergedById.values())
+    applyShortcuts(nextCommands)
+    rootCommand.value.subcommands = nextCommands
     SORT_COMMANDS()
+  }
 
-    // Listen for language changes and update command descriptions.
-    bus.on('language-changed', async() => {
-      rootCommand.value.subcommands = await getCommandsWithDescriptions()
-      SORT_COMMANDS()
+  async function LISTEN_COMMAND_CENTER_BUS(): Promise<void> {
+    // Attach listeners synchronously before awaiting command descriptions so
+    // early events emitted during startup are never dropped.
+    bus.on('language-changed', () => {
+      void syncCommandsWithDescriptions()
     })
 
     bus.on('cmd::sort-commands', () => {
@@ -44,14 +85,9 @@ export const useCommandCenterStore = defineStore('commandCenter', () => {
     })
 
     window.electron.ipcRenderer.on('mt::keybindings-response', (_e, keybindingMap) => {
-      const map = keybindingMap as Record<string, string>
-      const { subcommands } = rootCommand.value
-      for (const entry of subcommands) {
-        const value = map[entry.id]
-        if (value) {
-          entry.shortcut = normalizeAccelerator(value)
-        }
-      }
+      cachedKeybindingMap = { ...((keybindingMap as Record<string, string>) || {}) }
+      applyShortcuts(rootCommand.value.subcommands)
+      applyShortcuts(runtimeCommands)
     })
 
     // Register commands that are created at runtime.
@@ -61,11 +97,13 @@ export const useCommandCenterStore = defineStore('commandCenter', () => {
 
     // Allow other components to execute commands with predefined values.
     bus.on('cmd::execute', (commandId: unknown) => {
-      executeCommand(rootCommand.value, String(commandId))
+      executeCommand(rootCommand.value, runtimeCommands, String(commandId))
     })
     window.electron.ipcRenderer.on('mt::execute-command-by-id', (_e, commandId) => {
-      executeCommand(rootCommand.value, String(commandId))
+      executeCommand(rootCommand.value, runtimeCommands, String(commandId))
     })
+
+    await syncCommandsWithDescriptions()
   }
 
   return {
@@ -76,9 +114,11 @@ export const useCommandCenterStore = defineStore('commandCenter', () => {
   }
 })
 
-const executeCommand = (root: Root, commandId: string): void => {
+const executeCommand = (root: Root, runtimeCommands: Command[], commandId: string): void => {
   const { subcommands } = root
-  const command = subcommands.find((c) => c.id === commandId)
+  const command =
+    subcommands.find((c) => c.id === commandId) ??
+    runtimeCommands.find((c) => c.id === commandId)
   if (!command) {
     const errorMsg = `Cannot execute command "${commandId}" because it's missing.`
     log.error(errorMsg)

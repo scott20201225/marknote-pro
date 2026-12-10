@@ -9,6 +9,7 @@ import { isFile as commonIsFile, isDirectory as commonIsDirectory } from 'common
 interface SerializedStat {
   size: number
   mtimeMs: number
+  birthtimeMs: number
   ctimeMs: number
   isFile: boolean
   isDirectory: boolean
@@ -18,6 +19,7 @@ interface SerializedStat {
 const serializeStat = (stats: Stats): SerializedStat => ({
   size: stats.size,
   mtimeMs: stats.mtimeMs,
+  birthtimeMs: stats.birthtimeMs,
   ctimeMs: stats.ctimeMs,
   isFile: stats.isFile(),
   isDirectory: stats.isDirectory(),

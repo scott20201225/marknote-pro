@@ -83,7 +83,7 @@ import bus from '@/bus'
 import { isOsx } from '@/util'
 import type { TabDescriptor } from './types'
 
-const TREE_MODE_MIN_WIDTH = 252
+const TREE_MODE_MIN_WIDTH = 310
 
 const layoutStore = useLayoutStore()
 const projectStore = useProjectStore()
@@ -93,7 +93,7 @@ const sideBar = ref<HTMLDivElement | null>(null)
 const dragBar = ref<HTMLDivElement | null>(null)
 
 const openedFiles = ref<TabDescriptor[]>([])
-const sideBarViewWidth = ref(280)
+const sideBarViewWidth = ref(310)
 const noteListViewWidth = ref(300)
 
 const { rightColumn, sideBarWidth, noteNavigationMode, noteListWidth } = storeToRefs(layoutStore)
@@ -332,9 +332,9 @@ const handleLeftBottomClick = (name: string): void => {
   display: flex;
   flex-shrink: 0;
   flex-grow: 0;
-  width: 280px;
+  width: 310px;
   height: 100%;
-  min-width: 252px;
+  min-width: 310px;
   position: relative;
   color: var(--sideBarColor);
   user-select: none;

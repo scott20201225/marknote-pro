@@ -759,15 +759,19 @@
         "fileSortBy": {
           "title": "文件排序方式",
           "creationTime": "创建时间",
-          "modificationTime": "修改时间",
-          "filename": "文件名"
+          "modificationTime": "更新时间",
+          "filename": "名称",
+          "fileType": "文件类型",
+          "fileSize": "大小"
         },
         "fileSortOrder": {
           "title": "排序顺序",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "从旧到新",
-          "newestFirst": "从新到旧"
+          "newestFirst": "从新到旧",
+          "smallestFirst": "从小到大",
+          "largestFirst": "从大到小"
         }
       },
       "misc": {
@@ -2400,7 +2404,11 @@
     "untitledHeading": "无标题",
     "toggleSideBar": "切换侧边栏",
     "previousTab": "上一个标签页",
-    "nextTab": "下一个标签页"
+    "nextTab": "下一个标签页",
+    "searchWorkspaceFiles": "搜索工作区文件",
+    "sortFiles": "文件排序",
+    "sortAscending": "升序",
+    "sortDescending": "降序"
   },
   "statusBar": {
     "wordsReadTime": "{words} 词 · 约 {mins} 分钟"

@@ -759,15 +759,19 @@
         "fileSortBy": {
           "title": "File Sort By",
           "creationTime": "Creation Time",
-          "modificationTime": "Modification Time",
-          "filename": "File Name"
+          "modificationTime": "Updated Time",
+          "filename": "Name",
+          "fileType": "File Type",
+          "fileSize": "File Size"
         },
         "fileSortOrder": {
           "title": "Sort Order",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "Oldest First",
-          "newestFirst": "Newest First"
+          "newestFirst": "Newest First",
+          "smallestFirst": "Smallest First",
+          "largestFirst": "Largest First"
         }
       },
       "misc": {
@@ -1823,7 +1827,11 @@
     "untitledHeading": "Untitled",
     "toggleSideBar": "Toggle Side Bar",
     "previousTab": "Previous Tab",
-    "nextTab": "Next Tab"
+    "nextTab": "Next Tab",
+    "searchWorkspaceFiles": "Search Workspace Files",
+    "sortFiles": "Sort Files",
+    "sortAscending": "Ascending",
+    "sortDescending": "Descending"
   },
   "statusBar": {
     "wordsReadTime": "{words} words · ~{mins} min"

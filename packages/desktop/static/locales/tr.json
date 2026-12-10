@@ -542,15 +542,19 @@
         "fileSortBy": {
           "title": "Dosya Sıralama Ölçütü",
           "creationTime": "Oluşturulma Zamanı",
-          "modificationTime": "Değiştirilme Zamanı",
-          "filename": "Dosya Adı"
+          "modificationTime": "Güncellenme Zamanı",
+          "filename": "Ad",
+          "fileType": "Dosya Türü",
+          "fileSize": "Boyut"
         },
         "fileSortOrder": {
           "title": "Sıralama Düzeni",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "Önce En Eski",
-          "newestFirst": "Önce En Yeni"
+          "newestFirst": "Önce En Yeni",
+          "smallestFirst": "Önce Küçük",
+          "largestFirst": "Önce Büyük"
         }
       },
       "misc": {
@@ -2185,7 +2189,11 @@
     "untitledHeading": "Başlıksız",
     "toggleSideBar": "Kenar Çubuğunu Aç/Kapat",
     "previousTab": "Önceki Sekme",
-    "nextTab": "Sonraki Sekme"
+    "nextTab": "Sonraki Sekme",
+    "searchWorkspaceFiles": "Çalışma Alanı Dosyalarını Ara",
+    "sortFiles": "Dosyaları Sırala",
+    "sortAscending": "Artan",
+    "sortDescending": "Azalan"
   },
   "statusBar": {
     "wordsReadTime": "{words} kelime · ~{mins} dk"

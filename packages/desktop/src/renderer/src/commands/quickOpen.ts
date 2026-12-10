@@ -13,12 +13,40 @@ interface QuickOpenSubcommand {
   title?: string
 }
 
+interface WorkspaceTreeFileLike {
+  pathname: string
+  name?: string
+}
+
+interface WorkspaceTreeFolderLike {
+  pathname: string
+  name?: string
+  folders?: WorkspaceTreeFolderLike[]
+  files?: WorkspaceTreeFileLike[]
+}
+
 interface FolderState {
-  projectTree: { pathname: string } | null
+  projectTree: WorkspaceTreeFolderLike | null
 }
 type RootState = { editor: EditorState; project: FolderState; [key: string]: unknown }
 
 type CancelFn = (() => void) | null
+
+const MAX_QUICK_OPEN_RESULTS = 50
+
+const getBasename = (pathname: string): string => {
+  const parts = pathname.split(/[/\\]/)
+  return parts[parts.length - 1] || pathname
+}
+
+const buildSearchRegex = (query: string): RegExp =>
+  new RegExp(
+    query.replace(SPECIAL_CHARS, (p) => {
+      if (p === '*') return '.*'
+      return p === '\\' ? '\\\\' : `\\${p}`
+    }),
+    'i'
+  )
 
 // The quick open command
 class QuickOpenCommand {
@@ -50,8 +78,28 @@ class QuickOpenCommand {
     this._cancelFn = null
   }
 
+  _collectWorkspaceFiles = (
+    node: WorkspaceTreeFolderLike | null | undefined,
+    out: WorkspaceTreeFileLike[] = []
+  ): WorkspaceTreeFileLike[] => {
+    if (!node) return out
+    if (Array.isArray(node.files)) {
+      for (const file of node.files) {
+        if (file?.pathname) {
+          out.push(file)
+        }
+      }
+    }
+    if (Array.isArray(node.folders)) {
+      for (const folder of node.folders) {
+        this._collectWorkspaceFiles(folder, out)
+      }
+    }
+    return out
+  }
+
   search = async(query: string): Promise<QuickOpenSubcommand[]> => {
-    // Show opened files when no query given.
+    // Show opened files (plus workspace files) when no query given.
     if (!query) {
       return this.subcommands
     }
@@ -62,7 +110,14 @@ class QuickOpenCommand {
       this._cancelFn = null
     }
 
-    const timeout = delay(300)
+    const tree = this._folderState.projectTree
+    const hasPopulatedTree =
+      !!tree && (Array.isArray(tree.files) || Array.isArray(tree.folders))
+    if (hasPopulatedTree || !tree) {
+      return this._doSearch(query)
+    }
+
+    const timeout = delay(250)
     this._cancelFn = () => {
       timeout.cancel()
       this._cancelFn = null
@@ -74,24 +129,42 @@ class QuickOpenCommand {
 
   run = async(): Promise<void> => {
     const { _editorState, _folderState } = this
+    this.placeholder = t('commandPalette.placeholders.searchFileToOpen')
     if (!_folderState.projectTree && _editorState.tabs.length === 0) {
-      throw new Error(null as unknown as string)
+      this.subcommands = []
+      return
     }
 
-    this.subcommands = _editorState.tabs
-      .map((tab) => tab.pathname)
-      // Filter untitled tabs
-      .filter((tabPath: string | null | undefined) => !!tabPath)
-      .map((pathname: string) => {
-        const item: QuickOpenSubcommand = { id: pathname }
-        Object.assign(item, this._getPath(pathname))
-        return item
-      })
+    const seen = new Set<string>()
+    const initialItems: QuickOpenSubcommand[] = []
+
+    for (const tab of _editorState.tabs) {
+      const pathname = tab.pathname
+      if (!pathname || seen.has(pathname)) continue
+      seen.add(pathname)
+      const item: QuickOpenSubcommand = { id: pathname }
+      Object.assign(item, this._getPath(pathname))
+      initialItems.push(item)
+    }
+
+    const tree = _folderState.projectTree
+    if (tree && (Array.isArray(tree.files) || Array.isArray(tree.folders))) {
+      const workspaceFiles = this._collectWorkspaceFiles(tree)
+      for (const file of workspaceFiles) {
+        if (initialItems.length >= MAX_QUICK_OPEN_RESULTS) break
+        if (!file.pathname || seen.has(file.pathname)) continue
+        seen.add(file.pathname)
+        const item: QuickOpenSubcommand = { id: file.pathname }
+        Object.assign(item, this._getPath(file.pathname))
+        initialItems.push(item)
+      }
+    }
+
+    this.subcommands = initialItems
   }
 
   execute = async(): Promise<void> => {
-    // Timeout to hide the command palette and then show again to prevent issues.
-    await delay(100)
+    // Emit immediately; palette listener handles replacing active view cleanly.
     bus.emit('show-command-palette', this)
   }
 
@@ -117,26 +190,23 @@ class QuickOpenCommand {
       return []
     }
 
+    const re = buildSearchRegex(query)
+    const normalizedQuery = query.toLowerCase()
     const searchResult: string[] = []
+    const seen = new Set<string>()
     const rootPath: string | null = isRootDirOpened ? _folderState.projectTree!.pathname : null
 
     // Add files that are not in the current root directory but opened.
     if (tabsAvailable) {
-      const re = new RegExp(
-        query.replace(SPECIAL_CHARS, (p) => {
-          if (p === '*') return '.*'
-          return p === '\\' ? '\\\\' : `\\${p}`
-        }),
-        'i'
-      )
-
       for (const tab of _editorState.tabs) {
         const { pathname } = tab
         if (
           pathname &&
-          re.test(pathname) &&
+          !seen.has(pathname) &&
+          re.test(getBasename(pathname)) &&
           (!rootPath || !window.fileUtils.isChildOfDirectory(rootPath, pathname))
         ) {
+          seen.add(pathname)
           searchResult.push(pathname)
         }
       }
@@ -152,26 +222,55 @@ class QuickOpenCommand {
       })
     }
 
-    // Search root directory on disk.
+    const tree = _folderState.projectTree!
+    if (Array.isArray(tree.files) || Array.isArray(tree.folders)) {
+      const workspaceFiles = this._collectWorkspaceFiles(tree)
+      const rankedMatches: Array<{ pathname: string; rank: number }> = []
+      for (const file of workspaceFiles) {
+        if (!file.pathname || seen.has(file.pathname)) continue
+        const filename = file.name || getBasename(file.pathname)
+        if (!re.test(filename)) continue
+
+        const lowerName = filename.toLowerCase()
+        const rank = lowerName.startsWith(normalizedQuery) ? 0 : 1
+        seen.add(file.pathname)
+        rankedMatches.push({ pathname: file.pathname, rank })
+      }
+      rankedMatches.sort((a, b) => a.rank - b.rank || a.pathname.localeCompare(b.pathname))
+      for (const match of rankedMatches) {
+        if (searchResult.length >= MAX_QUICK_OPEN_RESULTS) break
+        searchResult.push(match.pathname)
+      }
+
+      return searchResult.map((pathname) => {
+        const item: QuickOpenSubcommand = { id: pathname }
+        Object.assign(item, this._getPath(pathname))
+        return item
+      })
+    }
+
+    // Fallback: Search root directory on disk if workspace tree isn't populated.
     return new Promise<QuickOpenSubcommand[]>((resolve, reject) => {
       let canceled = false
       const promises: Promise<void> & { cancel?: () => void } = this._directorySearcher
         .search([rootPath!], '', {
           didMatch: (result: unknown) => {
             if (canceled) return
-            searchResult.push(result as string)
+            const matchedPath = result as string
+            if (!seen.has(matchedPath)) {
+              seen.add(matchedPath)
+              searchResult.push(matchedPath)
+            }
           },
           didSearchPaths: (numPathsFound: unknown) => {
-            // Cancel when more than 30 files were found. User should specify the search query.
-            if (!canceled && (numPathsFound as number) > 30) {
+            // Cancel when more than 50 files were found. User should specify the search query.
+            if (!canceled && (numPathsFound as number) > MAX_QUICK_OPEN_RESULTS) {
               canceled = true
               if (promises.cancel) {
                 promises.cancel()
               }
             }
           },
-
-          // Only search markdown files that contain the query string.
           inclusions: this._getInclusions(query)
         })
         .then(() => {
@@ -200,16 +299,7 @@ class QuickOpenCommand {
   }
 
   _getInclusions = (query: string): string[] => {
-    // NOTE: This will fail on `foo.m` because we search for `foo.m.md`.
-    if (window.fileUtils.hasMarkdownExtension(query)) {
-      return [`*${query}`]
-    }
-
-    const inclusions: string[] = []
-    for (let i = 0; i < window.fileUtils.MARKDOWN_INCLUSIONS.length; ++i) {
-      inclusions[i] = `*${query}` + window.fileUtils.MARKDOWN_INCLUSIONS[i]
-    }
-    return inclusions
+    return [`*${query}*`]
   }
 
   _getPath = (pathname: string): { title?: string; description: string } => {

@@ -543,14 +543,18 @@
           "title": "파일 정렬 기준",
           "creationTime": "생성 시간",
           "modificationTime": "수정 시간",
-          "filename": "파일 이름"
+          "filename": "이름",
+          "fileType": "파일 유형",
+          "fileSize": "크기"
         },
         "fileSortOrder": {
           "title": "정렬 순서",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "오래된 순",
-          "newestFirst": "최신 순"
+          "newestFirst": "최신 순",
+          "smallestFirst": "작은 순",
+          "largestFirst": "큰 순"
         }
       },
       "misc": {
@@ -2185,7 +2189,11 @@
     "untitledHeading": "제목 없음",
     "toggleSideBar": "사이드바 전환",
     "previousTab": "이전 탭",
-    "nextTab": "다음 탭"
+    "nextTab": "다음 탭",
+    "searchWorkspaceFiles": "작업 공간 파일 검색",
+    "sortFiles": "파일 정렬",
+    "sortAscending": "오름차순",
+    "sortDescending": "내림차순"
   },
   "statusBar": {
     "wordsReadTime": "{words} 단어 · 약 {mins}분"

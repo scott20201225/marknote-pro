@@ -20,6 +20,7 @@ import { usePreferencesStore } from './preferences'
 import { useProjectStore } from './project'
 import { useLayoutStore } from './layout'
 import { useTerminalStore } from './terminal'
+import { useCommandCenterStore } from './commandCenter'
 import { useMainStore } from '.'
 import { t } from '../i18n'
 import { debouncedSendBufferedState, sendBufferedState } from './bufferedState'
@@ -1834,25 +1835,24 @@ export const useEditorStore = defineStore('editor', {
         }
       }
 
-      // Delay load runtime commands and initialize commands.
-      setTimeout(() => {
-        bus.emit('cmd::register-command', new FileEncodingCommand(this))
-        bus.emit(
-          'cmd::register-command',
-          new QuickOpenCommand({
-            editor: this,
-            preferences: preferencesStore,
-            project: projectStore
-          })
-        )
-        bus.emit('cmd::register-command', new LineEndingCommand(this))
-        bus.emit('cmd::register-command', new TrailingNewlineCommand(this))
+      // Register runtime commands directly on commandCenterStore so registration
+      // never depends on listener initialization order or language changes.
+      const commandCenterStore = useCommandCenterStore()
+      commandCenterStore.REGISTER_COMMAND(new FileEncodingCommand(this))
+      commandCenterStore.REGISTER_COMMAND(
+        new QuickOpenCommand({
+          editor: this,
+          preferences: preferencesStore,
+          project: projectStore
+        })
+      )
+      commandCenterStore.REGISTER_COMMAND(new LineEndingCommand(this))
+      commandCenterStore.REGISTER_COMMAND(new TrailingNewlineCommand(this))
 
-        setTimeout(() => {
-          window.electron.ipcRenderer.send('mt::request-keybindings')
-          bus.emit('cmd::sort-commands')
-        }, 100)
-      }, 400)
+      setTimeout(() => {
+        window.electron.ipcRenderer.send('mt::request-keybindings')
+        commandCenterStore.SORT_COMMANDS()
+      }, 200)
 
       window.electron.ipcRenderer.on('mt::bootstrap-editor', (_, config) => {
         applyBootstrapConfig(config as BootstrapEditorConfig)

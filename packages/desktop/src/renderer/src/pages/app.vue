@@ -1019,6 +1019,7 @@ onBeforeUnmount(() => {
 }
 
 .editor-tab-scroll-button {
+  -webkit-app-region: no-drag;
   width: 24px;
   height: 24px;
   margin: 0 auto;
@@ -1026,7 +1027,7 @@ onBeforeUnmount(() => {
   border: none;
   border-radius: 7px;
   background: transparent;
-  color: var(--editorColor50);
+  color: var(--editorColor60);
   display: flex;
   align-items: center;
   justify-content: center;

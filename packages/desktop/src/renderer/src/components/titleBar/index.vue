@@ -87,6 +87,93 @@
         </el-tooltip>
 
         <el-tooltip
+          :content="t('titleBar.searchWorkspaceFiles')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :aria-label="t('titleBar.searchWorkspaceFiles')"
+            @click.stop="openWorkspaceFileSearch"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="11" cy="11" r="7" />
+              <line x1="20" y1="20" x2="16.2" y2="16.2" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-popover
+          v-model:visible="sortPopoverVisible"
+          placement="bottom-start"
+          trigger="click"
+          :width="184"
+          popper-class="toc-mode-popover sort-mode-popover"
+        >
+          <template #reference>
+            <span class="sort-popover-trigger">
+              <el-tooltip
+                :content="t('titleBar.sortFiles')"
+                placement="bottom"
+                :open-delay="400"
+              >
+                <button
+                  type="button"
+                  class="titlebar-quick-button titlebar-left-button"
+                  :class="{ 'is-active': sortPopoverVisible }"
+                  :aria-label="t('titleBar.sortFiles')"
+                  :aria-expanded="sortPopoverVisible"
+                >
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M7 4v16" />
+                    <path d="m3 8 4-4 4 4" />
+                    <path d="M17 20V4" />
+                    <path d="m13 16 4 4 4-4" />
+                  </svg>
+                </button>
+              </el-tooltip>
+            </span>
+          </template>
+          <div class="sort-menu">
+            <div class="sort-order-switch" role="group" :aria-label="t('preferences.general.sidebar.fileSortOrder.title')">
+              <button
+                type="button"
+                class="sort-order-pill"
+                :class="{ 'is-selected': fileSortOrder === 'asc' }"
+                @click="setFileSortOrder('asc')"
+              >
+                <span>↑</span>
+                <span>{{ t('titleBar.sortAscending') }}</span>
+              </button>
+              <button
+                type="button"
+                class="sort-order-pill"
+                :class="{ 'is-selected': fileSortOrder === 'desc' }"
+                @click="setFileSortOrder('desc')"
+              >
+                <span>↓</span>
+                <span>{{ t('titleBar.sortDescending') }}</span>
+              </button>
+            </div>
+            <div class="sort-menu-divider" />
+            <div class="toc-mode-menu">
+              <button
+                v-for="option of sortByOptions"
+                :key="option.value"
+                type="button"
+                class="toc-mode-option"
+                :class="{ 'is-selected': fileSortBy === option.value }"
+                @click="setFileSortBy(option.value)"
+              >
+                <span class="toc-mode-dot" />
+                <span>{{ option.label }}</span>
+              </button>
+            </div>
+          </div>
+        </el-popover>
+
+        <el-tooltip
           :content="editorFrostedGlass ? t('titleBar.editorFrostedGlassEnabled') : t('titleBar.editorFrostedGlassDisabled')"
           placement="bottom"
           :open-delay="400"
@@ -260,9 +347,26 @@ onMounted(async () => {
   } catch {}
 })
 
-const { titleBarStyle, sourceCode, editorFrostedGlass } = storeToRefs(preferencesStore)
+const { titleBarStyle, sourceCode, editorFrostedGlass, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
 const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
+const sortPopoverVisible = ref(false)
+
+watch(sortPopoverVisible, (visible) => {
+  if (visible) {
+    bus.emit('host-overlay:show', 'titlebar-sort')
+  } else {
+    bus.emit('host-overlay:hide', 'titlebar-sort')
+  }
+})
+
+const sortByOptions = computed(() => [
+  { value: 'title', label: t('preferences.general.sidebar.fileSortBy.filename') },
+  { value: 'created', label: t('preferences.general.sidebar.fileSortBy.creationTime') },
+  { value: 'modified', label: t('preferences.general.sidebar.fileSortBy.modificationTime') },
+  { value: 'type', label: t('preferences.general.sidebar.fileSortBy.fileType') },
+  { value: 'size', label: t('preferences.general.sidebar.fileSortBy.fileSize') }
+])
 
 const isSidebarCollapsed = computed(() => effectiveSideBarWidth.value < 120)
 
@@ -310,6 +414,24 @@ const toggleSideBar = () => {
 const switchTab = (next: boolean) => {
   if (tabs.value.length <= 1) return
   editorStore.CYCLE_TABS(next)
+}
+
+const openWorkspaceFileSearch = () => {
+  bus.emit('cmd::execute', 'file.quick-open')
+}
+
+const setFileSortBy = (value: string) => {
+  preferencesStore.SET_SINGLE_PREFERENCE({
+    type: 'fileSortBy',
+    value
+  })
+}
+
+const setFileSortOrder = (value: 'asc' | 'desc') => {
+  preferencesStore.SET_SINGLE_PREFERENCE({
+    type: 'fileSortOrder',
+    value
+  })
 }
 
 const toggleEditorFrostedGlass = () => {
@@ -391,6 +513,7 @@ const offLeaveFullScreen = window.electron.ipcRenderer.on(
 )
 
 onBeforeUnmount(() => {
+  bus.emit('host-overlay:hide', 'titlebar-sort')
   offMaximize()
   offUnmaximize()
   offEnterFullScreen()
@@ -431,7 +554,7 @@ onBeforeUnmount(() => {
 }
 
 .title-bar.isOsx:not(.fullscreen) .title-bar-left {
-  padding-left: 88px;
+  padding-left: 90px;
 }
 
 .title-bar.isOsx.fullscreen .title-bar-left {
@@ -441,8 +564,13 @@ onBeforeUnmount(() => {
 .title-bar-left-actions {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-shrink: 0;
+}
+
+.sort-popover-trigger {
+  display: inline-flex;
+  align-items: center;
 }
 
 .title-bar.sidebar-collapsed .title-bar-tabs-slot {
@@ -497,8 +625,8 @@ onBeforeUnmount(() => {
 }
 
 :deep(.titlebar-quick-button.titlebar-left-button) {
-  width: 32px;
-  height: 32px;
+  width: 31px;
+  height: 31px;
 }
 
 :deep(.titlebar-quick-button:hover:not(:disabled)) {
@@ -637,5 +765,51 @@ onBeforeUnmount(() => {
 
 .toc-mode-option.is-selected .toc-mode-dot {
   opacity: 1;
+}
+
+.sort-menu {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sort-order-switch {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+}
+
+.sort-order-pill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 5px 8px;
+  border: none;
+  border-radius: 7px;
+  background: color-mix(in srgb, var(--editorColor) 5%, transparent);
+  color: color-mix(in srgb, var(--editorColor) 72%, transparent);
+  font-size: 12px;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background-color 0.13s ease, color 0.13s ease;
+}
+
+.sort-order-pill:hover {
+  background: color-mix(in srgb, var(--editorColor) 9%, transparent);
+  color: var(--editorColor80);
+}
+
+.sort-order-pill.is-selected {
+  background: color-mix(in srgb, var(--themeColor) 14%, transparent);
+  color: var(--themeColor);
+  font-weight: 500;
+}
+
+.sort-menu-divider {
+  height: 1px;
+  margin: 0 4px;
+  background: var(--floatBorderColor);
+  opacity: 0.7;
 }
 </style>

@@ -6,7 +6,7 @@
   "zoom": 1.0,
   "hideScrollbar": false,
   "wordWrapInToc": false,
-  "fileSortBy": "created",
+  "fileSortBy": "title",
   "fileSortOrder": "asc",
   "startUpAction": "folder",
   "restoreLayoutState": true,

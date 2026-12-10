@@ -57,8 +57,10 @@ const add = async (
   autoNormalizeLineEndings: boolean
 ): Promise<void> => {
   const stats = await fsPromises.stat(pathname)
-  const birthTime = stats.birthtime
+  const birthTime =
+    Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0 ? stats.birthtimeMs : stats.mtimeMs
   const mtimeMs = stats.mtimeMs
+  const size = stats.size
   const isMarkdown = hasMarkdownExtension(pathname)
   const isCodeOrText = hasCodeOrTextExtension(pathname)
   const isDrawing = isDrawioFile(pathname)
@@ -72,8 +74,9 @@ const add = async (
     name: string
     isFile: boolean
     isDirectory: boolean
-    birthTime: Date
+    birthTime: number
     mtimeMs: number
+    size: number
     isMarkdown: boolean
     isCodeOrText: boolean
     isDrawing: boolean
@@ -89,6 +92,7 @@ const add = async (
     isDirectory: false,
     birthTime,
     mtimeMs,
+    size,
     isMarkdown: isDocument,
     isCodeOrText,
     isDrawing,
@@ -148,7 +152,7 @@ const change = async (
       const stats = await fsPromises.stat(pathname)
       win.webContents.send('mt::update-object-tree', {
         type: 'change',
-        change: { pathname, mtimeMs: stats.mtimeMs }
+        change: { pathname, mtimeMs: stats.mtimeMs, size: stats.size }
       })
     } catch {
       // File may have been deleted between the event and the stat; ignore.
@@ -195,7 +199,7 @@ const change = async (
       const stats = await fsPromises.stat(pathname)
       win.webContents.send('mt::update-object-tree', {
         type: 'change',
-        change: { pathname, mtimeMs: stats.mtimeMs }
+        change: { pathname, mtimeMs: stats.mtimeMs, size: stats.size }
       })
     } catch {
       // File may have been deleted between the event and the stat; ignore.
@@ -203,12 +207,25 @@ const change = async (
   }
 }
 
-const addDir = (win: BrowserWindow, pathname: string, type: WatchType): void => {
+const addDir = async (win: BrowserWindow, pathname: string, type: WatchType): Promise<void> => {
   if (type === 'file') return
+
+  let birthTime = Date.now()
+  let mtimeMs = birthTime
+  try {
+    const stats = await fsPromises.stat(pathname)
+    mtimeMs = stats.mtimeMs
+    birthTime =
+      Number.isFinite(stats.birthtimeMs) && stats.birthtimeMs > 0 ? stats.birthtimeMs : stats.mtimeMs
+  } catch {
+    // Directory may have been removed or inaccessible; fallback cleanly.
+  }
 
   const directory = {
     pathname,
     name: path.basename(pathname),
+    birthTime,
+    mtimeMs,
     isCollapsed: true,
     isDirectory: true,
     isFile: false,

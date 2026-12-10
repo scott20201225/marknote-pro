@@ -18,7 +18,8 @@
               class="search"
               :placeholder="placeholderText"
               @keydown="handleBeforeInput"
-              @keyup="handleInput"
+              @input="handleValueInput"
+              @compositionend="updateCommands"
             >
           </div>
           <loading v-if="searcherBusy" />
@@ -136,7 +137,7 @@ const handleShow = (command?: unknown) => {
       const cmd = currentCommand.value
       if (!cmd) return
       availableCommands.value = cmd.subcommands ?? []
-      selectedCommandIndex.value = cmd.subcommandSelectedIndex ?? -1
+      selectedCommandIndex.value = cmd.search ? -1 : (cmd.subcommandSelectedIndex ?? -1)
       placeholderText.value = cmd.placeholder || defaultPlaceholderText.value
       query.value = ''
       showCommandPalette.value = true
@@ -207,38 +208,24 @@ const handleBeforeInput = (event: KeyboardEvent) => {
       }
       break
     }
-  }
-}
-
-const handleInput = (event: KeyboardEvent) => {
-  if (event.isComposing) {
-    return
-  }
-  // NOTE: We're using keyup to catch "enter" key but `ctrlKey` etc doesn't work here.
-  switch (event.key) {
-    case 'Control':
-    case 'Alt':
-    case 'Meta':
-    case 'Shift':
-    case 'Escape':
-    case 'PageDown':
-    case 'PageUp':
-    case 'ArrowUp':
-    case 'ArrowDown':
-    case 'ArrowLeft':
-    case 'ArrowRight': {
-      // No-op
-      break
-    }
     case 'Enter': {
+      if (event.isComposing || event.keyCode === 229) {
+        return
+      }
+      event.preventDefault()
+      event.stopPropagation()
       search()
       break
     }
-    default: {
-      updateCommands()
-      break
-    }
   }
+}
+
+const handleValueInput = (event: Event) => {
+  const inputEvent = event as InputEvent
+  if (inputEvent?.isComposing) {
+    return
+  }
+  updateCommands()
 }
 
 const search = (commandId: string | null = null) => {
@@ -274,7 +261,9 @@ const updateCommands = () => {
       .then((result) => {
         searcherBusy.value = false
         availableCommands.value = result || []
-        selectedCommandIndex.value = availableCommands.value.length ? 0 : -1
+        // In search mode, keep selection unset until user explicitly navigates with arrows
+        // so pressing Enter in the search box searches instead of opening a file.
+        selectedCommandIndex.value = -1
       })
       .catch((error: unknown) => {
         // The query was cancel or restarted if `message` is null.
@@ -309,10 +298,12 @@ const executeCommand = (commandId: string) => {
 
   const cmd = currentCommand.value
   if (!cmd) return
-  const { executeSubcommand } = cmd
-  if (executeSubcommand) {
+  const isSubcommandFlow =
+    !!cmd.executeSubcommand ||
+    (command.execute === undefined && command.run === undefined && !!command.subcommands)
+  if (cmd.executeSubcommand) {
     showCommandPalette.value = false
-    executeSubcommand(commandId, command.value)
+    cmd.executeSubcommand(commandId, command.value)
   } else {
     const { execute, subcommands, run } = command
 
@@ -324,9 +315,12 @@ const executeCommand = (commandId: string) => {
       selectedCommandIndex.value = -1
       query.value = ''
       updateCommands()
+    } else if (execute) {
+      showCommandPalette.value = false
+      // Defer executing top-level commands that immediately re-open the palette (e.g. QuickOpenCommand).
+      setTimeout(() => execute(), isSubcommandFlow ? 0 : 120)
     } else {
       showCommandPalette.value = false
-      execute?.()
     }
   }
 }
@@ -393,12 +387,18 @@ onBeforeUnmount(() => {
 input.search {
   width: 100%;
   height: 30px;
-  margin: 0 10px;
+  margin: 0;
+  padding: 0 12px;
+  box-sizing: border-box;
   font-size: 14px;
   color: var(--editorColor);
   background: transparent;
   outline: none;
   border: none;
+}
+input.search::placeholder {
+  color: color-mix(in srgb, var(--editorColor) 48%, transparent);
+  opacity: 1;
 }
 .cpt-loading {
   position: relative;

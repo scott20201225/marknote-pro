@@ -38,9 +38,9 @@
     "default": false
   },
   "fileSortBy": {
-    "description": "General--Sort files in opened folder by created time, modified time and title.",
-    "enum": ["modified", "created", "title"],
-    "default": "modified"
+    "description": "General--Sort files in opened folder by name, created time, modified time, file type and size.",
+    "enum": ["title", "created", "modified", "type", "size"],
+    "default": "title"
   },
   "fileSortOrder": {
     "description": "General--Sort order for files in opened folders: ascending or descending.",

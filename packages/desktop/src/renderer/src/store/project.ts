@@ -533,8 +533,12 @@ export const useProjectStore = defineStore('project', () => {
       {
         pathname: dest,
         name: getBasename(dest),
-        birthTime: stat.mtimeMs ?? Date.now(),
+        birthTime:
+          stat.birthtimeMs && stat.birthtimeMs > 0
+            ? stat.birthtimeMs
+            : (stat.mtimeMs ?? Date.now()),
         mtimeMs: stat.mtimeMs ?? Date.now(),
+        size: stat.size ?? 0,
         isDirectory: false,
         isFile: true,
         isMarkdown: !isDrawingPath(dest) && !isGeoGebraPath(dest) && !isMindMapPath(dest) && !isKdbxPath(dest),
@@ -847,7 +851,12 @@ export const useProjectStore = defineStore('project', () => {
         break
       case 'addDir':
         if (!isValidNoteDirectoryPath(change.pathname, rootPath)) return
-        addDirectory(projectTree.value!, change)
+        addDirectory(
+          projectTree.value!,
+          change as Parameters<typeof addDirectory>[1],
+          String(preferencesStore.fileSortBy),
+          String(preferencesStore.fileSortOrder)
+        )
         break
       case 'unlinkDir':
         if (!isValidNoteDirectoryPath(change.pathname, rootPath)) return

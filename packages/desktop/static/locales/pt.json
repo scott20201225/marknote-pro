@@ -541,16 +541,20 @@
         "excludePatternsNotes": "Padrões de exclusão (Notas)",
         "fileSortBy": {
           "title": "Ordenar Arquivos Por",
-          "creationTime": "Hora de Criação",
-          "modificationTime": "Hora de Modificação",
-          "filename": "Nome do arquivo"
+          "creationTime": "Data de criação",
+          "modificationTime": "Data de atualização",
+          "filename": "Nome",
+          "fileType": "Tipo de arquivo",
+          "fileSize": "Tamanho"
         },
         "fileSortOrder": {
           "title": "Ordem de classificação",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "Mais antigo primeiro",
-          "newestFirst": "Mais recente primeiro"
+          "newestFirst": "Mais recente primeiro",
+          "smallestFirst": "Menor primeiro",
+          "largestFirst": "Maior primeiro"
         }
       },
       "misc": {
@@ -2185,7 +2189,11 @@
     "untitledHeading": "Sem título",
     "toggleSideBar": "Alternar barra lateral",
     "previousTab": "Aba anterior",
-    "nextTab": "Próxima aba"
+    "nextTab": "Próxima aba",
+    "searchWorkspaceFiles": "Pesquisar arquivos no espaço de trabalho",
+    "sortFiles": "Ordenar arquivos",
+    "sortAscending": "Crescente",
+    "sortDescending": "Decrescente"
   },
   "statusBar": {
     "wordsReadTime": "{words} palavras · ~{mins} min"

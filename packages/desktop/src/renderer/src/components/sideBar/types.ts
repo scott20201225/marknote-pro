@@ -16,6 +16,8 @@ export interface TreeFileNode {
   pathname: string
   name: string
   birthTime?: number | Date
+  mtimeMs?: number
+  size?: number
   isDirectory: false
   isFile: true
   isMarkdown: boolean
@@ -30,6 +32,8 @@ export interface TreeFolderNode {
   id?: string
   pathname: string
   name: string
+  birthTime?: number | Date
+  mtimeMs?: number
   isCollapsed?: boolean
   isDirectory: true
   isFile: false

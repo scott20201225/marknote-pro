@@ -9,6 +9,7 @@ export type LineEnding = 'lf' | 'crlf'
 export interface SerializedStat {
   size: number
   mtimeMs: number
+  birthtimeMs?: number
   isFile: boolean
   isDirectory: boolean
   isSymbolicLink?: boolean

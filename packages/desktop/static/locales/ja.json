@@ -541,16 +541,20 @@
         "excludePatternsNotes": "除外パターンの注意事項",
         "fileSortBy": {
           "title": "ファイルの並び順",
-          "creationTime": "作成時刻",
-          "modificationTime": "変更時刻",
-          "filename": "ファイル名"
+          "creationTime": "作成日時",
+          "modificationTime": "更新日時",
+          "filename": "名前",
+          "fileType": "ファイル種類",
+          "fileSize": "サイズ"
         },
         "fileSortOrder": {
           "title": "並び順",
           "aToZ": "A → Z",
           "zToA": "Z → A",
           "oldestFirst": "古い順",
-          "newestFirst": "新しい順"
+          "newestFirst": "新しい順",
+          "smallestFirst": "小さい順",
+          "largestFirst": "大きい順"
         }
       },
       "misc": {
@@ -2185,7 +2189,11 @@
     "untitledHeading": "無題",
     "toggleSideBar": "サイドバーを切り替え",
     "previousTab": "前のタブ",
-    "nextTab": "次のタブ"
+    "nextTab": "次のタブ",
+    "searchWorkspaceFiles": "ワークスペース内のファイルを検索",
+    "sortFiles": "ファイル並び替え",
+    "sortAscending": "昇順",
+    "sortDescending": "降順"
   },
   "statusBar": {
     "wordsReadTime": "{words} 語 · 約 {mins} 分"

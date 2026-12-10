@@ -70,6 +70,10 @@ export const zoomOptions: PrefSelectOption<number>[] = [
 
 export const getFileSortByOptions = (): PrefSelectOption<string>[] => [
   {
+    label: t('preferences.general.sidebar.fileSortBy.filename'),
+    value: 'title'
+  },
+  {
     label: t('preferences.general.sidebar.fileSortBy.creationTime'),
     value: 'created'
   },
@@ -78,16 +82,26 @@ export const getFileSortByOptions = (): PrefSelectOption<string>[] => [
     value: 'modified'
   },
   {
-    label: t('preferences.general.sidebar.fileSortBy.filename'),
-    value: 'title'
+    label: t('preferences.general.sidebar.fileSortBy.fileType'),
+    value: 'type'
+  },
+  {
+    label: t('preferences.general.sidebar.fileSortBy.fileSize'),
+    value: 'size'
   }
 ]
 
 export const getFileSortOrderOptions = (sortBy: string = 'title'): PrefSelectOption<string>[] => {
-  if (sortBy === 'title') {
+  if (sortBy === 'title' || sortBy === 'type') {
     return [
       { label: t('preferences.general.sidebar.fileSortOrder.aToZ'), value: 'asc' },
       { label: t('preferences.general.sidebar.fileSortOrder.zToA'), value: 'desc' }
+    ]
+  }
+  if (sortBy === 'size') {
+    return [
+      { label: t('preferences.general.sidebar.fileSortOrder.smallestFirst'), value: 'asc' },
+      { label: t('preferences.general.sidebar.fileSortOrder.largestFirst'), value: 'desc' }
     ]
   }
   return [
