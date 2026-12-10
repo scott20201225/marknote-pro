@@ -1,5 +1,5 @@
 <template>
-  <div class="github-desktop-shell" :class="{ 'is-osx': isOsx }">
+  <div class="github-desktop-shell" :class="{ 'is-osx': isOsx, 'editor-opaque': !editorFrostedGlass }">
     <div v-if="isOsx" class="github-desktop-title-drag-region" />
     <div
       ref="surfaceRef"
@@ -307,6 +307,12 @@ onBeforeUnmount(() => {
   min-height: 0;
   overflow: hidden;
   background: transparent;
+  --editor-surround-bg: color-mix(in srgb, var(--sideBarBgColor) 74%, transparent);
+  --editor-card-bg: color-mix(in srgb, var(--editorBgColor) 78%, transparent);
+}
+
+.github-desktop-shell.editor-opaque {
+  --editor-card-bg: var(--editorBgColor);
 }
 
 .github-desktop-surface {
@@ -327,7 +333,7 @@ onBeforeUnmount(() => {
   left: 0;
   height: var(--titleBarHeight);
   z-index: 2;
-  background: color-mix(in srgb, var(--sideBarBgColor, var(--editorBgColor)) 78%, transparent);
+  background: var(--editor-surround-bg, color-mix(in srgb, var(--sideBarBgColor) 74%, transparent));
   user-select: none;
   -webkit-app-region: drag;
   app-region: drag;
