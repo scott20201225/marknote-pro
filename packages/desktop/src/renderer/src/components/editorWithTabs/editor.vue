@@ -147,6 +147,7 @@ import { patchMuyaSoftBreakIme } from '@/util/softBreakIme'
 import { resolveTocHeadingElement, TOP_LEVEL_HEADINGS_SELECTOR } from '@/util/tocNavigation'
 import { computeHeadingNumbers } from '@/util/titleNumbering'
 import { addCommonStyle, setEditorWidth } from '@/util/theme'
+import { getDiagramThemes } from 'common/theme'
 import { NOTE_ATTACHMENTS_DIRECTORY } from '@/util/fileSystem'
 import { usePreferencesStore } from '@/store/preferences'
 import { useEditorStore } from '@/store/editor'
@@ -675,24 +676,7 @@ watch(tabSize, (value, oldValue) => {
 
 watch(theme, (value, oldValue) => {
   if (value !== oldValue && editor.value) {
-    // Agreement：Any black series theme needs to contain dark `word`.
-    if (/dark/i.test(value)) {
-      editor.value.setOptions(
-        {
-          mermaidTheme: 'dark',
-          vegaTheme: 'dark'
-        },
-        true
-      )
-    } else {
-      editor.value.setOptions(
-        {
-          mermaidTheme: 'default',
-          vegaTheme: 'latimes'
-        },
-        true
-      )
-    }
+    editor.value.setOptions(getDiagramThemes(value), true)
   }
 })
 
@@ -1917,17 +1901,7 @@ onMounted(() => {
     getPathForFile: (file: File) => window.electron.webUtils.getPathForFile(file)
   }
 
-  if (/dark/i.test(theme.value)) {
-    Object.assign(options, {
-      mermaidTheme: 'dark',
-      vegaTheme: 'dark'
-    })
-  } else {
-    Object.assign(options, {
-      mermaidTheme: 'default',
-      vegaTheme: 'latimes'
-    })
-  }
+  Object.assign(options, getDiagramThemes(theme.value))
 
   // `markRaw` keeps Vue from wrapping the Muya instance in a reactive Proxy.
   // The engine stores live DOM nodes and block-tree references and patches the

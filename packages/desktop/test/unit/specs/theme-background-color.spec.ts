@@ -1,5 +1,10 @@
 import { describe, it, expect } from 'vitest'
-import { getThemeBackgroundColor, railscastsThemes, oneDarkThemes } from 'common/theme'
+import {
+  getThemeBackgroundColor,
+  getDiagramThemes,
+  railscastsThemes,
+  oneDarkThemes
+} from 'common/theme'
 
 // #3957: a dark theme used to flash white on launch because the main process
 // only mapped a handful of themes to a background colour and every other theme
@@ -28,6 +33,59 @@ describe('theme launch background colour (#3957)', () => {
   it('falls back to white for the default light theme and unknown themes', () => {
     for (const theme of ['light', undefined, 'no-such-theme']) {
       expect(getThemeBackgroundColor(theme as string | undefined)).toBe('#ffffff')
+    }
+  })
+})
+
+describe('diagram theme selection (getDiagramThemes)', () => {
+  it('selects dark mermaid and vega themes for every built-in dark theme (including non-"dark" IDs)', () => {
+    for (const theme of [...railscastsThemes, ...oneDarkThemes]) {
+      expect(getDiagramThemes(theme)).toEqual({
+        mermaidTheme: 'dark',
+        vegaTheme: 'dark'
+      })
+    }
+  })
+
+  it('selects dark themes specifically for dark themes whose IDs omit "dark"', () => {
+    for (const theme of [
+      'dracula',
+      'nord',
+      'catppuccin-mocha',
+      'tokyo-night',
+      'tokyo-night-storm',
+      'ayu-mirage',
+      'rose-pine',
+      'rose-pine-moon',
+      'monokai-pro',
+      'synthwave-84',
+      'palenight',
+      'kanagawa',
+      'nightfox',
+      'cyberdream'
+    ]) {
+      expect(getDiagramThemes(theme)).toEqual({
+        mermaidTheme: 'dark',
+        vegaTheme: 'dark'
+      })
+    }
+  })
+
+  it('selects default/latimes diagram themes for built-in light themes and unknown themes', () => {
+    for (const theme of [
+      'light',
+      'graphite',
+      'ulysses',
+      'tokyo-night-light',
+      'catppuccin-latte',
+      'rose-pine-dawn',
+      undefined,
+      'no-such-theme'
+    ]) {
+      expect(getDiagramThemes(theme)).toEqual({
+        mermaidTheme: 'default',
+        vegaTheme: 'latimes'
+      })
     }
   })
 })

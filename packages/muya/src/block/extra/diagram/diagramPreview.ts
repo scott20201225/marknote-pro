@@ -47,6 +47,82 @@ function ensureViewBox(target: HTMLElement): void {
     setTimeout(() => observer.disconnect(), 5000);
 }
 
+const DARK_MARKER_VALUES = new Set([
+    '#444',
+    '#444444',
+    '#333',
+    '#333333',
+    '#000',
+    '#000000',
+    'black',
+]);
+const DARK_FALLBACK_STROKE = '#d3d3d3';
+
+const escapeSvgSelectorId = (id: string): string => {
+    if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
+        return CSS.escape(id);
+
+    return id.replace(/([^\w-])/g, '\\$1');
+};
+
+/**
+ * Normalize Mermaid SVG elements that retain dark colors under `theme: 'dark'`
+ * (e.g. sequence stick-arrow markers, C4 `#444444` relations/boundaries,
+ * mindmap `#0b0000` edges, radar curves, sankey multiply blend, and pie borders).
+ */
+function applyMermaidDarkSvgFix(target: HTMLElement): void {
+    const svg = target.querySelector('svg');
+    if (!svg)
+        return;
+
+    svg.querySelectorAll('defs marker path, defs marker polygon').forEach((el) => {
+        const stroke = (el.getAttribute('stroke') ?? '').trim().toLowerCase();
+        const fill = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+        if (DARK_MARKER_VALUES.has(stroke))
+            el.setAttribute('stroke', DARK_FALLBACK_STROKE);
+        if (DARK_MARKER_VALUES.has(fill))
+            el.setAttribute('fill', DARK_FALLBACK_STROKE);
+    });
+
+    svg.querySelectorAll('path[stroke], line[stroke], rect[stroke], polyline[stroke], polygon[stroke], circle[stroke]').forEach((el) => {
+        const stroke = (el.getAttribute('stroke') ?? '').trim().toLowerCase();
+        if (stroke === '#444' || stroke === '#444444')
+            el.setAttribute('stroke', DARK_FALLBACK_STROKE);
+    });
+
+    svg.querySelectorAll('text[fill], tspan[fill]').forEach((el) => {
+        const fill = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+        if (fill === '#444' || fill === '#444444')
+            el.setAttribute('fill', DARK_FALLBACK_STROKE);
+    });
+
+    const id = svg.getAttribute('id');
+    const scope = id ? `#${escapeSvgSelectorId(id)} ` : '';
+    const styleEl = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    styleEl.setAttribute('data-muya-dark-fix', 'true');
+    styleEl.textContent = [
+        `${scope}path.edge[class*="section-edge-"] { stroke: #9aa5ce; }`,
+        `${scope}path.edge.section-edge--1 { stroke: #9aa5ce; }`,
+        `${scope}path.edge.section-edge-0 { stroke: #7aa2f7; }`,
+        `${scope}path.edge.section-edge-1 { stroke: #bb9af7; }`,
+        `${scope}path.edge.section-edge-2 { stroke: #7dcfff; }`,
+        `${scope}path.edge.section-edge-3 { stroke: #e0af68; }`,
+        `${scope}path.edge.section-edge-4 { stroke: #f7768e; }`,
+        `${scope}path.edge.section-edge-5 { stroke: #9ece6a; }`,
+        `${scope}.radarCurve-0 { color: #7aa2f7; fill: #7aa2f7; stroke: #7aa2f7; }`,
+        `${scope}.radarLegendBox-0 { fill: #7aa2f7; stroke: #7aa2f7; }`,
+        `${scope}.radarCurve-1 { color: #9ece6a; fill: #9ece6a; stroke: #9ece6a; }`,
+        `${scope}.radarLegendBox-1 { fill: #9ece6a; stroke: #9ece6a; }`,
+        `${scope}.radarCurve-2 { color: #bb9af7; fill: #bb9af7; stroke: #bb9af7; }`,
+        `${scope}.radarLegendBox-2 { fill: #bb9af7; stroke: #bb9af7; }`,
+        `${scope}.radarCurve-3 { color: #e0af68; fill: #e0af68; stroke: #e0af68; }`,
+        `${scope}.radarLegendBox-3 { fill: #e0af68; stroke: #e0af68; }`,
+        `${scope}.link { mix-blend-mode: normal; }`,
+        `${scope}.pieCircle, ${scope}.pieOuterCircle { stroke: #94a3b8; }`,
+    ].join('\n');
+    svg.appendChild(styleEl);
+}
+
 interface IRenderOptions {
     type: string;
     code: string;
@@ -111,6 +187,9 @@ async function renderDiagram({
         await render.run({
             nodes: [target],
         });
+        if (mermaidTheme === 'dark') {
+            applyMermaidDarkSvgFix(target);
+        }
     }
 }
 

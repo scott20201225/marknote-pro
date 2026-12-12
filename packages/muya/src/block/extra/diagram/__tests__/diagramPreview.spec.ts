@@ -320,3 +320,72 @@ describe('diagramPreview — interactive diagram viewer', () => {
     });
 });
 
+describe('diagramPreview — mermaid dark theme SVG normalization', () => {
+    it('normalizes dark markers, C4 #444444 attributes, and dark palette CSS when mermaidTheme is dark', async () => {
+        const initialize = vi.fn();
+        loadRendererMock.mockResolvedValue({
+            initialize,
+            parse: vi.fn().mockResolvedValue(true),
+            run: vi.fn().mockImplementation(async ({ nodes }) => {
+                for (const node of nodes) {
+                    node.innerHTML = `<svg id="mermaid-dark-test" width="200" height="100">
+                        <defs>
+                            <marker id="stick"><path d="M0 0 L7 7" stroke="black" fill="none"/></marker>
+                            <marker id="c4head"><path d="M0 0 L7 7" fill="black" stroke="#000000"/></marker>
+                        </defs>
+                        <line x1="0" y1="0" x2="100" y2="0" stroke="#444444"/>
+                        <text x="50" y="10" fill="#444444">Uses</text>
+                        <path class="edge section-edge-0" d="M0 0 L10 10"/>
+                    </svg>`;
+                }
+            }),
+        });
+
+        const { preview, muya } = makePreview('sequenceDiagram\nA-)B: msg', 'mermaid');
+        muya.options.mermaidTheme = 'dark';
+        await preview.update('sequenceDiagram\nA-)B: msg');
+
+        expect(initialize).toHaveBeenLastCalledWith({
+            startOnLoad: false,
+            securityLevel: 'strict',
+            theme: 'dark',
+        });
+
+        const svg = preview.domNode!.querySelector('svg')!;
+        expect(svg.querySelector('#stick path')!.getAttribute('stroke')).toBe('#d3d3d3');
+        expect(svg.querySelector('#c4head path')!.getAttribute('fill')).toBe('#d3d3d3');
+        expect(svg.querySelector('#c4head path')!.getAttribute('stroke')).toBe('#d3d3d3');
+        expect(svg.querySelector('line')!.getAttribute('stroke')).toBe('#d3d3d3');
+        expect(svg.querySelector('text')!.getAttribute('fill')).toBe('#d3d3d3');
+
+        const darkFixStyle = svg.querySelector('style[data-muya-dark-fix="true"]');
+        expect(darkFixStyle).not.toBeNull();
+        expect(darkFixStyle!.textContent).toContain('#mermaid-dark-test path.edge.section-edge-0');
+        expect(darkFixStyle!.textContent).toContain('#mermaid-dark-test .radarCurve-0');
+        expect(darkFixStyle!.textContent).toContain('mix-blend-mode: normal');
+    });
+
+    it('leaves SVG untouched when mermaidTheme is default', async () => {
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            parse: vi.fn().mockResolvedValue(true),
+            run: vi.fn().mockImplementation(async ({ nodes }) => {
+                for (const node of nodes) {
+                    node.innerHTML = `<svg id="mermaid-light-test" width="200" height="100">
+                        <defs><marker id="stick"><path d="M0 0 L7 7" stroke="black"/></marker></defs>
+                        <line x1="0" y1="0" x2="100" y2="0" stroke="#444444"/>
+                    </svg>`;
+                }
+            }),
+        });
+
+        const { preview } = makePreview('graph TD; A-->B', 'mermaid');
+        await preview.update('graph TD; A-->B');
+
+        const svg = preview.domNode!.querySelector('svg')!;
+        expect(svg.querySelector('#stick path')!.getAttribute('stroke')).toBe('black');
+        expect(svg.querySelector('line')!.getAttribute('stroke')).toBe('#444444');
+        expect(svg.querySelector('style[data-muya-dark-fix="true"]')).toBeNull();
+    });
+});
+

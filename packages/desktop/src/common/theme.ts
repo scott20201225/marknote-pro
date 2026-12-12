@@ -98,3 +98,17 @@ export const getThemeBackgroundColor = (theme: string | undefined): string => {
   if (exact) return exact
   return isDarkThemeId(theme) ? DARK_FALLBACK_BACKGROUND : LIGHT_FALLBACK_BACKGROUND
 }
+
+export interface DiagramThemeOptions {
+  mermaidTheme: 'dark' | 'default'
+  vegaTheme: 'dark' | 'latimes'
+}
+
+/**
+ * Resolve Muya's diagram renderer themes from the active application theme ID.
+ */
+export const getDiagramThemes = (theme: unknown): DiagramThemeOptions => {
+  return isDarkThemeId(theme)
+    ? { mermaidTheme: 'dark', vegaTheme: 'dark' }
+    : { mermaidTheme: 'default', vegaTheme: 'latimes' }
+}
