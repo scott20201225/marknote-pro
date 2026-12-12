@@ -2,6 +2,12 @@
 
 All notable changes to **MarkNotePro** are documented in this file.
 
+## [1.4.1] - 2026-12-12
+
+### 🎨 图表暗色主题全量适配（Dark Theme Diagram Fixes）
+- **统一全暗色主题图表映射**：将编辑器初始化与运行期主题监听从 `/dark/i` 正则判断改为基于 `isDarkThemeId` 的共享 `getDiagramThemes`，使 `tokyo-night`、`catppuccin-mocha`、`dracula`、`nord`、`cyberdream`、`rose-pine`、`kanagawa` 等命名不含 `dark` 的暗色主题在挂载和切换时均能正确启用 `mermaidTheme: 'dark'` 与 `vegaTheme: 'dark'`。
+- **全面修复 Mermaid 暗色模式下各图表深色线条与文字**：针对 Mermaid `dark` 主题下仍硬编码或沿用暗色的元素进行 SVG 规范化与作用域样式修正，覆盖 Sequence Diagram 异步粘滞箭头（`-)`/`-\`）、C4 关系连线/标签与 Boundary 边框、Mindmap 分支连线、Radar 曲线与图例、Sankey 连线混合模式及 Pie 扇区描边，并同步兼容独立窗口置顶导出。
+
 ## [1.4.0] - 2026-12-10
 
 ### ✨ 界面焕新与全局毛玻璃（UI Refresh & Global Frosted Glass）
