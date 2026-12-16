@@ -78,6 +78,7 @@ export class ParagraphFrontButton {
     private _shadow: HTMLDivElement | null = null;
     private _disableListen: boolean = false;
     private _dragEvents: string[] = [];
+    private _lastRenderKey: string | null = null;
 
     constructor(public muya: Muya, options = {}) {
         this._options = Object.assign({}, defaultOptions(), options);
@@ -144,6 +145,16 @@ export class ParagraphFrontButton {
 
             const { x, y } = event;
             const cursorEls = [...document.elementsFromPoint(x, y)];
+            if (
+                this._status
+                && this._block
+                && (
+                    (event.target instanceof Node && this._floatBox.contains(event.target))
+                    || cursorEls.some(el => el === this._floatBox || this._floatBox.contains(el))
+                )
+            ) {
+                return;
+            }
             if (!isPointInsideEditorViewport(this.muya.domNode, x, y, cursorEls)) {
                 this.hide();
                 return;
@@ -370,12 +381,19 @@ export class ParagraphFrontButton {
 
     render() {
         const { _container: container, _iconWrapper: iconWrapper, _block: block, _oldVNode: oldVNode } = this;
+        if (!block || !block.domNode)
+            return;
 
         const iconWrapperSelector = 'div.mu-icon-wrapper';
-        const i = getIcon(block!);
-        const sequenceBadge = block?.blockName === 'diagram' && (block as DiagramBlock).meta.type === 'sequence'
+        const i = getIcon(block);
+        const sequenceBadge = block.blockName === 'diagram' && (block as DiagramBlock).meta.type === 'sequence'
             ? 'sequence'
             : undefined;
+        const { lineHeight } = getComputedStyle(block.domNode);
+        const renderKey = `${block.blockName}:${i}:${sequenceBadge ?? ''}:${lineHeight}`;
+        if (this._lastRenderKey === renderKey && oldVNode)
+            return;
+
         const iconParagraph = renderIcon(i, 'paragraph', sequenceBadge);
         const iconDrag = renderIcon(dragIcon, 'drag');
 
@@ -387,9 +405,9 @@ export class ParagraphFrontButton {
             patch(iconWrapper, vnode);
 
         this._oldVNode = vnode;
+        this._lastRenderKey = renderKey;
 
         // Reset float box style height
-        const { lineHeight } = getComputedStyle(block!.domNode!);
         container.style.height = lineHeight;
     }
 
@@ -399,6 +417,7 @@ export class ParagraphFrontButton {
 
         this._block = null;
         this._status = false;
+        this._lastRenderKey = null;
         const { eventCenter } = this.muya;
         if (this._cleanup) {
             this._cleanup();
@@ -475,6 +494,7 @@ export class ParagraphFrontButton {
             return;
 
         this._block = block;
+        this.render();
         const { domNode } = block;
         const { _floatBox: floatBox } = this;
         const { placement, offsetOptions } = this._options;
@@ -507,7 +527,7 @@ export class ParagraphFrontButton {
             alignmentAxisValue = (offsetOptions as { alignmentAxis?: number | null }).alignmentAxis ?? 0;
         }
 
-        const mainAxisValue = isTableBlock ? 0 : dynamicMainAxis;
+        const mainAxisValue = isTableBlock ? 0 : Math.max(dynamicMainAxis, 6);
         const tableAwareCrossAxis = isTableBlock ? 0 : crossAxisValue;
         const alignmentAxis = isTableBlock ? 0 : alignmentAxisValue;
 
