@@ -32,7 +32,7 @@ import {
 } from '../util/noteWorkspace'
 import type { TreeFileNode, TreeNode } from '../components/sideBar/types'
 import type { FileChangeDetail } from '@shared/types/files'
-import type { GeoGebraMode, MindMapStructure } from '@shared/types/files'
+import type { MindMapStructure } from '@shared/types/files'
 import { getDrawioConfiguration } from '../util/drawioConfiguration'
 import { getMindMapConfiguration } from '../util/mindmapConfiguration'
 import { t } from '../i18n'
@@ -101,7 +101,6 @@ const getBasename = (pathname: string): string => {
 }
 
 const isDrawingPath = (pathname: string): boolean => /\.drawio$/i.test(pathname)
-const isGeoGebraPath = (pathname: string): boolean => /\.ggb$/i.test(pathname)
 const isMindMapPath = (pathname: string): boolean => /\.smm$/i.test(pathname)
 const isKdbxPath = (pathname: string): boolean => /\.kdbx$/i.test(pathname)
 
@@ -138,7 +137,6 @@ interface OpenProjectOptions {
 interface CreateCacheEntry {
   dirname: string
   type: 'file' | 'directory' | string
-  geoGebraMode?: GeoGebraMode
   mindMapStructure?: MindMapStructure
 }
 
@@ -541,9 +539,8 @@ export const useProjectStore = defineStore('project', () => {
         size: stat.size ?? 0,
         isDirectory: false,
         isFile: true,
-        isMarkdown: !isDrawingPath(dest) && !isGeoGebraPath(dest) && !isMindMapPath(dest) && !isKdbxPath(dest),
+        isMarkdown: !isDrawingPath(dest) && !isMindMapPath(dest) && !isKdbxPath(dest),
         isDrawing: isDrawingPath(dest),
-        isGeoGebra: isGeoGebraPath(dest),
         isMindMap: isMindMapPath(dest),
         isKdbx: isKdbxPath(dest)
       },
@@ -978,7 +975,7 @@ export const useProjectStore = defineStore('project', () => {
     bus.on('SIDEBAR::new', (payload: unknown) => {
       const request =
         typeof payload === 'object' && payload !== null
-          ? (payload as { type?: unknown; geoGebraMode?: unknown; mindMapStructure?: unknown })
+          ? (payload as { type?: unknown; mindMapStructure?: unknown })
           : { type: payload }
       const type = String(request.type ?? '')
       const { pathname, isDirectory } = activeItem.value
@@ -986,9 +983,6 @@ export const useProjectStore = defineStore('project', () => {
       createCache.value = {
         dirname,
         type,
-        ...(type === 'geogebra'
-          ? { geoGebraMode: (request.geoGebraMode ?? 'graphing') as GeoGebraMode }
-          : {}),
         ...(type === 'mindmap'
           ? { mindMapStructure: (request.mindMapStructure ?? 'logicalStructure') as MindMapStructure }
           : {})
@@ -1119,7 +1113,6 @@ export const useProjectStore = defineStore('project', () => {
   async function CREATE_FILE_DIRECTORY(name: string): Promise<void> {
     const cache = createCache.value as CreateCacheEntry
     const { dirname, type } = cache
-    const geoGebraMode = cache.geoGebraMode ?? 'graphing'
     const mindMapStructure = cache.mindMapStructure ?? 'logicalStructure'
     const inputName = name.trim()
     if (!inputName) {
@@ -1149,12 +1142,6 @@ export const useProjectStore = defineStore('project', () => {
       storedName = name.trim()
       if (!storedName.toLowerCase().endsWith('.drawio')) {
         storedName += '.drawio'
-      }
-    } else if (type === 'geogebra') {
-      fileType = 'file'
-      storedName = name.trim()
-      if (!storedName.toLowerCase().endsWith('.ggb')) {
-        storedName += '.ggb'
       }
     } else if (type === 'mindmap') {
       fileType = 'file'
@@ -1209,7 +1196,7 @@ export const useProjectStore = defineStore('project', () => {
     createOperation
       .then(() => {
         createCache.value = {}
-        if (fileType === 'file' && type !== 'drawing' && type !== 'geogebra' && type !== 'mindmap') {
+        if (fileType === 'file' && type !== 'drawing' && type !== 'mindmap') {
           newFileNameCache.value = fullName
         }
         if (type === 'drawing') {
@@ -1218,9 +1205,6 @@ export const useProjectStore = defineStore('project', () => {
             fullName,
             getDrawioConfiguration()
           )
-        }
-        if (type === 'geogebra') {
-          return window.electron.ipcRenderer.invoke('mt::geogebra::open', fullName, geoGebraMode)
         }
         if (type === 'mindmap') {
           return window.electron.ipcRenderer.invoke(
@@ -1269,8 +1253,6 @@ export const useProjectStore = defineStore('project', () => {
       }
       storedName = isDrawingPath(src)
         ? `${name.trim().replace(/\.drawio$/i, '')}.drawio`
-        : isGeoGebraPath(src)
-          ? `${name.trim().replace(/\.ggb$/i, '')}.ggb`
           : isMindMapPath(src)
             ? `${name.trim().replace(/\.smm$/i, '')}.smm`
             : isKdbxPath(src)

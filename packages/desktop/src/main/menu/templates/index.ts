@@ -11,7 +11,6 @@ import format from './format'
 import language from './language'
 import theme from './theme'
 import drawioFile from './drawioFile'
-import geogebraFile from './geogebraFile'
 import mindmapFile from './mindmapFile'
 import kdbxFile from './kdbxFile'
 import pdfFile from './pdfFile'
@@ -47,7 +46,6 @@ export default function (
   options: {
     drawioMode?: boolean
     drawioAutoSave?: boolean
-    geogebraMode?: boolean
     mindmapMode?: boolean
     kdbxMode?: boolean
     terminalMode?: boolean
@@ -79,17 +77,6 @@ export default function (
       // Without this placeholder it consumes the Draw.io File menu instead.
       ...(process.platform === 'darwin' ? [marknotepro(keybindings)] : []),
       drawioFile(keybindings, options.drawioAutoSave ?? true),
-      theme(preferences),
-      language(preferences),
-      help()
-    ]
-  }
-
-  if (options.geogebraMode) {
-    const { autoSave } = preferences.getAll() as { autoSave?: boolean }
-    return [
-      ...(process.platform === 'darwin' ? [marknotepro(keybindings)] : []),
-      geogebraFile(keybindings, !!autoSave),
       theme(preferences),
       language(preferences),
       help()

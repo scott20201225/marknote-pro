@@ -36,7 +36,7 @@ describe('QuickOpenCommand workspace filename search', () => {
               pathname: '/workspace/sub',
               files: [
                 { pathname: '/workspace/sub/eee.env', name: 'eee.env' },
-                { pathname: '/workspace/sub/math.ggb', name: 'math.ggb' },
+                { pathname: '/workspace/sub/math.pdf', name: 'math.pdf' },
                 { pathname: '/workspace/sub/mind.smm', name: 'mind.smm' }
               ],
               folders: []
@@ -56,7 +56,7 @@ describe('QuickOpenCommand workspace filename search', () => {
       '/workspace/sub/eee.env'
     ])
 
-    const ggbMatches = await cmd.search('math')
-    expect(ggbMatches.map((item) => item.description)).toEqual(['sub/math.ggb'])
+    const pdfMatches = await cmd.search('math')
+    expect(pdfMatches.map((item) => item.description)).toEqual(['sub/math.pdf'])
   })
 })

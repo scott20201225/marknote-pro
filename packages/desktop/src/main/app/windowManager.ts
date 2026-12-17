@@ -16,7 +16,6 @@ import { isChildOfDirectory } from '../../common/filesystem/paths'
 import { getThemeBackgroundColor } from '../../common/theme'
 import { isOsx } from '../config'
 import { hideDrawioView, isDrawioFile, openDrawioFile } from '../drawio'
-import { hideGeoGebraView, isGeoGebraFile, openGeoGebraFile } from '../geogebra'
 import { hideMindMapView, isMindMapFile, openMindMapFile } from '../mindmap'
 import { isKdbxFile, openKdbxFile } from '../kdbx'
 

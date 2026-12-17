@@ -1,6 +1,7 @@
 appId: com.scott20201225.marknotepro
 productName: MarkNotePro
 afterPack: build/afterPack.cjs
+compression: maximum
 directories:
   buildResources: build
   output: ../../dist
@@ -8,6 +9,12 @@ files:
   - '!**/.vscode/*'
   - '!src/*'
   - '!scripts/*'
+  - '!tsconfig*.json'
+  - '!vitest.config.*'
+  - '!playwright.config.*'
+  - '!GROUP_*/**'
+  - '!patches/**'
+  - '!test/**'
   - '!electron.vite.config.{js,ts,mjs,cjs}'
   - '!{.eslintcache,eslint.config.mjs,.prettierignore,.prettierrc.yaml,dev-app-update.yml,CHANGELOG.md,README.md}'
   - '!{.env,.env.*,.npmrc,pnpm-lock.yaml}'
@@ -55,6 +62,14 @@ extraResources:
     to: githubDesktop/out
     filter:
       - '**/*'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
+      - '!**/*.map'
   - from: src/githubDesktop/upstream/vendor/desktop-trampoline/build/Release
     to: githubDesktop/out/desktop-trampoline
     filter:
@@ -75,26 +90,6 @@ extraResources:
       - '!js/diagramly/**'
       - '!js/grapheditor/**'
       - '!**/*.map'
-  - from: src/geoGebraWebApp/webapp
-    to: geogebra
-    filter:
-      - '**/*'
-      - '!tablet3d/**'
-      - '!web/**'
-      - '!webSimple/**'
-      - '!dev/**'
-      - '!partners/**'
-      - '!**/*Test*.html'
-      - '!**/*test*.html'
-      - '!assess.html'
-      - '!bugBisector.html'
-      - '!buttons.html'
-      - '!coords.json'
-      - '!evaluator.html'
-      - '!notes-bycs*.html'
-      - '!notes-murokdev.html'
-      - '!showcase.html'
-      - '!web3d/js/properties_keys_!(en*|zh*|de*|es*|fr*|ja*|ko*|nl*|pt*|tr*).js'
   - from: src/mindMapWebApp/mind-map
     to: mindmap
     filter:
@@ -183,12 +178,6 @@ fileAssociations:
     name: Drawio
     description: Draw.io Diagram
     mimeType: application/vnd.jgraph.mxfile
-    role: Editor
-    icon: icons/md.ico
-  - ext: ggb
-    name: GeoGebra
-    description: GeoGebra Worksheet
-    mimeType: application/vnd.geogebra.file
     role: Editor
     icon: icons/md.ico
   - ext: smm
@@ -285,7 +274,6 @@ linux:
     - 'text/plain'
     - 'application/vnd.jgraph.mxfile'
     - 'application/x-drawio'
-    - 'application/vnd.geogebra.file'
     - 'application/json'
     - 'application/x-simple-mind-map'
     - 'application/x-keepass2'
@@ -325,9 +313,6 @@ linux:
     - ext: 'drawio'
       name: 'Drawio'
       description: 'Draw.io Diagram'
-    - ext: 'ggb'
-      name: 'GeoGebra'
-      description: 'GeoGebra Worksheet'
     - ext: 'smm'
       name: 'Simple Mind Map'
       description: 'Simple Mind Map Document'

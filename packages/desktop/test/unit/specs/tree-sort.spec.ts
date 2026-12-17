@@ -22,15 +22,15 @@ const createTree = (): TreeNode => ({
       isMarkdown: true
     },
     {
-      pathname: '/workspace/alpha.ggb',
-      name: 'alpha.ggb',
+      pathname: '/workspace/alpha.kdbx',
+      name: 'alpha.kdbx',
       birthTime: 3000,
       mtimeMs: 1000,
       size: 1200,
       isDirectory: false as const,
       isFile: true as const,
       isMarkdown: false,
-      isGeoGebra: true
+      isKdbx: true
     },
     {
       pathname: '/workspace/gamma.drawio',
@@ -60,49 +60,49 @@ describe('treeCtrl 5-dimension sorting', () => {
   it('sorts files by name (title) asc and desc', () => {
     const tree = createTree()
     resortTree(tree, 'title', 'asc')
-    expect(tree.files.map((f) => f.name)).toEqual(['alpha.ggb', 'beta.md', 'gamma.drawio'])
+    expect(tree.files.map((f) => f.name)).toEqual(['alpha.kdbx', 'beta.md', 'gamma.drawio'])
 
     resortTree(tree, 'title', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.ggb'])
+    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.kdbx'])
   })
 
   it('sorts files by creation time asc and desc', () => {
     const tree = createTree()
     resortTree(tree, 'created', 'asc')
-    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.ggb'])
+    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.kdbx'])
 
     resortTree(tree, 'created', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['alpha.ggb', 'beta.md', 'gamma.drawio'])
+    expect(tree.files.map((f) => f.name)).toEqual(['alpha.kdbx', 'beta.md', 'gamma.drawio'])
   })
 
   it('sorts files by modification time asc and desc', () => {
     const tree = createTree()
     resortTree(tree, 'modified', 'asc')
-    expect(tree.files.map((f) => f.name)).toEqual(['alpha.ggb', 'gamma.drawio', 'beta.md'])
+    expect(tree.files.map((f) => f.name)).toEqual(['alpha.kdbx', 'gamma.drawio', 'beta.md'])
 
     resortTree(tree, 'modified', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['beta.md', 'gamma.drawio', 'alpha.ggb'])
+    expect(tree.files.map((f) => f.name)).toEqual(['beta.md', 'gamma.drawio', 'alpha.kdbx'])
   })
 
   it('sorts files by file type asc and desc', () => {
     const tree = createTree()
     resortTree(tree, 'type', 'asc')
-    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'alpha.ggb', 'beta.md'])
+    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'alpha.kdbx', 'beta.md'])
 
     resortTree(tree, 'type', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['beta.md', 'alpha.ggb', 'gamma.drawio'])
+    expect(tree.files.map((f) => f.name)).toEqual(['beta.md', 'alpha.kdbx', 'gamma.drawio'])
   })
 
   it('sorts files by size asc and desc and updates live on change', () => {
     const tree = createTree()
     resortTree(tree, 'size', 'asc')
-    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.ggb'])
+    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'beta.md', 'alpha.kdbx'])
 
     resortTree(tree, 'size', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['alpha.ggb', 'beta.md', 'gamma.drawio'])
+    expect(tree.files.map((f) => f.name)).toEqual(['alpha.kdbx', 'beta.md', 'gamma.drawio'])
 
     updateFileMtime(tree, { pathname: '/workspace/gamma.drawio', mtimeMs: 9000, size: 5000 }, 'size', 'desc')
-    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'alpha.ggb', 'beta.md'])
+    expect(tree.files.map((f) => f.name)).toEqual(['gamma.drawio', 'alpha.kdbx', 'beta.md'])
   })
 
   it('inserts new files and folders in active sort order', () => {

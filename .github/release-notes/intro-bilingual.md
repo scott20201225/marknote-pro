@@ -1,6 +1,6 @@
 ## 关于 MarkNotePro 与 MarkTextPro / About & Product Comparison
 
-两款产品均离线集成 **Markdown**、**Draw.io**、**GeoGebra**、**MindMap**、**KDBX 密码库（含 2FA & SSH）**、**PDF 批注**与 **Git 工作区**，定位互补：
+两款产品均离线集成 **Markdown**、**Draw.io**、**MindMap**、**KDBX 密码库（含 2FA & SSH）**、**PDF 批注**与 **Git 工作区**，定位互补：
 
 | 产品 / Product | 轻量定位与差异 / Positioning & Difference |
 | --- | --- |

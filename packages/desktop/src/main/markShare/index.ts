@@ -106,7 +106,7 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
     }
   })
 
-  // Bridge OS/sidebar file drags entering native BrowserViews (Draw.io, GeoGebra, MindMap, PDF, GitHub Desktop)
+  // Bridge OS/sidebar file drags entering native BrowserViews (Draw.io, MindMap, PDF, GitHub Desktop)
   // so MarkShareDropRadar surfaces cleanly above ALL views across the entire app.
   const hookedChildWebContents = new WeakSet<WebContents>()
   const childDragForwardScript = `

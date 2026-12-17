@@ -4,7 +4,7 @@
 
 <div align="center">
   <strong>本地结构化笔记（兼一体化多模态知识工作台）</strong><br>
-  围绕「工作区 → 分区组 → 分区 → 文档」构建体系化知识库，左侧按分区管理长期笔记，右侧原生集成 Markdown、Draw.io 架构图、GeoGebra 数学建模、MindMap 思维导图与 PDF 专业批注；内置 KDBX 加密密钥库与 2FA 动态口令，支持通过密钥库发起 SSH/SFTP 直连（自动 2FA 验证）与 ZMODEM 传输，提供 LAN Share / MarkShare 局域网互传、全局截屏贴图与剪贴板历史，并无缝联动 Git 进行版本管理、提交与同步。<br>
+  围绕「工作区 → 分区组 → 分区 → 文档」构建体系化知识库，左侧按分区管理长期笔记，右侧原生集成 Markdown、Draw.io 架构图、MindMap 思维导图与 PDF 专业批注；内置 KDBX 加密密钥库与 2FA 动态口令，支持通过密钥库发起 SSH/SFTP 直连（自动 2FA 验证）与 ZMODEM 传输，提供 LAN Share / MarkShare 局域网互传、全局截屏贴图与剪贴板历史，并无缝联动 Git 进行版本管理、提交与同步。<br>
   <sub>支持 Linux、macOS、Windows（核心创作与加密引擎 100% 离线可用）</sub>
 </div>
 
@@ -53,7 +53,7 @@
 
 ## 功能演示
 
-一站式覆盖本地结构化笔记、Markdown 排版与增强表格、Draw.io 架构图、MindMap 脑图、Git 版本控制、GeoGebra 建模、KDBX 密码库（2FA/SSH）、多工作区无缝迁移、全局截屏贴图与剪贴板历史、LAN Share / MarkShare 局域网互传及 PDF 原地批注：
+一站式覆盖本地结构化笔记、Markdown 排版与增强表格、Draw.io 架构图、MindMap 脑图、Git 版本控制、KDBX 密码库（2FA/SSH）、多工作区无缝迁移、全局截屏贴图与剪贴板历史、LAN Share / MarkShare 局域网互传及 PDF 原地批注：
 
 <p align="center">
   <img src="docs/assets/screenshots/feature-showcase.gif" alt="MarkNotePro 全功能综合演示" width="100%">
@@ -98,7 +98,6 @@
 | --- | --- | --- |
 | **Markdown** (`.md`) | 所见即所得编辑；支持 LaTeX 数学公式、Mermaid 流程图/饼图、5 种 Callouts 警示块、快捷插入面板、任务批量编辑及强化表格工具 | 本地图片自动归档至 `Attachments/` 相对路径；表格支持与 Excel 互操作 |
 | **Draw.io 绘图** (`.drawio`) | 完整离线 diagrams.net 引擎：架构图、流程图、UML、ER 图、网络拓扑，多标签保活切换与自动保存 | 支持导出 `PNG`、`JPEG`、`SVG`、`PDF`、`HTML`、`XML` |
-| **GeoGebra 建模** (`.ggb`) | 内置官方全功能套件：绘图计算、几何作图、3D 计算器、CAS 符号代数、概率统计、科学计算器 6 大模式 | 图片内嵌于 `.ggb` 包；支持导出 `.ggb`、`.png`、`.svg`、`.pdf`、`.stl`（3D 打印）与打印 |
 | **MindMap 脑图** (`.smm`) | 思维导图、逻辑图、目录/组织结构图、时间轴、鱼骨图 6 种结构；支持 LaTeX、贴纸、关联线、概要、外框、双向大纲编辑与快捷键面板 | 支持导入 `.xmind` / `.md` / `.smm` / `.json` / `.mind`（自动防重名创建并打开）；导出 `PNG`、`SVG`、`PDF`、`Markdown`、`JSON` 与打印 |
 | **PDF 阅读批注** (`.pdf`) | 基于 Mozilla PDF.js：流式阅读、大纲缩略图、全文搜索、自适应缩放与明暗主题适配；提供高亮、下划线/删除线、手绘涂鸦、文字批注、图章与签名 | `Cmd+S / Ctrl+S` 原地静默覆盖保存（无冗余弹窗），修改状态双向实时同步 |
 | **纯文本轻量编辑** | 原生支持 `.txt`、`.json` 等常见纯文本与配置文件的快速查看、轻量修改与原地保存 | 直接读写本地文件 |
@@ -127,7 +126,7 @@ MarkNotePro 将 **Git 工作流**（基于 GitHub Desktop 核心理念）与**�
 flowchart LR
   subgraph Workspace["结构化笔记工作区"]
     Root["根目录"] --> Group["分区组 / 子分区组"] --> Area["分区"]
-    Area --> Docs[".md / .drawio / .ggb / .smm / .kdbx / .pdf"]
+    Area --> Docs[".md / .drawio / .smm / .kdbx / .pdf"]
     Root -. "隐藏附件目录" .-> Attach["Attachments"]
   end
 
@@ -176,7 +175,6 @@ pnpm --filter marknotepro build
 <summary>第三方开源与集成组件声明（8 项）</summary>
 
 - **draw.io (diagrams.net)**：[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (`Copyright (c) 2005-present JGraph Ltd`)
-- **GeoGebra**：[GeoGebra License](https://www.geogebra.org/license)（源码遵循 **GPLv3**；软件、文档与语言资产遵循 **GeoGebra Non-Commercial License Agreement / CC BY-NC-SA 3.0**，仅限非商业使用免费）
 - **simple-mind-map**：[MIT License](https://github.com/wanglin2/mind-map/blob/main/LICENSE) (`Copyright (c) 2021-2023 The MindMap Team / wanglin2`)
 - **KDBXWeb**：[MIT License](https://github.com/keeweb/kdbxweb/blob/master/LICENSE) (`Copyright (C) 2021-2025 Antelle`)
 - **PDF.js**：[Apache License 2.0](https://www.apache.org/licenses/LICENSE-2.0) (`Copyright 2024 Mozilla Foundation`)

@@ -21,7 +21,6 @@ const getClassByName = (name: string): string | null => {
 }
 
 const className = computed<string[]>(() => {
-  if (/\.ggb$/i.test(props.name)) return ['geogebra-file-icon']
   if (/\.smm$/i.test(props.name)) return ['mindmap-file-icon']
   if (/\.kdbx$/i.test(props.name)) return ['kdbx-file-icon']
   if (/\.pdf$/i.test(props.name)) return ['pdf-file-icon']
@@ -52,8 +51,7 @@ onMounted(async() => {
 </script>
 
 <template>
-  <span v-if="className[0] === 'geogebra-file-icon'" class="file-icon geogebra-file-icon">G</span>
-  <span v-else-if="className[0] === 'mindmap-file-icon'" class="file-icon mindmap-file-icon">M</span>
+  <span v-if="className[0] === 'mindmap-file-icon'" class="file-icon mindmap-file-icon">M</span>
   <span v-else-if="className[0] === 'kdbx-file-icon'" class="file-icon kdbx-file-icon">K</span>
   <span v-else-if="className[0] === 'pdf-file-icon'" class="file-icon pdf-file-icon">P</span>
   <span v-else :class="className" class="file-icon" />
@@ -65,7 +63,6 @@ onMounted(async() => {
   margin-right: 4px;
 }
 
-.geogebra-file-icon,
 .mindmap-file-icon,
 .kdbx-file-icon,
 .pdf-file-icon {
@@ -80,12 +77,6 @@ onMounted(async() => {
   font-weight: 700;
   line-height: 1;
   font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
-}
-
-.geogebra-file-icon {
-  background: color-mix(in srgb, #6ca832 16%, transparent);
-  color: #6ca832;
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, #6ca832 28%, transparent);
 }
 
 .mindmap-file-icon {

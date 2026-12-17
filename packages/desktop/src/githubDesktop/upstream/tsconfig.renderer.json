@@ -11,10 +11,34 @@
     "strict": true,
     "ignoreDeprecations": "6.0",
     "useUnknownInCatchVariables": false,
-    "lib": ["ES2023", "DOM", "DOM.Iterable", "ESNext.Array"],
-    "types": ["node"]
+    "lib": [
+      "ES2023",
+      "DOM",
+      "DOM.Iterable",
+      "ESNext.Array"
+    ],
+    "types": [
+      "node"
+    ],
+    "baseUrl": ".",
+    "paths": {
+      "@github/copilot-sdk": [
+        "shims/copilot-sdk.ts"
+      ],
+      "@github/copilot-sdk/dist/generated/rpc": [
+        "shims/copilot-sdk.ts"
+      ]
+    }
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.d.tsx"],
-  "exclude": ["node_modules", "out", "src/highlighter"],
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.d.tsx"
+  ],
+  "exclude": [
+    "node_modules",
+    "out",
+    "src/highlighter"
+  ],
   "compileOnSave": false
 }

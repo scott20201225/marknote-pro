@@ -31,7 +31,6 @@ interface TreeFile {
   isFile: true
   isMarkdown: boolean
   isDrawing?: boolean
-  isGeoGebra?: boolean
   isMindMap?: boolean
   isKdbx?: boolean
 }
@@ -182,7 +181,6 @@ export const addFile = (
     existingFile.size = file.size
     existingFile.isMarkdown = file.isMarkdown
     existingFile.isDrawing = file.isDrawing
-    existingFile.isGeoGebra = file.isGeoGebra
     existingFile.isMindMap = file.isMindMap
     existingFile.isKdbx = file.isKdbx
   } else {
@@ -196,7 +194,6 @@ export const addFile = (
       isFile: file.isFile,
       isMarkdown: file.isMarkdown,
       isDrawing: file.isDrawing,
-      isGeoGebra: file.isGeoGebra,
       isMindMap: file.isMindMap,
       isKdbx: file.isKdbx,
       name: file.name,

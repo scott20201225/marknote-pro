@@ -23,7 +23,6 @@ import { EXTENSION_HASN, PANDOC_EXTENSIONS, URL_REG, isOsx } from '../../config'
 import { normalizeAndResolvePath, writeFile } from '../../filesystem'
 import { writeMarkdownFile } from '../../filesystem/markdown'
 import { createDrawioFile, isDrawioFile, openDrawioFile, saveDrawioDocuments } from '../../drawio'
-import { isGeoGebraFile, openGeoGebraFile } from '../../geogebra'
 import { createMindMapFile, isMindMapFile, openMindMapFile, saveMindMapDocuments } from '../../mindmap'
 import { isKdbxFile, openKdbxFile, saveKdbxDocuments } from '../../kdbx'
 import { isPdfFile, openPdfFile } from '../../pdf'
@@ -782,7 +781,6 @@ ipcMain.on('mt::window::drop', async (e, fileList: string[]) => {
     if (
       isMarkdownFile(file) ||
       isDrawioFile(file) ||
-      isGeoGebraFile(file) ||
       isMindMapFile(file) ||
       isKdbxFile(file) ||
       isPdfFile(file) ||
@@ -961,7 +959,6 @@ ipcMain.on('mt::format-link-click', async (e, { data, dirname }: FormatLinkPaylo
       isChildOfDirectory(workspaceRoot, pathname) &&
       (isMarkdownFile(pathname) ||
         isDrawioFile(pathname) ||
-        isGeoGebraFile(pathname) ||
         isMindMapFile(pathname) ||
         isKdbxFile(pathname) ||
         isPdfFile(pathname) ||
@@ -983,7 +980,6 @@ ipcMain.on('mt::format-link-click', async (e, { data, dirname }: FormatLinkPaylo
       }
     } else if (
       isDrawioFile(pathname) ||
-      isGeoGebraFile(pathname) ||
       isMindMapFile(pathname) ||
       isKdbxFile(pathname) ||
       isPdfFile(pathname)
@@ -1097,7 +1093,6 @@ export const openFile = async (win: BrowserWindow | null): Promise<void> => {
           ...MARKDOWN_EXTENSIONS,
           ...CODE_AND_TEXT_EXTENSIONS,
           'drawio',
-          'ggb',
           'smm',
           'kdbx',
           'pdf'
@@ -1126,7 +1121,6 @@ export const openFile = async (win: BrowserWindow | null): Promise<void> => {
     const markdownFiles = filePaths.filter(
       (filePath) =>
         !isDrawioFile(filePath) &&
-        !isGeoGebraFile(filePath) &&
         !isMindMapFile(filePath) &&
         !isKdbxFile(filePath) &&
         !isPdfFile(filePath)
@@ -1134,9 +1128,6 @@ export const openFile = async (win: BrowserWindow | null): Promise<void> => {
     if (markdownFiles.length) ipcMain.emit('app-open-files-by-id', win.id, markdownFiles)
     for (const filePath of filePaths.filter(isDrawioFile)) {
       void openDrawioFile(filePath, win)
-    }
-    for (const filePath of filePaths.filter(isGeoGebraFile)) {
-      void openGeoGebraFile(filePath, win)
     }
     for (const filePath of filePaths.filter(isMindMapFile)) {
       void openMindMapFile(filePath, win)
@@ -1175,8 +1166,6 @@ export const openFileOrFolder = (win: BrowserWindow, pathname: string): void => 
   const resolvedPath = normalizeAndResolvePath(pathname)
   if (isDrawioFile(resolvedPath)) {
     void openDrawioFile(resolvedPath, win)
-  } else if (isGeoGebraFile(resolvedPath)) {
-    void openGeoGebraFile(resolvedPath, win)
   } else if (isMindMapFile(resolvedPath)) {
     void openMindMapFile(resolvedPath, win)
   } else if (isKdbxFile(resolvedPath)) {

@@ -55,7 +55,7 @@ import type {
   UnsavedKdbxFile,
   UnsavedMindMapFile
 } from './files'
-import type { GeoGebraMode, MindMapStructure } from './files'
+import type { MindMapStructure } from './files'
 import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxVaultSnapshot } from './kdbx'
 import type {
   ITerminalConnectionConfig,
@@ -111,14 +111,6 @@ export interface DrawioBounds {
 }
 
 export interface DrawioConfiguration {
-  language: string
-  dark: boolean
-  theme: string
-  colors: Record<string, string>
-  frostedGlass?: boolean
-}
-
-export interface GeoGebraConfiguration {
   language: string
   dark: boolean
   theme: string
@@ -206,15 +198,6 @@ export interface IpcInvokeChannels {
   'mt::drawio::close-file': { args: [filePath: string]; ret: void }
   'mt::drawio::show': { args: [bounds: DrawioBounds]; ret: void }
   'mt::drawio::capture-snapshot': { args: []; ret: string | null }
-  'mt::geogebra::open': {
-    args: [pathname: string, mode?: GeoGebraMode, configuration?: GeoGebraConfiguration]
-    ret: void
-  }
-  'mt::geogebra::configure': { args: [configuration: GeoGebraConfiguration]; ret: void }
-  'mt::geogebra::save-request': { args: [filePath: string]; ret: void }
-  'mt::geogebra::close-file': { args: [filePath: string]; ret: void }
-  'mt::geogebra::show': { args: [bounds: DrawioBounds]; ret: void }
-  'mt::geogebra::capture-snapshot': { args: []; ret: string | null }
   'mt::mindmap::open': {
     args: [pathname: string, configuration?: MindMapConfiguration, structure?: MindMapStructure]
     ret: void
@@ -523,11 +506,7 @@ export interface IpcSendChannels {
   'mt::window-zoom-delta': [direction: 'in' | 'out']
   'mt::drawio::hide': []
   'mt::drawio::state': [payload: { modified: boolean }]
-  'mt::geogebra::hide': []
-  'mt::geogebra::set-bounds': [bounds: DrawioBounds]
-  'mt::geogebra::state': [payload: { modified?: boolean }]
   'mt::drawio-menu-mode': [enabled: boolean]
-  'mt::geogebra-menu-mode': [enabled: boolean]
   'mt::mindmap-menu-mode': [enabled: boolean]
   'mt::kdbx-menu-mode': [enabled: boolean]
   'mt::terminal-menu-mode': [enabled: boolean]
@@ -649,19 +628,6 @@ export interface IpcMainEventChannels {
   'mt::drawio::state': [
     payload: {
       filePath: string
-      modified: boolean
-      isSaved: boolean
-      isSaving: boolean
-      saveError?: string
-      lastSavedHash?: string
-    }
-  ]
-  'mt::geogebra::opened': [payload: { filePath: string; title: string; mode: GeoGebraMode }]
-  'mt::geogebra::closed': [payload?: { filePath?: string }]
-  'mt::geogebra::state': [
-    payload: {
-      filePath: string
-      mode: GeoGebraMode
       modified: boolean
       isSaved: boolean
       isSaving: boolean

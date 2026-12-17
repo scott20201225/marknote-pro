@@ -73,18 +73,6 @@
             @blur="handleInputBlur"
           />
           <div
-            v-if="showTreeCreateInput && createCacheType === 'geogebra'"
-            class="geogebra-create-options"
-            :style="{ 'margin-left': `${depth * 5 + 15}px` }"
-          >
-            <label>{{ t('sideBar.tree.geoGebraMode') }}</label>
-            <select v-model="geoGebraMode">
-              <option v-for="mode of geoGebraModes" :key="mode.value" :value="mode.value">
-                {{ t(mode.labelKey) }}
-              </option>
-            </select>
-          </div>
-          <div
             v-if="showTreeCreateInput && createCacheType === 'mindmap'"
             class="mindmap-create-options"
             :style="{ 'margin-left': `${depth * 5 + 15}px` }"
@@ -156,8 +144,7 @@ import {
   getVisibleNoteFolders
 } from '../../util/noteWorkspace'
 import type { TreeFileNode, TreeFolderNode, TreeNode, TabDescriptor } from './types'
-import type { GeoGebraMode, MindMapStructure } from '@shared/types/files'
-import { GEO_GEBRA_MODES } from '../../util/geogebra'
+import type { MindMapStructure } from '@shared/types/files'
 import { MIND_MAP_STRUCTURES } from '../../util/mindmap'
 
 const { t } = useI18n()
@@ -203,15 +190,6 @@ const createCacheType = computed<string | undefined>(() => {
   const cache = createCache.value as { type?: string }
   return cache.type
 })
-const geoGebraModes = GEO_GEBRA_MODES
-const geoGebraMode = computed<GeoGebraMode>({
-  get: () => (createCache.value as { geoGebraMode?: GeoGebraMode }).geoGebraMode ?? 'graphing',
-  set: (value) => {
-    const cache = createCache.value as { dirname?: string; type?: string }
-    if (!cache.dirname || !cache.type) return
-    projectStore.createCache = { dirname: cache.dirname, type: cache.type, geoGebraMode: value }
-  }
-})
 const mindMapStructures = MIND_MAP_STRUCTURES
 const mindMapStructure = computed<MindMapStructure>({
   get: () =>
@@ -230,7 +208,6 @@ const isCreatingNoteInListMode = computed<boolean>(() => {
     (createCacheType.value === 'document' ||
       createCacheType.value === 'file' ||
       createCacheType.value === 'drawing' ||
-      createCacheType.value === 'geogebra' ||
       createCacheType.value === 'mindmap' ||
       createCacheType.value === 'kdbx')
   )
@@ -486,7 +463,6 @@ watch(
   margin-right: 10px;
 }
 
-.geogebra-create-options,
 .mindmap-create-options {
   display: flex;
   align-items: center;
@@ -497,7 +473,6 @@ watch(
   color: var(--itemFontColor);
 }
 
-.geogebra-create-options select,
 .mindmap-create-options select {
   min-width: 130px;
   color: inherit;

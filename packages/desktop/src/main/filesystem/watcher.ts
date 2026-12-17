@@ -24,7 +24,6 @@ const EVENT_NAME = {
 const isDrawioFile = (pathname: string): boolean =>
   path.extname(pathname).toLowerCase() === '.drawio'
 
-const isGeoGebraFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.ggb'
 
 const isMindMapFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.smm'
 const isKdbxFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.kdbx'
@@ -64,7 +63,6 @@ const add = async (
   const isMarkdown = hasMarkdownExtension(pathname)
   const isCodeOrText = hasCodeOrTextExtension(pathname)
   const isDrawing = isDrawioFile(pathname)
-  const isGeoGebra = isGeoGebraFile(pathname)
   const isMindMap = isMindMapFile(pathname)
   const isKdbx = isKdbxFile(pathname)
   const isPdf = isPdfFile(pathname)
@@ -80,7 +78,6 @@ const add = async (
     isMarkdown: boolean
     isCodeOrText: boolean
     isDrawing: boolean
-    isGeoGebra: boolean
     isMindMap: boolean
     isKdbx: boolean
     isPdf: boolean
@@ -96,7 +93,6 @@ const add = async (
     isMarkdown: isDocument,
     isCodeOrText,
     isDrawing,
-    isGeoGebra,
     isMindMap,
     isKdbx,
     isPdf
@@ -124,7 +120,7 @@ const add = async (
       }
     }
   }
-  if (isDocument || isDrawing || isGeoGebra || isMindMap || isKdbx || isPdf) {
+  if (isDocument || isDrawing || isMindMap || isKdbx || isPdf) {
     win.webContents.send(EVENT_NAME[type], { type: 'add', change: file })
   }
 }
@@ -163,7 +159,6 @@ const change = async (
   const isMarkdown = hasMarkdownExtension(pathname)
   const isCodeOrText = hasCodeOrTextExtension(pathname)
   const isDrawing = isDrawioFile(pathname)
-  const isGeoGebra = isGeoGebraFile(pathname)
   const isMindMap = isMindMapFile(pathname)
   const isKdbx = isKdbxFile(pathname)
   const isPdf = isPdfFile(pathname)
@@ -194,7 +189,7 @@ const change = async (
         })
       }
     }
-  } else if (isDrawing || isGeoGebra || isMindMap || isKdbx || isPdf) {
+  } else if (isDrawing || isMindMap || isKdbx || isPdf) {
     try {
       const stats = await fsPromises.stat(pathname)
       win.webContents.send('mt::update-object-tree', {
@@ -287,13 +282,12 @@ class Watcher {
         if (fileInfo.isDirectory()) {
           return false
         }
-        // 工作区除 Markdown 外还承载独立的 Draw.io、GeoGebra 与思维导图源文件；
+        // 工作区除 Markdown 外还承载独立的 Draw.io 与思维导图源文件；
         // 必须让它们通过初始扫描和后续文件事件，才能在树与列表中建立节点。
         return (
           !hasMarkdownExtension(pathname) &&
           !hasCodeOrTextExtension(pathname) &&
           !isDrawioFile(pathname) &&
-          !isGeoGebraFile(pathname) &&
           !isMindMapFile(pathname) &&
           !isKdbxFile(pathname) &&
           !isPdfFile(pathname)

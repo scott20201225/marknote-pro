@@ -1,5 +1,5 @@
 import bus from '../../bus'
-import type { GeoGebraMode, MindMapStructure } from '@shared/types/files'
+import type { MindMapStructure } from '@shared/types/files'
 
 type MenuItemArg = unknown
 type BrowserWindowArg = unknown
@@ -14,13 +14,6 @@ export const newDrawing = (_menuItem?: MenuItemArg, _browserWindow?: BrowserWind
 
 export const newKdbx = (_menuItem?: MenuItemArg, _browserWindow?: BrowserWindowArg): void => {
   bus.emit('SIDEBAR::new', 'kdbx')
-}
-
-export const newGeoGebra = (
-  mode: GeoGebraMode = 'graphing',
-  _browserWindow?: BrowserWindowArg
-): void => {
-  bus.emit('SIDEBAR::new', { type: 'geogebra', geoGebraMode: mode })
 }
 
 export const newMindMap = (

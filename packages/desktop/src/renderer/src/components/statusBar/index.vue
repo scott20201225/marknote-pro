@@ -97,7 +97,7 @@ const pathDisplay = computed(() => {
 const hasTextMeta = computed(() => {
   const f = props.currentFile
   if (!f) return false
-  return !f.isDrawing && !f.isGeoGebra && !f.isMindMap && !f.isPdf && !f.isKdbx && !f.isTerminal
+  return !f.isDrawing && !f.isMindMap && !f.isPdf && !f.isKdbx && !f.isTerminal
 })
 
 const lineEndingLabel = computed(() => {

@@ -84,7 +84,6 @@ const hasMarkdownFile = computed(
   () =>
     !!currentFile.value &&
     !currentFile.value.isDrawing &&
-    !currentFile.value.isGeoGebra &&
     !currentFile.value.isMindMap &&
     !currentFile.value.isKdbx
 )

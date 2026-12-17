@@ -84,6 +84,8 @@ const rendererConfig: webpack.Configuration = {
       'desktop-trampoline': path.resolve(__dirname, 'vendor/desktop-trampoline/index.ts'),
       'windows-argv-parser': path.resolve(__dirname, 'vendor/windows-argv-parser/index.ts'),
       'process-proxy': path.resolve(__dirname, 'shims/process-proxy.ts'),
+      '@github/copilot-sdk/dist/generated/rpc': path.resolve(__dirname, 'shims/copilot-sdk.ts'),
+      '@github/copilot-sdk': path.resolve(__dirname, 'shims/copilot-sdk.ts'),
       'react/jsx-runtime': path.resolve(__dirname, '../../../node_modules/react/jsx-runtime.js'),
     },
   },

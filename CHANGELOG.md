@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.4.2] - 2026-12-17
+
+### 变更与精简 / Changes & Optimization
+
+- **安装包体积深度瘦身**：精简标准版内置组件与体积冗余，保留 Draw.io 完整图形/图标库，仅清理极少使用的冷门语言资源。
+- **移除 `@github/copilot-sdk` 依赖与冗余运行时**：剥离体积庞大的 Copilot CLI 二进制与开发/测试文件，仅保留打包主进程必需依赖，同步优化压缩打包体积。
+- **版本统一与同步兼容**：MarkNotePro 标准版同步升级至 `v1.4.2`；保留标准版全部基础功能与原有自动更新链路。
+
 All notable changes to **MarkNotePro** are documented in this file.
 
 ## [1.4.1] - 2026-12-12
@@ -12,8 +20,8 @@ All notable changes to **MarkNotePro** are documented in this file.
 
 ### ✨ 界面焕新与全局毛玻璃（UI Refresh & Global Frosted Glass）
 - **现代圆角外壳与对齐顶栏**：重构标签页为圆角胶囊样式（状态点位于左侧），统一顶部栏按钮尺寸、macOS 交通灯避让与标题栏/侧边栏/编辑区顶部对齐，并补齐底部现代状态栏。
-- **全局毛玻璃开关与全场景适配**：将毛玻璃整合为全局统一配置 `frostedGlass`（默认开启，标题栏与「设置 → 主题」支持一键切换，兼容迁移旧版配置并覆盖 11 国多语言），统一驱动主窗口、编辑器、浮动菜单、各类弹窗、侧边抽屉、`MarkNoteProPinHelper` 原生辅助面板以及内嵌 WebApp（GeoGebra 2D/3D/概率/表格/科学计算、Draw.io、MindMap、PDF、GitHub Desktop）的毛玻璃与透明背景渲染。
-- **内嵌画布与交互优化**：优化 GeoGebra、Draw.io、代码编辑器、GitHub Desktop 与侧边栏目录树/笔记列表的圆角边框、固定顶栏与悬停操作逻辑，修复缩放重绘异常与菜单穿透问题。
+- **全局毛玻璃开关与全场景适配**：将毛玻璃整合为全局统一配置 `frostedGlass`（默认开启，标题栏与「设置 → 主题」支持一键切换，兼容迁移旧版配置并覆盖 11 国多语言），统一驱动主窗口、编辑器、浮动菜单、各类弹窗、侧边抽屉、`MarkNoteProPinHelper` 原生辅助面板以及内嵌 WebApp（Draw.io、MindMap、PDF、GitHub Desktop）的毛玻璃与透明背景渲染。
+- **内嵌画布与交互优化**：优化 Draw.io、代码编辑器、GitHub Desktop 与侧边栏目录树/笔记列表的圆角边框、固定顶栏与悬停操作逻辑，修复缩放重绘异常与菜单穿透问题。
 
 ### 🧭 目录导航、工作区排序与文件检索（Navigation, Sorting & Quick Search）
 - **右侧浮动进度目录与互斥切换**：新增右侧圆点阅读进度条与悬停动态展开大纲目录，与左侧固定目录形成互斥联动并在右上角统一模式切换及标题序号控制。
@@ -53,7 +61,7 @@ All notable changes to **MarkNotePro** are documented in this file.
 
 ### ✨ 新功能（New Features）
 - **MarkShare 局域网近场点对点加密快传**：
-  - 同局域网基于 UDP / mDNS 自动发现设备（采用 `deviceId:appType` 隔离与 `Ev1:` 加密持久化，避免同机双开或多网卡冲突），支持从访达/桌面或侧边栏拖拽文件与文件夹至底部**悬浮投放雷达**（覆盖 **Markdown、Draw.io、GeoGebra、MindMap、PDF、KDBX、终端、GitHub 工作区与欢迎页** 全页面场景），也支持在侧边栏右键菜单向**单台或多台**设备群发；全程采用 X25519 + HKDF-SHA256 + AES-256-GCM 端到端加密与 4 位安全校验码（SAS）核验，提供 60 秒等待确认超时保护，确认后支持无限时大文件与多层文件夹传输。
+  - 同局域网基于 UDP / mDNS 自动发现设备（采用 `deviceId:appType` 隔离与 `Ev1:` 加密持久化，避免同机双开或多网卡冲突），支持从访达/桌面或侧边栏拖拽文件与文件夹至底部**悬浮投放雷达**（覆盖 **Markdown、Draw.io、MindMap、PDF、KDBX、终端、GitHub 工作区与欢迎页** 全页面场景），也支持在侧边栏右键菜单向**单台或多台**设备群发；全程采用 X25519 + HKDF-SHA256 + AES-256-GCM 端到端加密与 4 位安全校验码（SAS）核验，提供 60 秒等待确认超时保护，确认后支持无限时大文件与多层文件夹传输。
   - **跨应用无缝互通与交互打磨**：支持 `MarkNotePro` 与 `MarkTextPro` 相互发现并加密互传；收发记录按会话（`offerId`）合并展示文件/文件夹数量并支持「打开目录」定位；侧边栏新增使用提示卡片，投放雷达支持自适应列宽/高度、正圆图标锁定、拖拽上下边缘热区平滑自动滚动与横向零溢出防御。
 - **LAN Share 局域网网页共享**：
   - 支持本地工作区/分区与文档一键开启局域网共享并生成标准二维码，内置「无密码快速分享」模式、密码保护及完整 GFM Markdown 在线阅读器（支持任务列表与表格），清晰区分「我的分享 / 他人分享」权限，并清理重复侧边栏区域。
@@ -135,4 +143,3 @@ All notable changes to **MarkNotePro** are documented in this file.
 
 ### 🐛 Bug Fixes & Security
 - **KDBX 密码库**：修复关闭 KDBX 标签页异常问题，并将主密码安全建议校准为 16 位大小写字母与数字组合；补充 Git 私有仓库与 KDBX 数据安全建议。
-- **安全性加固**：清洗 GeoGebra `BrowserLauncher.java` 中的 Shell / 子进程调用（修复 CWE-78 安全隐患）。

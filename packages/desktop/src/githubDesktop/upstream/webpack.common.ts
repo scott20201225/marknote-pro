@@ -45,6 +45,10 @@ const commonConfig: webpack.Configuration = {
   },
   resolve: {
     extensions: ['.js', '.ts', '.tsx'],
+    alias: {
+      '@github/copilot-sdk/dist/generated/rpc': path.resolve(__dirname, 'shims/copilot-sdk.ts'),
+      '@github/copilot-sdk': path.resolve(__dirname, 'shims/copilot-sdk.ts'),
+    },
   },
   node: {
     __dirname: false,

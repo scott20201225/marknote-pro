@@ -106,7 +106,6 @@ const isSupportedFile = computed<boolean>(() => {
   return (
     isEditableDocument.value ||
     !!props.file.isDrawing ||
-    !!props.file.isGeoGebra ||
     !!props.file.isMindMap ||
     !!props.file.isKdbx ||
     !!props.file.isPdf ||
@@ -127,10 +126,6 @@ const handleFileClick = (): void => {
       pathname,
       getDrawioConfiguration()
     )
-    return
-  }
-  if (props.file.isGeoGebra || /\.ggb$/i.test(pathname)) {
-    void window.electron.ipcRenderer.invoke('mt::geogebra::open', pathname)
     return
   }
   if (props.file.isMindMap || /\.smm$/i.test(pathname)) {

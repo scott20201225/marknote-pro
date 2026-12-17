@@ -32,7 +32,6 @@ interface WindowMenuEntry {
   type: MenuTypeValue
   drawioMode?: boolean
   drawioAutoSave?: boolean
-  geogebraMode?: boolean
   mindmapMode?: boolean
   kdbxMode?: boolean
   terminalMode?: boolean
@@ -249,11 +248,10 @@ class AppMenu {
   setDrawioMenuMode(windowId: number, enabled: boolean): void {
     const entry = this.windowMenus.get(windowId)
     if (!entry || entry.type !== MenuType.EDITOR) return
-    if (entry.drawioMode === enabled && (!enabled || (!entry.geogebraMode && !entry.mindmapMode && !entry.kdbxMode && !entry.terminalMode && !entry.pdfMode))) return
+    if (entry.drawioMode === enabled && (!enabled || (!entry.mindmapMode && !entry.kdbxMode && !entry.terminalMode && !entry.pdfMode))) return
 
     entry.drawioMode = enabled
     if (enabled) {
-      entry.geogebraMode = false
       entry.mindmapMode = false
       entry.kdbxMode = false
       entry.terminalMode = false
@@ -264,7 +262,6 @@ class AppMenu {
       undefined,
       entry.drawioMode,
       entry.drawioAutoSave,
-      entry.geogebraMode,
       entry.mindmapMode,
       entry.kdbxMode,
       entry.terminalMode,
@@ -274,44 +271,15 @@ class AppMenu {
     if (this.activeWindowId === windowId) this._setApplicationMenu(menu)
   }
 
-  /** Switch the native menu surface between Markdown, Draw.io and GeoGebra. */
-  setGeoGebraMenuMode(windowId: number, enabled: boolean): void {
-    const entry = this.windowMenus.get(windowId)
-    if (!entry || entry.type !== MenuType.EDITOR) return
-    if (entry.geogebraMode === enabled && (!enabled || (!entry.drawioMode && !entry.mindmapMode && !entry.kdbxMode && !entry.terminalMode && !entry.pdfMode))) return
-
-    entry.geogebraMode = enabled
-    if (enabled) {
-      entry.drawioMode = false
-      entry.mindmapMode = false
-      entry.kdbxMode = false
-      entry.terminalMode = false
-      entry.pdfMode = false
-    }
-    const { menu } = this._buildEditorMenu(
-      undefined,
-      entry.drawioMode,
-      entry.drawioAutoSave,
-      entry.geogebraMode,
-      entry.mindmapMode,
-      entry.kdbxMode,
-      entry.terminalMode,
-      entry.pdfMode
-    )
-    entry.menu = menu
-    if (this.activeWindowId === windowId) this._setApplicationMenu(menu)
-  }
-
-  /** Switch the native menu surface between Markdown, Draw.io, GeoGebra and MindMap. */
+  /** Switch the native menu surface between Markdown, Draw.io and MindMap. */
   setMindMapMenuMode(windowId: number, enabled: boolean): void {
     const entry = this.windowMenus.get(windowId)
     if (!entry || entry.type !== MenuType.EDITOR) return
-    if (entry.mindmapMode === enabled && (!enabled || (!entry.drawioMode && !entry.geogebraMode && !entry.kdbxMode && !entry.terminalMode && !entry.pdfMode))) return
+    if (entry.mindmapMode === enabled && (!enabled || (!entry.drawioMode && !entry.kdbxMode && !entry.terminalMode && !entry.pdfMode))) return
 
     entry.mindmapMode = enabled
     if (enabled) {
       entry.drawioMode = false
-      entry.geogebraMode = false
       entry.kdbxMode = false
       entry.terminalMode = false
       entry.pdfMode = false
@@ -320,7 +288,6 @@ class AppMenu {
       undefined,
       entry.drawioMode,
       entry.drawioAutoSave,
-      entry.geogebraMode,
       entry.mindmapMode,
       entry.kdbxMode,
       entry.terminalMode,
@@ -333,12 +300,11 @@ class AppMenu {
   setKdbxMenuMode(windowId: number, enabled: boolean): void {
     const entry = this.windowMenus.get(windowId)
     if (!entry || entry.type !== MenuType.EDITOR) return
-    if (entry.kdbxMode === enabled && (!enabled || (!entry.drawioMode && !entry.geogebraMode && !entry.mindmapMode && !entry.terminalMode && !entry.pdfMode))) return
+    if (entry.kdbxMode === enabled && (!enabled || (!entry.drawioMode && !entry.mindmapMode && !entry.terminalMode && !entry.pdfMode))) return
 
     entry.kdbxMode = enabled
     if (enabled) {
       entry.drawioMode = false
-      entry.geogebraMode = false
       entry.mindmapMode = false
       entry.terminalMode = false
       entry.pdfMode = false
@@ -347,7 +313,6 @@ class AppMenu {
       undefined,
       entry.drawioMode,
       entry.drawioAutoSave,
-      entry.geogebraMode,
       entry.mindmapMode,
       entry.kdbxMode,
       entry.terminalMode,
@@ -364,14 +329,13 @@ class AppMenu {
     if (!enabled) this._keybindings.setTerminalFocus(windowId, false)
     if (
       entry.terminalMode === enabled &&
-      (!enabled || (!entry.drawioMode && !entry.geogebraMode && !entry.mindmapMode && !entry.kdbxMode && !entry.pdfMode))
+      (!enabled || (!entry.drawioMode && !entry.mindmapMode && !entry.kdbxMode && !entry.pdfMode))
     )
       return
 
     entry.terminalMode = enabled
     if (enabled) {
       entry.drawioMode = false
-      entry.geogebraMode = false
       entry.mindmapMode = false
       entry.kdbxMode = false
       entry.pdfMode = false
@@ -380,7 +344,6 @@ class AppMenu {
       undefined,
       entry.drawioMode,
       entry.drawioAutoSave,
-      entry.geogebraMode,
       entry.mindmapMode,
       entry.kdbxMode,
       entry.terminalMode,
@@ -395,14 +358,13 @@ class AppMenu {
     if (!entry || entry.type !== MenuType.EDITOR) return
     if (
       entry.pdfMode === enabled &&
-      (!enabled || (!entry.drawioMode && !entry.geogebraMode && !entry.mindmapMode && !entry.kdbxMode && !entry.terminalMode))
+      (!enabled || (!entry.drawioMode && !entry.mindmapMode && !entry.kdbxMode && !entry.terminalMode))
     )
       return
 
     entry.pdfMode = enabled
     if (enabled) {
       entry.drawioMode = false
-      entry.geogebraMode = false
       entry.mindmapMode = false
       entry.kdbxMode = false
       entry.terminalMode = false
@@ -411,7 +373,6 @@ class AppMenu {
       undefined,
       entry.drawioMode,
       entry.drawioAutoSave,
-      entry.geogebraMode,
       entry.mindmapMode,
       entry.kdbxMode,
       entry.terminalMode,
@@ -509,7 +470,6 @@ class AppMenu {
         recentUsedDocuments,
         value.drawioMode,
         value.drawioAutoSave,
-        value.geogebraMode,
         value.mindmapMode,
         value.kdbxMode,
         value.terminalMode
@@ -548,8 +508,7 @@ class AppMenu {
           recentUsedDocuments,
           value.drawioMode,
           value.drawioAutoSave,
-          value.geogebraMode,
-          value.mindmapMode,
+            value.mindmapMode,
           value.kdbxMode,
           value.terminalMode,
           value.pdfMode
@@ -657,7 +616,6 @@ class AppMenu {
     recentUsedDocuments: string[] | null = null,
     drawioMode = false,
     drawioAutoSave = true,
-    geogebraMode = false,
     mindmapMode = false,
     kdbxMode = false,
     terminalMode = false,
@@ -671,7 +629,6 @@ class AppMenu {
       configureMenu(this._keybindings, this._preferences, recentUsedDocuments, {
         drawioMode,
         drawioAutoSave,
-        geogebraMode,
         mindmapMode,
         kdbxMode,
         terminalMode,
@@ -684,7 +641,6 @@ class AppMenu {
       type: MenuType.EDITOR,
       drawioMode,
       drawioAutoSave,
-      geogebraMode,
       mindmapMode,
       kdbxMode,
       terminalMode,
@@ -778,10 +734,6 @@ class AppMenu {
     ipcMain.on('mt::drawio-menu-mode', (event, enabled: boolean) => {
       const win = BrowserWindow.fromWebContents(event.sender)
       if (win) this.setDrawioMenuMode(win.id, enabled === true)
-    })
-    ipcMain.on('mt::geogebra-menu-mode', (event, enabled: boolean) => {
-      const win = BrowserWindow.fromWebContents(event.sender)
-      if (win) this.setGeoGebraMenuMode(win.id, enabled === true)
     })
     ipcMain.on('mt::mindmap-menu-mode', (event, enabled: boolean) => {
       const win = BrowserWindow.fromWebContents(event.sender)

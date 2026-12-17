@@ -11,7 +11,6 @@ interface NoteNodeLike {
   isFile?: boolean
   isMarkdown?: boolean
   isDrawing?: boolean
-  isGeoGebra?: boolean
   isMindMap?: boolean
   isKdbx?: boolean
   isPdf?: boolean
@@ -108,7 +107,6 @@ export const getCodeLanguageFromPath = (pathname?: string): string => {
 
 const isMarkdownFileName = (name: string): boolean => /\.md$/i.test(name)
 const isDrawingFileName = (name: string): boolean => /\.drawio$/i.test(name)
-const isGeoGebraFileName = (name: string): boolean => /\.ggb$/i.test(name)
 const isMindMapFileName = (name: string): boolean => /\.smm$/i.test(name)
 const isKdbxFileName = (name: string): boolean => /\.kdbx$/i.test(name)
 const isPdfFileName = (name: string): boolean => /\.pdf$/i.test(name)
@@ -138,7 +136,6 @@ const stripDrawingExtension = (name: string): string => {
   return name.replace(/\.drawio$/i, '')
 }
 
-const stripGeoGebraExtension = (name: string): string => name.replace(/\.ggb$/i, '')
 const stripMindMapExtension = (name: string): string => name.replace(/\.smm$/i, '')
 const stripKdbxExtension = (name: string): string => name.replace(/\.kdbx$/i, '')
 const stripPdfExtension = (name: string): string => name.replace(/\.pdf$/i, '')
@@ -148,10 +145,8 @@ export const stripDocumentExtension = (name: string): string => {
     stripCodeOrTextExtension(
       stripKdbxExtension(
         stripMindMapExtension(
-          stripGeoGebraExtension(
-            stripDrawingExtension(
-              stripMarkdownExtension(name)
-            )
+          stripDrawingExtension(
+            stripMarkdownExtension(name)
           )
         )
       )
@@ -215,17 +210,16 @@ export const isValidNoteFilePath = (
   if (!pathname || !rootPath) return false
   const name = window.path.basename(pathname)
   const isDrawing = isDrawingFileName(name)
-  const isGeoGebra = isGeoGebraFileName(name)
   const isMindMap = isMindMapFileName(name)
   const isKdbx = isKdbxFileName(name)
   const isPdf = isPdfFileName(name)
   const isDocument = isMarkdownFileName(name) || isCodeOrTextFileName(name)
-  if (!isDocument && !isDrawing && !isGeoGebra && !isMindMap && !isKdbx && !isPdf) return false
+  if (!isDocument && !isDrawing && !isMindMap && !isKdbx && !isPdf) return false
 
   const parentPath = window.path.dirname(pathname)
   const parentName = window.path.basename(parentPath)
   if (!isValidNoteDirectoryPath(parentPath, rootPath)) return false
-  return isDrawing || isGeoGebra || isMindMap || isKdbx || isPdf || isNoteAreaName(parentName)
+  return isDrawing || isMindMap || isKdbx || isPdf || isNoteAreaName(parentName)
 }
 
 export const getNoteNodeKind = (
@@ -343,7 +337,7 @@ export const getVisibleNoteFiles = (
   if (kind === 'root' || kind === 'group') {
     return node.files.filter(
       (child) =>
-        (child.isDrawing || child.isGeoGebra || child.isMindMap || child.isKdbx || isDrawingFileName(child.name) || isGeoGebraFileName(child.name) || isMindMapFileName(child.name) || isKdbxFileName(child.name)) &&
+        (child.isDrawing || child.isMindMap || child.isKdbx || isDrawingFileName(child.name) || isMindMapFileName(child.name) || isKdbxFileName(child.name)) &&
         getNoteNodeKind(child, rootPath) === 'document'
     )
   }

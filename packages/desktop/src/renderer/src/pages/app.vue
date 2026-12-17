@@ -5,7 +5,6 @@
     class="editor-container"
     :class="{
       'drawio-open': currentFile?.isDrawing === true,
-      'geogebra-open': currentFile?.isGeoGebra === true,
       'mindmap-open': currentFile?.isMindMap === true,
       'kdbx-open': currentFile?.isKdbx === true,
       'terminal-open': currentFile?.isTerminal === true,
@@ -19,7 +18,7 @@
       :pathname="pathname"
       :filename="filename"
       :active="windowActive"
-      :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
+      :word-count="drawioFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
       :platform="platform"
       :is-saved="isSaved"
     >
@@ -63,7 +62,7 @@
       <div class="editor-middle">
         <div class="editor-stage">
           <recent
-            v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isGeoGebra && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+            v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
           />
           <editor-with-tabs
             v-if="hasMarkdownFile"
@@ -82,7 +81,6 @@
           <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
                never let its absolute surface cover the Markdown editor. -->
           <drawio v-show="currentFile?.isDrawing === true" />
-          <geogebra v-show="currentFile?.isGeoGebra === true" />
           <mind-map v-show="currentFile?.isMindMap === true" />
           <pdf-view v-show="currentFile?.isPdf === true" />
           <kdbx v-if="currentFile?.isKdbx === true" />
@@ -91,7 +89,7 @@
         <status-bar
           :project="projectTree"
           :current-file="currentFile"
-          :word-count="drawioFile || geogebraFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
+          :word-count="drawioFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
         />
         <kdbx-create-dialog />
         <command-palette />
@@ -120,7 +118,6 @@ import { ArrowLeft, ArrowRight } from '@element-plus/icons-vue'
 import { useMainStore } from '@/store'
 import { storeToRefs } from 'pinia'
 import { addStyles, addThemeStyle, addCustomStyle, type AddStylesOptions } from '@/util/theme'
-import { getGeoGebraConfiguration } from '@/util/geogebraConfiguration'
 import Recent from '@/components/recent/index.vue'
 import EditorWithTabs from '@/components/editorWithTabs/index.vue'
 import NormalCode from '@/components/editorWithTabs/normalCode.vue'
@@ -146,7 +143,6 @@ import WorkspaceMigrationModal from '@/components/workspaceMigration/workspaceMi
 import GitDesktop from '@/components/gitDesktop/index.vue'
 import TerminalView from '@/components/terminal/index.vue'
 import Drawio from '@/components/drawio/index.vue'
-import Geogebra from '@/components/geogebra/index.vue'
 import MindMap from '@/components/mindmap/index.vue'
 import PdfView from '@/components/pdf/index.vue'
 import Kdbx from '@/components/kdbx/index.vue'
@@ -167,7 +163,6 @@ import { getDrawioConfiguration } from '@/util/drawioConfiguration'
 import { getMindMapConfiguration } from '@/util/mindmapConfiguration'
 import { getPdfConfiguration } from '@/util/pdfConfiguration'
 import { isNoteAreaName, findNoteFolderByPath, getNoteNodeKind } from '@/util/noteWorkspace'
-import type { GeoGebraMode } from '@shared/types/files'
 
 const mainStore = useMainStore()
 const editorStore = useEditorStore()
@@ -191,7 +186,6 @@ const tabScrollState = ref({
 })
 const workbench = ref<'note' | 'git'>('note')
 const drawioFile = ref<{ filePath: string; title: string } | null>(null)
-const geogebraFile = ref<{ filePath: string; title: string; mode: GeoGebraMode } | null>(null)
 const mindMapFile = ref<{ filePath: string; title: string } | null>(null)
 const pdfFile = ref<{ filePath: string; title: string } | null>(null)
 const lastGestureScale = ref(1)
@@ -222,7 +216,6 @@ const hasCurrentFile = computed<boolean>(() => {
   return (
     currentFile.value?.markdown !== undefined &&
     !currentFile.value?.isDrawing &&
-    !currentFile.value?.isGeoGebra &&
     !currentFile.value?.isMindMap &&
     !currentFile.value?.isKdbx &&
     !currentFile.value?.isTerminal &&
@@ -288,10 +281,8 @@ const handleWorkbenchSwitch = (event: Event): void => {
     workbench.value = target
     if (target !== 'note') {
       drawioFile.value = null
-      geogebraFile.value = null
       mindMapFile.value = null
       window.electron.ipcRenderer.send('mt::drawio::hide')
-      window.electron.ipcRenderer.send('mt::geogebra::hide')
       window.electron.ipcRenderer.send('mt::mindmap::hide')
     }
   }
@@ -300,14 +291,6 @@ const handleWorkbenchSwitch = (event: Event): void => {
 const openDrawio = (_event: unknown, payload: { filePath: string; title: string }): void => {
   editorStore.OPEN_DRAWIO_TAB(payload)
   drawioFile.value = payload
-}
-
-const openGeoGebra = (
-  _event: unknown,
-  payload: { filePath: string; title: string; mode: GeoGebraMode }
-): void => {
-  editorStore.OPEN_GEOGEBRA_TAB(payload)
-  geogebraFile.value = payload
 }
 
 const openMindMap = (_event: unknown, payload: { filePath: string; title: string }): void => {
@@ -327,14 +310,6 @@ const closeDrawio = (_event: unknown, payload?: { filePath?: string }): void => 
   if (payload?.filePath && payload.filePath !== currentFile.value?.pathname) return
   drawioFile.value = null
   if (currentFile.value?.isDrawing) {
-    editorStore.FORCE_CLOSE_TAB(currentFile.value)
-  }
-}
-
-const closeGeoGebra = (_event: unknown, payload?: { filePath?: string }): void => {
-  if (payload?.filePath && payload.filePath !== currentFile.value?.pathname) return
-  geogebraFile.value = null
-  if (currentFile.value?.isGeoGebra) {
     editorStore.FORCE_CLOSE_TAB(currentFile.value)
   }
 }
@@ -382,7 +357,6 @@ watch(
     if (!preferenceLoaded || !value) return
     nextTick(() => {
       void window.electron.ipcRenderer.invoke('mt::drawio::configure', getDrawioConfiguration())
-      void window.electron.ipcRenderer.invoke('mt::geogebra::configure', getGeoGebraConfiguration())
       void window.electron.ipcRenderer.invoke('mt::mindmap::configure', getMindMapConfiguration())
       void window.electron.ipcRenderer.invoke('mt::pdf::configure', getPdfConfiguration())
     })
@@ -391,16 +365,11 @@ watch(
 
 watch([currentFile, () => preferencesStore.preferenceLoaded, workbench], ([file, preferenceLoaded, currentWorkbench]) => {
   window.electron.ipcRenderer.send('mt::drawio-menu-mode', !!file?.isDrawing)
-  window.electron.ipcRenderer.send('mt::geogebra-menu-mode', !!file?.isGeoGebra)
   window.electron.ipcRenderer.send('mt::mindmap-menu-mode', !!file?.isMindMap)
   window.electron.ipcRenderer.send('mt::pdf-menu-mode', !!file?.isPdf)
   window.electron.ipcRenderer.send('mt::kdbx-menu-mode', !!file?.isKdbx)
   window.electron.ipcRenderer.send('mt::terminal-menu-mode', currentWorkbench === 'note' && !!file?.isTerminal)
   if (file?.isDrawing) {
-    // Both editors use independent native BrowserViews. Remove GeoGebra
-    // before attaching Draw.io so it can never cover the sidebar or canvas.
-    geogebraFile.value = null
-    window.electron.ipcRenderer.send('mt::geogebra::hide')
     mindMapFile.value = null
     window.electron.ipcRenderer.send('mt::mindmap::hide')
     pdfFile.value = null
@@ -419,40 +388,9 @@ watch([currentFile, () => preferencesStore.preferenceLoaded, workbench], ([file,
     return
   }
 
-  if (file?.isGeoGebra) {
-    // Mirror the Draw.io branch: native BrowserViews are not controlled by
-    // Vue's v-show and must be explicitly removed before the other opens.
-    drawioFile.value = null
-    window.electron.ipcRenderer.send('mt::drawio::hide')
-    mindMapFile.value = null
-    window.electron.ipcRenderer.send('mt::mindmap::hide')
-    pdfFile.value = null
-    window.electron.ipcRenderer.send('mt::pdf::hide')
-    if (!preferenceLoaded) return
-    if (geogebraFile.value?.filePath !== file.pathname) {
-      const openRequest = file.geoGebraMode
-        ? window.electron.ipcRenderer.invoke(
-            'mt::geogebra::open',
-            file.pathname,
-            file.geoGebraMode,
-            getGeoGebraConfiguration()
-          )
-        : window.electron.ipcRenderer.invoke(
-            'mt::geogebra::open',
-            file.pathname,
-            undefined,
-            getGeoGebraConfiguration()
-          )
-      void openRequest
-    }
-    return
-  }
-
   if (file?.isMindMap) {
     drawioFile.value = null
     window.electron.ipcRenderer.send('mt::drawio::hide')
-    geogebraFile.value = null
-    window.electron.ipcRenderer.send('mt::geogebra::hide')
     pdfFile.value = null
     window.electron.ipcRenderer.send('mt::pdf::hide')
     if (!preferenceLoaded) return
@@ -469,8 +407,6 @@ watch([currentFile, () => preferencesStore.preferenceLoaded, workbench], ([file,
   if (file?.isPdf) {
     drawioFile.value = null
     window.electron.ipcRenderer.send('mt::drawio::hide')
-    geogebraFile.value = null
-    window.electron.ipcRenderer.send('mt::geogebra::hide')
     mindMapFile.value = null
     window.electron.ipcRenderer.send('mt::mindmap::hide')
     if (!preferenceLoaded) return
@@ -487,23 +423,19 @@ watch([currentFile, () => preferencesStore.preferenceLoaded, workbench], ([file,
 
   if (file?.isKdbx) {
     drawioFile.value = null
-    geogebraFile.value = null
     mindMapFile.value = null
     pdfFile.value = null
     window.electron.ipcRenderer.send('mt::drawio::hide')
-    window.electron.ipcRenderer.send('mt::geogebra::hide')
     window.electron.ipcRenderer.send('mt::mindmap::hide')
     window.electron.ipcRenderer.send('mt::pdf::hide')
     void window.electron.ipcRenderer.invoke('mt::kdbx::open', file.pathname)
     return
   }
 
-  // Native Draw.io/GeoGebra/MindMap/PDF BrowserViews are independent of v-show. Always
+  // Native Draw.io/MindMap/PDF BrowserViews are independent of v-show. Always
   // hide all overlays when the active tab becomes Markdown or empty.
   drawioFile.value = null
   window.electron.ipcRenderer.send('mt::drawio::hide')
-  geogebraFile.value = null
-  window.electron.ipcRenderer.send('mt::geogebra::hide')
   mindMapFile.value = null
   window.electron.ipcRenderer.send('mt::mindmap::hide')
   pdfFile.value = null
@@ -540,11 +472,6 @@ watch(hasOverlay, async (visible, wasVisible) => {
       snapshot = await window.electron.ipcRenderer
         .invoke('mt::mindmap::capture-snapshot')
         .catch(() => null)
-    } else if (currentFile.value?.isGeoGebra) {
-      surfaceSelector = '.geogebra-surface'
-      snapshot = await window.electron.ipcRenderer
-        .invoke('mt::geogebra::capture-snapshot')
-        .catch(() => null)
     } else if (currentFile.value?.isDrawing) {
       surfaceSelector = '.drawio-surface'
       snapshot = await window.electron.ipcRenderer
@@ -572,7 +499,6 @@ watch(hasOverlay, async (visible, wasVisible) => {
     }
 
     window.electron.ipcRenderer.send('mt::drawio::hide')
-    window.electron.ipcRenderer.send('mt::geogebra::hide')
     window.electron.ipcRenderer.send('mt::mindmap::hide')
     window.electron.ipcRenderer.send('mt::pdf::hide')
     window.electron.ipcRenderer.send('mt::github-desktop::hide')
@@ -584,7 +510,7 @@ watch(hasOverlay, async (visible, wasVisible) => {
       window.dispatchEvent(new Event('marktextpro:resume-native-editor'))
       window.requestAnimationFrame(() => {
         const surfaces = document.querySelectorAll<HTMLElement>(
-          '.mindmap-surface, .geogebra-surface, .drawio-surface, .pdf-surface, .github-desktop-surface'
+          '.mindmap-surface, .drawio-surface, .pdf-surface, .github-desktop-surface'
         )
         surfaces.forEach((el) => {
           el.style.backgroundImage = ''
@@ -616,7 +542,6 @@ const setupDragDropHandler = (): void => {
     return (
       workbench.value === 'git' ||
       !!currentFile.value?.isDrawing ||
-      !!currentFile.value?.isGeoGebra ||
       !!currentFile.value?.isMindMap ||
       !!currentFile.value?.isPdf ||
       !!currentFile.value?.isKdbx ||
@@ -665,7 +590,7 @@ const setupDragDropHandler = (): void => {
       }
 
       if (isNativeOrNonImportView()) {
-        // Keep drag active across Draw.io / GeoGebra / MindMap / PDF / KDBX / Terminal / GitHub
+        // Keep drag active across Draw.io / MindMap / PDF / KDBX / Terminal / GitHub
         // without opening the Markdown import modal.
         e.preventDefault()
         e.dataTransfer.dropEffect = 'copy'
@@ -716,8 +641,6 @@ onMounted(() => {
   window.addEventListener('marknotepro:switch-workbench', handleWorkbenchSwitch)
   window.electron.ipcRenderer.on('mt::drawio::opened', openDrawio)
   window.electron.ipcRenderer.on('mt::drawio::closed', closeDrawio)
-  window.electron.ipcRenderer.on('mt::geogebra::opened', openGeoGebra)
-  window.electron.ipcRenderer.on('mt::geogebra::closed', closeGeoGebra)
   window.electron.ipcRenderer.on('mt::mindmap::opened', openMindMap)
   window.electron.ipcRenderer.on('mt::mindmap::closed', closeMindMap)
   window.electron.ipcRenderer.on('mt::kdbx::opened', openKdbx)
@@ -727,7 +650,6 @@ onMounted(() => {
     window.electron.ipcRenderer.send('mt::drawio-autosave-changed', enabled)
   })
   window.electron.ipcRenderer.send('mt::drawio-menu-mode', !!currentFile.value?.isDrawing)
-  window.electron.ipcRenderer.send('mt::geogebra-menu-mode', !!currentFile.value?.isGeoGebra)
   window.electron.ipcRenderer.send('mt::mindmap-menu-mode', !!currentFile.value?.isMindMap)
   window.electron.ipcRenderer.send('mt::pdf-menu-mode', !!currentFile.value?.isPdf)
   window.electron.ipcRenderer.send('mt::kdbx-menu-mode', !!currentFile.value?.isKdbx)
@@ -814,7 +736,6 @@ onMounted(() => {
   editorStore.LISTEN_SCREEN_SHOT()
   editorStore.LISTEN_FOR_CLOSE()
   editorStore.LISTEN_FOR_DRAWIO_STATE()
-  editorStore.LISTEN_FOR_GEOGEBRA_STATE()
   editorStore.LISTEN_FOR_MINDMAP_STATE()
   editorStore.LISTEN_FOR_KDBX_STATE()
   editorStore.LISTEN_FOR_PDF_STATE()
@@ -905,8 +826,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('marknotepro:switch-workbench', handleWorkbenchSwitch)
   window.electron.ipcRenderer.removeAllListeners('mt::drawio::opened')
   window.electron.ipcRenderer.removeAllListeners('mt::drawio::closed')
-  window.electron.ipcRenderer.removeAllListeners('mt::geogebra::opened')
-  window.electron.ipcRenderer.removeAllListeners('mt::geogebra::closed')
   window.electron.ipcRenderer.removeAllListeners('mt::mindmap::opened')
   window.electron.ipcRenderer.removeAllListeners('mt::kdbx::opened')
   window.electron.ipcRenderer.removeAllListeners('mt::pdf::opened')
@@ -914,7 +833,6 @@ onBeforeUnmount(() => {
   window.electron.ipcRenderer.removeAllListeners('mt::mindmap::closed')
   window.electron.ipcRenderer.removeAllListeners('mt::drawio::autosave-changed')
   window.electron.ipcRenderer.removeAllListeners('mt::drawio::state')
-  window.electron.ipcRenderer.removeAllListeners('mt::geogebra::state')
   window.electron.ipcRenderer.removeAllListeners('mt::mindmap::state')
   window.electron.ipcRenderer.removeAllListeners('mt::kdbx::state')
   window.electron.ipcRenderer.removeAllListeners('mt::pdf::state')

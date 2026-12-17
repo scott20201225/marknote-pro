@@ -9,7 +9,6 @@ import { registerCmdHandlers } from './cmd'
 import { registerI18nHandlers } from './i18n'
 import { registerGitHubDesktopHandlers } from './githubDesktop'
 import { registerDrawioHandlers } from '../drawio'
-import { registerGeoGebraHandlers } from '../geogebra'
 import { registerMindMapHandlers } from '../mindmap'
 import { registerKdbxHandlers } from '../kdbx'
 import { registerTerminalHandlers } from '../terminal'
@@ -30,7 +29,6 @@ export const registerSandboxIpcHandlers = (): void => {
   registerI18nHandlers()
   registerGitHubDesktopHandlers()
   registerDrawioHandlers()
-  registerGeoGebraHandlers()
   registerMindMapHandlers()
   registerKdbxHandlers()
   registerTerminalHandlers()

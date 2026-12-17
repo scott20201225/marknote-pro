@@ -30,14 +30,6 @@
         @keydown.enter.prevent="createDocumentFromKeyboard"
         @blur="createDocumentOnBlur"
       />
-      <div v-if="showCreateInput && createCacheType === 'geogebra'" class="geogebra-create-options">
-        <label>{{ t('sideBar.tree.geoGebraMode') }}</label>
-        <select v-model="geoGebraMode">
-          <option v-for="mode of geoGebraModes" :key="mode.value" :value="mode.value">
-            {{ t(mode.labelKey) }}
-          </option>
-        </select>
-      </div>
       <div v-if="showCreateInput && createCacheType === 'mindmap'" class="mindmap-create-options">
         <label>{{ t('sideBar.tree.mindMapStructure') }}</label>
         <select v-model="mindMapStructure">
@@ -113,8 +105,7 @@ import {
   getVisibleNoteFiles
 } from '../../util/noteWorkspace'
 import type { TreeFileNode, TreeNode } from './types'
-import type { GeoGebraMode, MindMapStructure } from '@shared/types/files'
-import { GEO_GEBRA_MODES } from '../../util/geogebra'
+import type { MindMapStructure } from '@shared/types/files'
 import { MIND_MAP_STRUCTURES } from '../../util/mindmap'
 import { getPdfConfiguration } from '../../util/pdfConfiguration'
 
@@ -152,13 +143,12 @@ const showCreateInput = computed<boolean>(() => {
     selectedKind.value === 'area' ||
     selectedKind.value === 'document' ||
     ((selectedKind.value === 'root' || selectedKind.value === 'group') &&
-      (cache.type === 'drawing' || cache.type === 'geogebra' || cache.type === 'mindmap' || cache.type === 'kdbx'))
+      (cache.type === 'drawing' || cache.type === 'mindmap' || cache.type === 'kdbx'))
   if (!canCreateInList) return false
   if (
     cache.type !== 'document' &&
     cache.type !== 'file' &&
     cache.type !== 'drawing' &&
-    cache.type !== 'geogebra' &&
     cache.type !== 'mindmap' &&
     cache.type !== 'kdbx'
   )
@@ -167,15 +157,6 @@ const showCreateInput = computed<boolean>(() => {
 })
 const createCacheType = computed<string | undefined>(() => {
   return (createCache.value as { type?: string }).type
-})
-const geoGebraModes = GEO_GEBRA_MODES
-const geoGebraMode = computed<GeoGebraMode>({
-  get: () => (createCache.value as { geoGebraMode?: GeoGebraMode }).geoGebraMode ?? 'graphing',
-  set: (value) => {
-    const cache = createCache.value as { dirname?: string; type?: string }
-    if (!cache.dirname || !cache.type) return
-    projectStore.createCache = { dirname: cache.dirname, type: cache.type, geoGebraMode: value }
-  }
 })
 const mindMapStructures = MIND_MAP_STRUCTURES
 const mindMapStructure = computed<MindMapStructure>({
@@ -288,10 +269,6 @@ const handleFileClick = (file: TreeFileNode): void => {
   projectStore.CHANGE_ACTIVE_ITEM(file)
   if (file.isDrawing || /\.drawio$/i.test(pathname)) {
     void window.electron.ipcRenderer.invoke('mt::drawio::open', pathname, getDrawioConfiguration())
-    return
-  }
-  if (file.isGeoGebra || /\.ggb$/i.test(pathname)) {
-    void window.electron.ipcRenderer.invoke('mt::geogebra::open', pathname)
     return
   }
   if (file.isMindMap || /\.smm$/i.test(pathname)) {
@@ -435,7 +412,6 @@ onBeforeUnmount(() => {
   border-radius: 3px;
 }
 
-.geogebra-create-options,
 .mindmap-create-options {
   display: flex;
   align-items: center;
@@ -445,7 +421,6 @@ onBeforeUnmount(() => {
   color: var(--tree-text-color, var(--sideBarTitleColor));
 }
 
-.geogebra-create-options select,
 .mindmap-create-options select {
   min-width: 130px;
   flex: 1;

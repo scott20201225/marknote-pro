@@ -46,34 +46,28 @@ MarkNotePro 集成了以下优秀的开源与第三方项目，各组件原始�
    - License: Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
    - Notice: MarkNotePro 内置的 `.drawio` 离线图表编辑引擎与相关静态资源基于 draw.io (JGraph Ltd) 构建，遵循 Apache License 2.0（部分内置模板与图形库同时遵循其目录下的 CC-BY-4.0 / Apache-2.0 声明）。
 
-2. GeoGebra
-   - Copyright: Copyright (c) International GeoGebra Institute / GeoGebra GmbH (https://www.geogebra.org)
-   - License: GeoGebra License (https://www.geogebra.org/license)
-     * Source Code: GNU General Public License v3.0 (GPLv3, https://www.gnu.org/licenses/gpl-3.0.html)
-     * Software, Documentation, Language Files & Symbols: GeoGebra Non-Commercial License Agreement / Creative Commons Attribution-NonCommercial-ShareAlike 3.0 (CC BY-NC-SA 3.0)
-   - Notice: MarkNotePro 内置的 `.ggb` 数学建模、绘图与 CAS 计算引擎基于 GeoGebra 构建。根据 GeoGebra 官方许可协议，GeoGebra 组件及相关资源仅限个人与教育等非商业用途免费使用；任何涉及 GeoGebra 的商业用途除须获得本项目授权外，还必须遵守 GeoGebra 官方商业许可要求（联系 office@geogebra.org）。
 
-3. simple-mind-map (思绪思维导图)
+2. simple-mind-map (思绪思维导图)
    - Copyright: Copyright (c) 2021-2023 The MindMap Team / wanglin2 (https://github.com/wanglin2/mind-map)
    - License: MIT License (https://github.com/wanglin2/mind-map/blob/main/LICENSE)
    - Notice: MarkNotePro 内置的 `.smm` 思维导图编辑引擎与相关组件基于 simple-mind-map 开源项目构建，遵循 MIT 许可证。
 
-4. GitHub Desktop
+3. GitHub Desktop
    - Copyright: Copyright (c) GitHub, Inc. (https://github.com/desktop/desktop)
    - License: MIT License
    - Notice: MarkNotePro 内置的 Git 工作区组件基于 GitHub Desktop 适配构建，遵循 MIT 许可证。
 
-5. KDBXWeb
+4. KDBXWeb
    - Copyright: Copyright (C) 2021-2025 Antelle (https://github.com/keeweb/kdbxweb)
    - License: MIT License (https://github.com/keeweb/kdbxweb/blob/master/LICENSE)
    - Notice: MarkNotePro 内置的 `.kdbx` 加密密码库读写能力基于 KDBXWeb 构建。KDBXWeb 原始 MIT 许可证文本随其源代码保留于 `packages/desktop/src/kdbxWebApp/kdbxweb/LICENSE`。
 
-6. Tabby (Terminal & Theme Palette)
+5. Tabby (Terminal & Theme Palette)
    - Copyright: Copyright (c) 2017-present Eugenia Kim (Eugeny) (https://github.com/Eugeny/tabby)
    - License: MIT License (https://github.com/Eugeny/tabby/blob/master/LICENSE)
    - Notice: MarkNotePro 内置的终端会话管理与色盘体系参考并集成了 Tabby 开源项目的终端协议与主题调色板实现，遵循 MIT 许可证。
 
-7. PDF.js (PDF Reader & Annotation Engine)
+6. PDF.js (PDF Reader & Annotation Engine)
    - Copyright: Copyright 2024 Mozilla Foundation (https://github.com/mozilla/pdf.js)
    - License: Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0)
    - Notice: MarkNotePro 内置的 PDF 阅读、文本高亮、画笔涂鸦、文本编辑、图章图片与签名批注引擎基于 Mozilla PDF.js 构建，遵循 Apache License 2.0。其完整许可证文本保留在 `packages/desktop/src/pdfWebApp/pdfjs/LICENSE`。

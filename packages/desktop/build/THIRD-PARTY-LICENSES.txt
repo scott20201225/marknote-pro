@@ -62,9 +62,8 @@ This file contains all third-party packages and embedded applications that are b
 53. vue-router (MIT)
 54. webfontloader (Apache-2.0)
 55. draw.io / diagrams.net (Apache-2.0)
-56. GeoGebra (GeoGebra Non-Commercial License / GPL-3.0 / CC-BY-NC-SA-3.0)
-57. GitHub Desktop (MIT)
-58. Tabby (MIT)
+56. GitHub Desktop (MIT)
+57. Tabby (MIT)
 
 
 -------------------------------------------------
@@ -399,13 +398,6 @@ undefined
 -------------------------------------------------
 Copyright (c) 2005-present JGraph Ltd.
 Licensed under the Apache License, Version 2.0 (https://www.apache.org/licenses/LICENSE-2.0).
-
-
-
-# GeoGebra (GeoGebra Non-Commercial License / GPL-3.0 / CC-BY-NC-SA-3.0)
--------------------------------------------------
-Copyright (c) International GeoGebra Institute / GeoGebra GmbH (https://www.geogebra.org).
-Source code is licensed under the GNU General Public License v3.0 (GPLv3). Software, documentation, language files, and resources are subject to the GeoGebra Non-Commercial License Agreement / CC BY-NC-SA 3.0 (https://www.geogebra.org/license). Commercial use requires a commercial license agreement.
 
 
 
