@@ -1,28 +1,27 @@
 # Changelog
 
-## [1.4.3] - 2026-12-18
+## [1.4.4] - 2026-12-18
 
 ### 🔒 安全加固与隐私增强 / Security & Privacy Hardening
 
 - **LAN Share 局域网分享安全与自动关闭 / LAN Share Security & Timed Auto-Close**:
   - 修复局域网分享路径穿越、Markdown/HTML 预览 XSS 净化与多端路径冲突处理校验，新增同 IP 暴力破解限流锁定；
   - LAN Share 访问密码改为仅内存驻留（重启后需重新设置），强制启用最长 60 分钟自动关闭限制（支持随时调整关闭倒计时）。
-- **KDBX 密钥条目加密内存流分享 / KDBX Encrypted Memory-Stream MarkShare**:
-  - 支持通过 MarkShare 将单条或多条 KDBX 密钥（含可选附件）端到端加密传输给同事，需输入 6 位提取码与导入密码合并至本地 KDBX 库；
-  - 全程采用纯内存加密数据流（`.kdbxe` 格式不落地临时文件），仅主动导出时写入磁盘；并修复 KDBX 解锁后自动锁定倒计时定时器未重启的问题。
+- **KDBX 密钥通过 MarkShare 加密分享 / KDBX MarkShare .kdbxe Sharing**:
+  - 传输层保持端到端 `X25519 + AES-256-GCM` 自动加密并取消所有 MarkShare 6 位确认码；去除发送方开启被发现限制；
+  - 发送方纯内存在 RAM 中生成 `.kdbxe`（零落盘临时文件），自动生成 16 位最强随机提取密钥（明文单次展示、支持复制与动态两步复制确认），分享文件名默认取首条选中密钥名称且支持实时非法字符校验；
+  - 接收方默认保存至工作区 `Kdbxes` 目录（MarkNotePro 为 `GROUP_Dump/AREA_Kdbxes`，MarkTextPro 为 `Dump/Kdbxes`），支持修改保存文件名与重名冲突策略；
+  - 工作区侧边栏正式识别 `.kdbxe` 文件与点击引导；KDBX 导入优先打开 `Kdbxes` 目录，导入成功后弹窗询问是否清理临时 `.kdbxe` 文件；修复 KDBX 解锁后自动锁定定时器。
 
 ### 🐛 修复与性能优化 / Fixes & Performance Improvements
 
 - **工作区文件/文件夹操作与刷新完善 / Workspace File Lifecycle & Manual Refresh**:
   - 修复 Windows / Linux / macOS 下文件夹重命名与删除失败问题（操作期间挂起受影响目录监听器），删除文件夹后自动关闭对应已打开标签页；
-  - 禁止在侧边栏重命名/新建输入状态触发 MarkShare 拖拽浮窗，避免编辑冲突；
-  - 标题栏排序按钮旁新增「刷新工作区」按钮，并在目录新增事件中补全子树扫描，支持一键加载从回收站恢复或外部复制的文件与目录。
-- **卡顿与截图标注性能优化 / Responsiveness & Screen Capture Optimization**:
-  - 异步化主进程编辑器缓冲持久化、日志写入与快捷键进程检查，按需启停 KDBX 1 秒锁屏轮询定时器，降低主线程阻塞与后台唤醒；
-  - 优化 Windows / Linux 截图标注预热窗口复用、原地 `Uint32Array` 位图转换与零拷贝传输、马赛克延迟缓存与 `rAF` 绘制节流；修复隐藏窗口 `rAF` 挂起导致的约 2 秒截图显示延迟，Windows 通过透明唤醒提交后再秒显消除闪烁与卡顿。
-- **毛玻璃仅限 macOS & 渲染稳定性 / macOS-Only Frosted Glass & Rendering Stability**:
-  - Windows / Linux 强制关闭毛玻璃（包含历史配置自动迁移）并隐藏毛玻璃开关按钮，毛玻璃仅保留在 macOS 上可用；
-  - 恢复渲染进程路由同步加载，避免启动竞态导致界面空白。
+  - 禁止在侧边栏重命名/新建输入状态触发 MarkShare 拖拽浮窗，并在标题栏排序旁新增「刷新工作区」按钮与目录子树扫描。
+- **卡顿、截图标注与毛玻璃优化 / Responsiveness, Capture & Frosted Glass**:
+  - 异步化主进程编辑器缓冲持久化、日志写入与快捷键进程检查，按需启停 KDBX 1 秒锁屏轮询定时器；
+  - 优化 Windows / Linux 截图标注预热窗口复用、原地 `Uint32Array` 位图转换与延迟马赛克计算，消除 ~2 秒截图延迟与闪烁；
+  - Windows / Linux / 鸿蒙强制关闭毛玻璃并隐藏开关（仅保留 macOS 可用），恢复渲染进程路由同步加载。
 
 ## [1.4.2] - 2026-12-17
 
