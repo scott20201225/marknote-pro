@@ -35,6 +35,7 @@ import bus from '@/bus'
 import notice from '@/services/notification'
 import { ElMessage } from 'element-plus'
 import { useProjectStore } from '@/store/project'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import { isKdbxPasswordValid } from '@shared/kdbxPassword'
 
 interface KdbxCreateRequest {
@@ -93,7 +94,7 @@ const createVault = async(): Promise<void> => {
     await window.electron.ipcRenderer.invoke('mt::kdbx::create', filePath.value, password.value)
     visible.value = false
   } catch (error) {
-    const message = error instanceof Error ? error.message : String(error)
+    const message = extractIpcErrorMessage(error)
     notice.notify({
       title: t('dialog.saveFailure'),
       message,

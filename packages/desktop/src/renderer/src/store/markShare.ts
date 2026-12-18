@@ -11,6 +11,15 @@ import type {
   MarkSharePathMode
 } from '@shared/types/markShare'
 import { t } from '../i18n'
+import { extractIpcErrorMessage } from '../util/ipcError'
+
+async function invokeClean<T>(fn: () => Promise<T>): Promise<T> {
+  try {
+    return await fn()
+  } catch (err) {
+    throw new Error(extractIpcErrorMessage(err))
+  }
+}
 
 export interface MarkShareDragPayload {
   paths: string[]
@@ -137,24 +146,33 @@ export const useMarkShareStore = defineStore('markShare', () => {
   }
 
   async function setEnabled(enabled: boolean): Promise<void> {
-    config.value = (await window.electron.ipcRenderer.invoke(
-      'mt::mark-share:set-enabled',
-      Boolean(enabled)
-    )) as MarkShareConfigState
+    config.value = await invokeClean(
+      () =>
+        window.electron.ipcRenderer.invoke(
+          'mt::mark-share:set-enabled',
+          Boolean(enabled)
+        ) as Promise<MarkShareConfigState>
+    )
   }
 
   async function setAutoStart(autoStart: boolean): Promise<void> {
-    config.value = (await window.electron.ipcRenderer.invoke(
-      'mt::mark-share:set-auto-start',
-      Boolean(autoStart)
-    )) as MarkShareConfigState
+    config.value = await invokeClean(
+      () =>
+        window.electron.ipcRenderer.invoke(
+          'mt::mark-share:set-auto-start',
+          Boolean(autoStart)
+        ) as Promise<MarkShareConfigState>
+    )
   }
 
   async function setPasswordProtected(protectedEnabled: boolean): Promise<void> {
-    config.value = (await window.electron.ipcRenderer.invoke(
-      'mt::mark-share:set-password-protected',
-      Boolean(protectedEnabled)
-    )) as MarkShareConfigState
+    config.value = await invokeClean(
+      () =>
+        window.electron.ipcRenderer.invoke(
+          'mt::mark-share:set-password-protected',
+          Boolean(protectedEnabled)
+        ) as Promise<MarkShareConfigState>
+    )
   }
 
   async function selectDefaultSaveDir(): Promise<void> {
@@ -203,20 +221,25 @@ export const useMarkShareStore = defineStore('markShare', () => {
   async function sendToDevice(targetPeerKey: string, paths: string[]): Promise<MarkShareOffer> {
     // Unwrap Vue 3 reactive Proxy arrays so Electron structured clone never throws
     const plainPaths = Array.from(paths, (p) => String(p)).filter(Boolean)
-    const offer = (await window.electron.ipcRenderer.invoke('mt::mark-share:send', {
-      targetPeerKey: String(targetPeerKey),
-      paths: plainPaths
-    })) as MarkShareOffer
-    return offer
+    return invokeClean(
+      () =>
+        window.electron.ipcRenderer.invoke('mt::mark-share:send', {
+          targetPeerKey: String(targetPeerKey),
+          paths: plainPaths
+        }) as Promise<MarkShareOffer>
+    )
   }
 
   async function sendToDevices(targetPeerKeys: string[], paths: string[]): Promise<void> {
     const plainKeys = Array.from(targetPeerKeys, (k) => String(k)).filter(Boolean)
     const plainPaths = Array.from(paths, (p) => String(p)).filter(Boolean)
-    const res = (await window.electron.ipcRenderer.invoke('mt::mark-share:send-batch', {
-      targetPeerKeys: plainKeys,
-      paths: plainPaths
-    })) as MarkShareBatchSendResult
+    const res = await invokeClean(
+      () =>
+        window.electron.ipcRenderer.invoke('mt::mark-share:send-batch', {
+          targetPeerKeys: plainKeys,
+          paths: plainPaths
+        }) as Promise<MarkShareBatchSendResult>
+    )
     if (res?.failed?.length > 0 && res.offers?.length > 0) {
       const total = res.offers.length + res.failed.length
       showNotice(
@@ -261,17 +284,19 @@ export const useMarkShareStore = defineStore('markShare', () => {
     customFileName?: string,
     sharePassword?: string
   ): Promise<void> {
-    await window.electron.ipcRenderer.invoke('mt::mark-share:accept', {
-      offerId: String(offerId),
-      sasCode: sasCode ? String(sasCode) : undefined,
-      sharePassword: sharePassword ? String(sharePassword) : undefined,
-      saveDir: saveDir ? String(saveDir) : undefined,
-      setAsDefaultSaveDir: Boolean(setAsDefaultSaveDir),
-      workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,
-      pathMode,
-      conflictStrategy,
-      customFileName: customFileName ? String(customFileName) : undefined
-    })
+    await invokeClean(() =>
+      window.electron.ipcRenderer.invoke('mt::mark-share:accept', {
+        offerId: String(offerId),
+        sasCode: sasCode ? String(sasCode) : undefined,
+        sharePassword: sharePassword ? String(sharePassword) : undefined,
+        saveDir: saveDir ? String(saveDir) : undefined,
+        setAsDefaultSaveDir: Boolean(setAsDefaultSaveDir),
+        workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,
+        pathMode,
+        conflictStrategy,
+        customFileName: customFileName ? String(customFileName) : undefined
+      })
+    )
   }
 
   async function rejectOffer(offerId: string): Promise<void> {

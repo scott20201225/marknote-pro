@@ -89,6 +89,7 @@ import { computed, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import type { MarkShareOsType } from '@shared/types/markShare'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
@@ -151,8 +152,7 @@ const handleConfirm = async (): Promise<void> => {
     )
     markShareStore.closeDevicePicker()
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    markShareStore.showNotice('error', msg)
+    markShareStore.showNotice('error', extractIpcErrorMessage(err))
   } finally {
     sending.value = false
   }

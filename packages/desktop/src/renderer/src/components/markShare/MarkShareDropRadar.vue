@@ -101,6 +101,7 @@ import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import type { MarkShareOsType } from '@shared/types/markShare'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
@@ -437,8 +438,7 @@ const onCircleDrop = async (instanceId: string, e: DragEvent): Promise<void> => 
       })
     )
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
-    markShareStore.showNotice('error', msg)
+    markShareStore.showNotice('error', extractIpcErrorMessage(err))
   }
 }
 </script>

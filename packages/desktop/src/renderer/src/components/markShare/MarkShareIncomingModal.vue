@@ -210,6 +210,7 @@ import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
 import { useProjectStore } from '@/store/project'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import { hasInvalidKdbxeFileNameChars, sanitizeKdbxeFileStem } from '@shared/safePath'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
@@ -659,7 +660,7 @@ const handleAccept = async (): Promise<void> => {
       offer.value.requirePassword ? sharePasswordInput.value.trim() : undefined
     )
   } catch (err) {
-    const msg = err instanceof Error ? err.message : String(err)
+    const msg = extractIpcErrorMessage(err)
     if (offer.value?.requirePassword) {
       passwordError.value = msg
     }
@@ -817,7 +818,8 @@ const handleReject = async (): Promise<void> => {
 
 .ms-filename-error {
   font-size: 11px;
-  color: var(--el-color-danger, #f56c6c);
+  color: #f56c6c;
+  font-weight: 500;
 }
 
 .ms-payload-box {

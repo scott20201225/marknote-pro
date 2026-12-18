@@ -149,6 +149,7 @@ import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import type { LanShareFileItem } from '@shared/types/lanShare'
 import {
   DEFAULT_LAN_SHARE_DURATION_MINUTES,
@@ -309,10 +310,7 @@ const startShare = async () => {
     // 弹出二维码与链接查看面板
     bus.emit('LAN_SHARE::open-qr-modal', record)
   } catch (err: any) {
-    const cleanMsg = String(err?.message || err).replace(
-      /^Error invoking remote method [^:]+:\s*(?:Error:\s*)?/,
-      ''
-    )
+    const cleanMsg = extractIpcErrorMessage(err)
     ElMessage.error(t('lanShare.shareStartFailed', { error: cleanMsg }))
   } finally {
     submitting.value = false

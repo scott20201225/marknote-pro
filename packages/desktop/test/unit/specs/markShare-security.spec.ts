@@ -32,6 +32,7 @@ import {
 } from '../../../src/main/markShare/markShareProtocol'
 import { MarkShareManager } from '../../../src/main/markShare/markShareManager'
 import { MarkShareHudOverlay } from '../../../src/main/markShare/markShareHudOverlay'
+import { extractIpcErrorMessage } from '../../../src/renderer/src/util/ipcError'
 
 function postJson(
   port: number,
@@ -379,5 +380,20 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
       await sender.cleanup()
       await receiver.cleanup()
     }
+  })
+
+  it('M-07: extractIpcErrorMessage strips Electron remote method wrapper prefixes', () => {
+    expect(
+      extractIpcErrorMessage(
+        new Error("Error invoking remote method 'mt::mark-share:accept': Error: 提取密码错误，还剩 3 次尝试机会")
+      )
+    ).toBe('提取密码错误，还剩 3 次尝试机会')
+    expect(
+      extractIpcErrorMessage(
+        "Error invoking remote method 'mt::kdbx::import-entries-to-vault': Error: 提取码错误"
+      )
+    ).toBe('提取码错误')
+    expect(extractIpcErrorMessage('plain error')).toBe('plain error')
+    expect(extractIpcErrorMessage('', 'fallback')).toBe('fallback')
   })
 })

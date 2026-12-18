@@ -97,6 +97,7 @@ import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useProjectStore } from '@/store/project'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import type { KdbxGroupSummary, KdbxUnlockedVaultInfo } from '@shared/types/kdbx'
 
 const { t } = useI18n()
@@ -257,7 +258,7 @@ const submitImport = async () => {
       }
     }
   } catch (err) {
-    ElMessage.error(err instanceof Error ? err.message : String(err))
+    ElMessage.error(extractIpcErrorMessage(err))
   } finally {
     submitting.value = false
   }

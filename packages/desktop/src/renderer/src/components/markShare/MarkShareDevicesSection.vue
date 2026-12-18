@@ -65,6 +65,7 @@
 import { onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
 import { useMarkShareStore } from '@/store/markShare'
+import { extractIpcErrorMessage } from '@/util/ipcError'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
 const { t } = useI18n()
@@ -133,7 +134,7 @@ const onDeviceDrop = async (instanceId: string, e: DragEvent): Promise<void> => 
       })
     )
   } catch (err) {
-    markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
+    markShareStore.showNotice('error', extractIpcErrorMessage(err))
   }
 }
 </script>
