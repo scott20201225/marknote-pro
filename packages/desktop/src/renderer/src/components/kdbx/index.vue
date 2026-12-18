@@ -275,7 +275,7 @@
     </el-dialog>
     <QrScanDialog ref="qrScanDialogRef" @select="onQrCodeSelected" />
     <BatchImportTotpDialog ref="batchImportDialogRef" @import="onBatchImport" />
-    <el-dialog v-model="shareDialogVisible" :title="t('kdbx.shareDialogTitle')" width="460px" append-to-body destroy-on-close>
+    <el-dialog v-model="shareDialogVisible" :title="t('kdbx.shareDialogTitle')" width="460px" append-to-body destroy-on-close class="kdbx-dialog">
       <div class="kdbx-share-dialog">
         <div class="kdbx-share-summary">{{ t('kdbx.shareSelectedCount', { count: shareEntryIds.length }) }}</div>
         <div class="kdbx-share-field">
@@ -291,11 +291,13 @@
         </div>
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
-            <label>{{ t('kdbx.shareTargetDevices') }}</label>
-            <el-button link type="primary" size="small" @click="refreshShareDevices">{{ t('markShare.refreshDevices') }}</el-button>
+            <label>{{ t('kdbx.shareTargetDevices') }} ({{ markShareStore.devices.length }})</label>
+            <el-button link type="primary" size="small" @click="refreshShareDevices">{{ t('markShare.refresh') }}</el-button>
           </div>
-          <div v-if="!markShareStore.config.enabled" class="kdbx-share-empty-tip">{{ t('kdbx.shareMarkShareDisabledTip') }}</div>
-          <div v-else-if="markShareStore.devices.length === 0" class="kdbx-share-empty-tip">{{ t('markShare.noDevicesTitle') }}</div>
+          <div v-if="markShareStore.devices.length === 0" class="kdbx-share-empty-tip">
+            <div>{{ t('markShare.noDevicesTitle') }}</div>
+            <div style="margin-top: 4px; opacity: 0.85;">{{ t('markShare.noDevicesDesc') }}</div>
+          </div>
           <el-checkbox-group v-else v-model="shareSelectedPeerKeys" class="kdbx-share-device-list">
             <el-checkbox v-for="dev in markShareStore.devices" :key="dev.peerKey" :value="dev.peerKey" class="kdbx-share-device-item">
               {{ dev.deviceName }} ({{ dev.hostIp }} · {{ dev.appType === 'marktextpro' ? 'MarkTextPro' : 'MarkNotePro' }})
@@ -918,13 +920,17 @@ const generateKdbxeExtractionCode = (): string => {
   }
   return chars.join('')
 }
-const openShareDialog = (entryIds: string[]): void => {
+const openShareDialog = async (entryIds: string[]): Promise<void> => {
   if (!filePath.value || entryIds.length === 0) return
   shareEntryIds.value = [...new Set(entryIds)]
   shareExtractionCode.value = generateKdbxeExtractionCode()
   shareSelectedPeerKeys.value = []
   shareDialogVisible.value = true
-  void markShareStore.init().then(() => markShareStore.refreshDevices())
+  await markShareStore.init()
+  await markShareStore.refreshDevices()
+  if (markShareStore.devices.length === 1 && shareSelectedPeerKeys.value.length === 0) {
+    shareSelectedPeerKeys.value = [markShareStore.devices[0]!.peerKey]
+  }
 }
 const openShareImportModal = (): void => {
   bus.emit('KDBX::open-share-import', {})
