@@ -2096,7 +2096,14 @@
     "editDurationTitle": "자동 종료 시간 수정",
     "durationUpdated": "자동 종료 시간이 업데이트되었습니다",
     "defaultKdbxAreaLabel": "⭐ 기본 키 영역: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ 기본 키 폴더: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ 기본 키 폴더: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "공유 파일이 500MB를 초과하여 공유할 수 없습니다",
+    "errTooManyFilesToShare": "한 번에 공유할 수 있는 파일은 최대 {max}개입니다",
+    "errFilesListTooLarge": "원격 파일 목록 응답이 크기 제한을 초과했습니다",
+    "errResponseTooLarge": "서버 응답이 크기 제한을 초과했습니다",
+    "errDownloadExceedsLimit": "다운로드가 500MB 제한을 초과하여 중단되었습니다",
+    "errTooManyConcurrentZips": "동시 ZIP 다운로드 요청이 너무 많습니다. 잠시 후 다시 시도하세요",
+    "errPreviewTooLarge": "20MB를 초과하는 파일은 온라인 미리보기를 지원하지 않습니다. 직접 다운로드하세요"
   },
   "workspaceMigration": {
     "switchGitTitle": "작업 공간 전환",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "전송 비밀번호가 복사되었습니다",
     "errPasswordRequired": "발신자가 제공한 비밀번호를 입력하세요",
     "errPasswordMismatch": "비밀번호가 올바르지 않습니다({remaining}회 남음).",
-    "errPasswordLockout": "비밀번호 5회 연속 오류로 전송이 거부되었습니다."
+    "errPasswordLockout": "비밀번호 5회 연속 오류로 전송이 거부되었습니다.",
+    "errTotalSizeExceedsLimit": "공유 파일이 1GB를 초과하여 공유할 수 없습니다",
+    "errTooManyFiles": "한 번에 공유할 수 있는 파일은 최대 {max}개입니다"
   },
   "titleBar": {
     "untitledHeading": "제목 없음",

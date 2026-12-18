@@ -2096,7 +2096,14 @@
     "editDurationTitle": "自動終了時間を変更",
     "durationUpdated": "自動終了時間を更新しました",
     "defaultKdbxAreaLabel": "⭐ 既定の鍵エリア: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ 既定の鍵フォルダー: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ 既定の鍵フォルダー: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "共有ファイルの合計サイズが 500MB を超えているため共有できません",
+    "errTooManyFilesToShare": "1回のバッチで共有できるファイル数は {max} 個までです",
+    "errFilesListTooLarge": "リモートファイル一覧のレスポンスがサイズ上限を超えています",
+    "errResponseTooLarge": "サーバーのレスポンスがサイズ上限を超えています",
+    "errDownloadExceedsLimit": "ダウンロードが 500MB の上限を超えたため中止されました",
+    "errTooManyConcurrentZips": "同時 ZIP ダウンロード数が多すぎます。しばらくしてから再試行してください",
+    "errPreviewTooLarge": "20MB を超えるファイルはオンラインプレビューできません。直接ダウンロードしてください"
   },
   "workspaceMigration": {
     "switchGitTitle": "ワークスペースを切り替え",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "パスワードをコピーしました",
     "errPasswordRequired": "送信側から共有されたパスワードを入力してください",
     "errPasswordMismatch": "パスワードが正しくありません（残り {remaining} 回）",
-    "errPasswordLockout": "パスワードを5回連続で間違えたため転送を拒否しました"
+    "errPasswordLockout": "パスワードを5回連続で間違えたため転送を拒否しました",
+    "errTotalSizeExceedsLimit": "共有ファイルの合計サイズが 1GB を超えているため共有できません",
+    "errTooManyFiles": "1回のバッチで共有できるファイル数は {max} 個までです"
   },
   "titleBar": {
     "untitledHeading": "無題",

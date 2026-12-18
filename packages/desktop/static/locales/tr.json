@@ -2096,7 +2096,14 @@
     "editDurationTitle": "Otomatik Kapanma Süresini Düzenle",
     "durationUpdated": "Süre güncellendi",
     "defaultKdbxAreaLabel": "⭐ Varsayılan Anahtar Alanı: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Varsayılan Anahtar Klasörü: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Varsayılan Anahtar Klasörü: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "Paylaşılan dosyalar 500 MB sınırını aşıyor; paylaşıma izin verilmiyor",
+    "errTooManyFilesToShare": "Tek seferde en fazla {max} dosya paylaşılabilir",
+    "errFilesListTooLarge": "Uzak dosya listesi yanıtı boyut sınırını aşıyor",
+    "errResponseTooLarge": "Sunucu yanıtı boyut sınırını aşıyor",
+    "errDownloadExceedsLimit": "İndirme 500 MB sınırını aştığı için durduruldu",
+    "errTooManyConcurrentZips": "Çok fazla eşzamanlı ZIP indirmesi var, lütfen daha sonra tekrar deneyin",
+    "errPreviewTooLarge": "20 MB üzerindeki dosyalar çevrimiçi önizlenemez; lütfen doğrudan indirin"
   },
   "workspaceMigration": {
     "switchGitTitle": "Çalışma alanını değiştir",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "Aktarım şifresi kopyalandı",
     "errPasswordRequired": "Lütfen gönderenin paylaştığı aktarım şifresini girin",
     "errPasswordMismatch": "Hatalı şifre. {remaining} deneme hakkınız kaldı.",
-    "errPasswordLockout": "5 başarısız şifre denemesinden sonra aktarım reddedildi."
+    "errPasswordLockout": "5 başarısız şifre denemesinden sonra aktarım reddedildi.",
+    "errTotalSizeExceedsLimit": "Paylaşılan dosyalar 1 GB sınırını aşıyor; paylaşıma izin verilmiyor",
+    "errTooManyFiles": "Tek seferde en fazla {max} dosya paylaşılabilir"
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

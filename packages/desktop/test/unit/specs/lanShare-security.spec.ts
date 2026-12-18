@@ -16,8 +16,12 @@ vi.mock('electron', () => ({
 }))
 
 import { renderSafeMarkdownHtml, sanitizePreviewHtml, sanitizePreviewUrl } from '../../../src/main/lanShare/previewSanitizer'
-import { IpLockManager, LanShareServer } from '../../../src/main/lanShare/lanShareServer'
-import { LanShareManager } from '../../../src/main/lanShare/lanShareManager'
+import { IpLockManager, LanShareServer, MAX_LAN_SHARE_PREVIEW_BYTES } from '../../../src/main/lanShare/lanShareServer'
+import {
+  LanShareManager,
+  MAX_LAN_SHARE_FILES_LIST_BYTES,
+  MAX_LAN_SHARE_TOTAL_BYTES
+} from '../../../src/main/lanShare/lanShareManager'
 import { buildTransferPlan } from '../../../src/main/utils/transferConflictResolver'
 import { isSafeFileId, normalizeSafeRelativeSegments } from '../../../src/shared/safePath'
 import { clampLanShareDuration, formatRemainingCountdown, validateLanSharePassword } from '../../../src/renderer/src/utils/lanShareHelpers'
@@ -273,5 +277,216 @@ describe('LanShare Security & Auto-Close', () => {
     expect(afterExpiry[0].expiresAt).toBe(0)
 
     await manager2.cleanup()
+  })
+
+  it('M-07: enforces 500MB share cap, /api/files size cap, download byte cap, and streaming /api/download-all ZIP', async () => {
+    const manager = new LanShareManager('marknotepro')
+    await manager.init()
+
+    // 1. Reject creating a share larger than 500MB (sparse file via truncate)
+    const hugeFile = path.join(tempUserDataDir, 'oversize.bin')
+    await fsPromises.writeFile(hugeFile, '')
+    await fsPromises.truncate(hugeFile, MAX_LAN_SHARE_TOTAL_BYTES + 1)
+
+    await expect(
+      manager.createShare({
+        title: 'TooBig',
+        rootPath: hugeFile,
+        isFolder: false,
+        filePaths: [hugeFile],
+        password: 'ValidPass123'
+      })
+    ).rejects.toThrow(/500MB|500 MB/)
+
+    // 2. Mock server: /api/files exceeds 5MB limit
+    const bigListServer = http.createServer((req, res) => {
+      if (req.url?.startsWith('/api/files')) {
+        res.writeHead(200, { 'Content-Type': 'application/json' })
+        const chunk = Buffer.alloc(1024 * 1024, 0x61) // 1MB 'a'
+        for (let i = 0; i < 6; i++) {
+          if (res.destroyed) break
+          res.write(chunk)
+        }
+        res.end()
+        return
+      }
+      if (req.url?.startsWith('/api/download/oversize_stream')) {
+        res.writeHead(200, { 'Content-Type': 'application/octet-stream' })
+        // Send chunked > maxBytes without Content-Length
+        res.write(Buffer.alloc(700, 0x42))
+        res.write(Buffer.alloc(700, 0x43))
+        res.end()
+        return
+      }
+      if (req.url?.startsWith('/api/download/oversize_header')) {
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': '2048'
+        })
+        res.end(Buffer.alloc(2048, 0x44))
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+
+    await new Promise<void>((resolve) => bigListServer.listen(0, '127.0.0.1', resolve))
+    const mockAddr = bigListServer.address() as { port: number }
+    const mockBaseUrl = `http://127.0.0.1:${mockAddr.port}`
+
+    try {
+      expect(MAX_LAN_SHARE_FILES_LIST_BYTES).toBe(5 * 1024 * 1024)
+      await expect(manager.fetchRemoteFiles(mockBaseUrl)).rejects.toThrow()
+
+      const destDir = path.join(tempUserDataDir, 'downloads')
+      const outHeader = path.join(destDir, 'header.bin')
+      await expect(
+        manager.downloadRemoteFile(mockBaseUrl, 'oversize_header', outHeader, undefined, undefined, 1024)
+      ).rejects.toThrow(/500MB|500 MB|limit|上限/)
+      expect(fs.existsSync(outHeader)).toBe(false)
+
+      const outStream = path.join(destDir, 'stream.bin')
+      await expect(
+        manager.downloadRemoteFile(mockBaseUrl, 'oversize_stream', outStream, undefined, undefined, 1024)
+      ).rejects.toThrow(/500MB|500 MB|limit|上限/)
+      expect(fs.existsSync(outStream)).toBe(false)
+      if (fs.existsSync(destDir)) {
+        const leftovers = fs.readdirSync(destDir)
+        expect(leftovers.filter((n) => n.includes('.part'))).toHaveLength(0)
+      }
+    } finally {
+      bigListServer.close()
+    }
+
+    // 3. Real LanShareServer streaming /api/download-all produces valid extractable PKZip
+    const f1 = path.join(tempUserDataDir, 'hello.txt')
+    const f2Dir = path.join(tempUserDataDir, 'nested')
+    await fsPromises.mkdir(f2Dir, { recursive: true })
+    const f2 = path.join(f2Dir, '中文笔记.md')
+    const f3 = path.join(f2Dir, 'empty.md')
+    const fBigMd = path.join(tempUserDataDir, 'huge-preview.md')
+    await fsPromises.writeFile(f1, 'Hello streaming zip world!'.repeat(200), 'utf8')
+    await fsPromises.writeFile(f2, '# 标题\n内容测试 123', 'utf8')
+    await fsPromises.writeFile(f3, '', 'utf8')
+    await fsPromises.writeFile(fBigMd, '')
+    await fsPromises.truncate(fBigMd, MAX_LAN_SHARE_PREVIEW_BYTES + 1)
+
+    const zipRecord: LanShareRecord = {
+      id: 'share_zip_test',
+      title: 'ZipStreamTest',
+      rootPath: tempUserDataDir,
+      isFolder: true,
+      files: [
+        {
+          id: 'f_1',
+          name: 'hello.txt',
+          relativePath: 'hello.txt',
+          absolutePath: f1,
+          size: fs.statSync(f1).size,
+          isDirectory: false,
+          extension: '.txt',
+          updatedAt: Date.now()
+        },
+        {
+          id: 'f_2',
+          name: '中文笔记.md',
+          relativePath: 'nested/中文笔记.md',
+          absolutePath: f2,
+          size: fs.statSync(f2).size,
+          isDirectory: false,
+          extension: '.md',
+          updatedAt: Date.now()
+        },
+        {
+          id: 'f_3',
+          name: 'empty.md',
+          relativePath: 'nested/empty.md',
+          absolutePath: f3,
+          size: 0,
+          isDirectory: false,
+          extension: '.md',
+          updatedAt: Date.now()
+        },
+        {
+          id: 'f_big_md',
+          name: 'huge-preview.md',
+          relativePath: 'huge-preview.md',
+          absolutePath: fBigMd,
+          size: MAX_LAN_SHARE_PREVIEW_BYTES + 1,
+          isDirectory: false,
+          extension: '.md',
+          updatedAt: Date.now()
+        }
+      ],
+      password: '',
+      port: 0,
+      ip: '127.0.0.1',
+      url: '',
+      status: 'running',
+      createdAt: Date.now(),
+      updatedAt: Date.now()
+    }
+
+    const server = new LanShareServer(zipRecord, 'marknotepro')
+    const port = await server.start(19538)
+    try {
+      // Files > 20MB must not show preview button in portal HTML and /api/preview returns 413
+      const portalRes = await requestHttp(`http://127.0.0.1:${port}/`)
+      expect(portalRes.status).toBe(200)
+      expect(portalRes.body).toContain('/api/preview/f_2')
+      expect(portalRes.body).not.toContain('/api/preview/f_big_md')
+
+      const bigPreviewRes = await requestHttp(`http://127.0.0.1:${port}/api/preview/f_big_md`)
+      expect(bigPreviewRes.status).toBe(413)
+      expect(bigPreviewRes.body).toContain('20MB')
+    } finally {
+      await server.stop()
+    }
+
+    // Now test streaming /api/download-all with normal non-sparse files
+    const zipOnlyRecord: LanShareRecord = {
+      ...zipRecord,
+      files: zipRecord.files.filter((f) => f.id !== 'f_big_md')
+    }
+    const zipServer = new LanShareServer(zipOnlyRecord, 'marknotepro')
+    const zipPort = await zipServer.start(19539)
+    try {
+      const zipBuf = await new Promise<Buffer>((resolve, reject) => {
+        http
+          .get(`http://127.0.0.1:${zipPort}/api/download-all`, (res) => {
+            expect(res.statusCode).toBe(200)
+            expect(res.headers['content-type']).toBe('application/zip')
+            const chunks: Buffer[] = []
+            res.on('data', (c: Buffer) => chunks.push(c))
+            res.on('end', () => resolve(Buffer.concat(chunks)))
+          })
+          .on('error', reject)
+      })
+
+      const zipPath = path.join(tempUserDataDir, 'out.zip')
+      await fsPromises.writeFile(zipPath, zipBuf)
+
+      // Verify EOCD signature & parse using unzip -p / python zipfile via child_process
+      const { execFileSync } = await import('child_process')
+      const outJson = execFileSync(
+        'python3',
+        [
+          '-c',
+          `import zipfile, json, sys
+with zipfile.ZipFile(sys.argv[1], 'r') as z:
+  assert z.testzip() is None
+  print(json.dumps({name: z.read(name).decode('utf-8') for name in z.namelist()}))`,
+          zipPath
+        ],
+        { encoding: 'utf8' }
+      )
+      const extracted = JSON.parse(outJson) as Record<string, string>
+      expect(extracted['hello.txt']).toBe('Hello streaming zip world!'.repeat(200))
+      expect(extracted['nested/中文笔记.md']).toBe('# 标题\n内容测试 123')
+      expect(extracted['nested/empty.md']).toBe('')
+    } finally {
+      await zipServer.stop()
+      await manager.cleanup()
+    }
   })
 })

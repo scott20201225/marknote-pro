@@ -2096,7 +2096,14 @@
     "editDurationTitle": "Modifier la durée de fermeture",
     "durationUpdated": "Durée mise à jour",
     "defaultKdbxAreaLabel": "⭐ Zone de clés par défaut : [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Dossier de clés par défaut : Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Dossier de clés par défaut : Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "Les fichiers partagés dépassent 500 Mo ; le partage est interdit",
+    "errTooManyFilesToShare": "Impossible de partager plus de {max} fichiers en un seul lot",
+    "errFilesListTooLarge": "La réponse de la liste de fichiers distants dépasse la limite",
+    "errResponseTooLarge": "La réponse du serveur dépasse la taille maximale autorisée",
+    "errDownloadExceedsLimit": "Le téléchargement dépasse la limite de 500 Mo et a été annulé",
+    "errTooManyConcurrentZips": "Trop de téléchargements ZIP simultanés, veuillez réessayer plus tard",
+    "errPreviewTooLarge": "Les fichiers de plus de 20 Mo ne peuvent pas être prévisualisés en ligne ; veuillez les télécharger"
   },
   "workspaceMigration": {
     "switchGitTitle": "Changer d'espace de travail",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "Mot de passe copié",
     "errPasswordRequired": "Veuillez saisir le mot de passe fourni par l'expéditeur",
     "errPasswordMismatch": "Mot de passe incorrect. {remaining} essais restants.",
-    "errPasswordLockout": "Transfert rejeté après 5 tentatives erronées."
+    "errPasswordLockout": "Transfert rejeté après 5 tentatives erronées.",
+    "errTotalSizeExceedsLimit": "Les fichiers partagés dépassent 1 Go ; le partage est interdit",
+    "errTooManyFiles": "Impossible de partager plus de {max} fichiers en un seul lot"
   },
   "titleBar": {
     "untitledHeading": "Sans titre",

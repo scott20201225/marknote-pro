@@ -2096,7 +2096,14 @@
     "editDurationTitle": "Modifica durata chiusura automatica",
     "durationUpdated": "Durata aggiornata",
     "defaultKdbxAreaLabel": "⭐ Area chiavi predefinita: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Cartella chiavi predefinita: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Cartella chiavi predefinita: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "I file condivisi superano 500 MB; condivisione non consentita",
+    "errTooManyFilesToShare": "Impossibile condividere più di {max} file in un singolo batch",
+    "errFilesListTooLarge": "La risposta dell’elenco file remoto supera il limite",
+    "errResponseTooLarge": "La risposta del server supera il limite di dimensione",
+    "errDownloadExceedsLimit": "Il download supera il limite di 500 MB ed è stato interrotto",
+    "errTooManyConcurrentZips": "Troppi download ZIP simultanei, riprova più tardi",
+    "errPreviewTooLarge": "I file superiori a 20 MB non possono essere visualizzati in anteprima online; scaricali direttamente"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambia area di lavoro",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "Password copiata",
     "errPasswordRequired": "Inserisci la password fornita dal mittente",
     "errPasswordMismatch": "Password errata. {remaining} tentativi rimasti.",
-    "errPasswordLockout": "Trasferimento rifiutato dopo 5 tentativi errati."
+    "errPasswordLockout": "Trasferimento rifiutato dopo 5 tentativi errati.",
+    "errTotalSizeExceedsLimit": "I file condivisi superano 1 GB; condivisione non consentita",
+    "errTooManyFiles": "Impossibile condividere più di {max} file in un singolo batch"
   },
   "titleBar": {
     "untitledHeading": "Senza titolo",

@@ -26,6 +26,10 @@ import { getCurrentLanguage, t } from '../i18n'
 export const MIN_LAN_SHARE_DURATION_MINUTES = 1
 export const MAX_LAN_SHARE_DURATION_MINUTES = 60
 export const DEFAULT_LAN_SHARE_DURATION_MINUTES = 60
+export const MAX_LAN_SHARE_TOTAL_BYTES = 500 * 1024 * 1024
+export const MAX_LAN_SHARE_FILES = 5000
+export const MAX_LAN_SHARE_FILES_LIST_BYTES = 5 * 1024 * 1024
+export const MAX_LAN_SHARE_VERIFY_BODY_BYTES = 64 * 1024
 
 export function normalizeLanShareDurationMinutes(input?: number): number {
   if (typeof input !== 'number' || !Number.isFinite(input)) {
@@ -113,11 +117,19 @@ export class LanShareManager extends EventEmitter {
   public async createShare(options: CreateLanShareOptions): Promise<LanShareRecord> {
     const id = `share_${Date.now()}_${Math.random().toString(36).substring(2, 7)}`
     const fileItems: LanShareFileItem[] = []
+    let totalBytes = 0
 
     for (const filePath of options.filePaths) {
       try {
         const stat = await fsPromises.stat(filePath)
         if (stat.isFile()) {
+          if (fileItems.length >= MAX_LAN_SHARE_FILES) {
+            throw new Error(t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES }))
+          }
+          totalBytes += stat.size
+          if (totalBytes > MAX_LAN_SHARE_TOTAL_BYTES) {
+            throw new Error(t('lanShare.errTotalSizeExceedsLimit'))
+          }
           const relPath = options.isFolder
             ? path.relative(options.rootPath, filePath)
             : path.basename(filePath)
@@ -132,7 +144,13 @@ export class LanShareManager extends EventEmitter {
             updatedAt: stat.mtimeMs
           })
         }
-      } catch (e) {
+      } catch (e: any) {
+        if (
+          e?.message === t('lanShare.errTotalSizeExceedsLimit') ||
+          e?.message === t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES })
+        ) {
+          throw e
+        }
         console.warn('[LanShareManager] Skip stat file error:', filePath, e)
       }
     }
@@ -220,15 +238,30 @@ export class LanShareManager extends EventEmitter {
 
     // Refresh valid file items (in case files were removed)
     const validFiles: LanShareFileItem[] = []
+    let totalBytes = 0
     for (const f of record.files) {
       try {
         const stat = await fsPromises.stat(f.absolutePath)
         if (stat.isFile()) {
+          if (validFiles.length >= MAX_LAN_SHARE_FILES) {
+            throw new Error(t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES }))
+          }
+          totalBytes += stat.size
+          if (totalBytes > MAX_LAN_SHARE_TOTAL_BYTES) {
+            throw new Error(t('lanShare.errTotalSizeExceedsLimit'))
+          }
           f.size = stat.size
           f.updatedAt = stat.mtimeMs
           validFiles.push(f)
         }
-      } catch {}
+      } catch (e: any) {
+        if (
+          e?.message === t('lanShare.errTotalSizeExceedsLimit') ||
+          e?.message === t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES })
+        ) {
+          throw e
+        }
+      }
     }
     if (validFiles.length === 0) {
       throw new Error(t('lanShare.errAllSharedFilesMissing'))
@@ -343,9 +376,31 @@ export class LanShareManager extends EventEmitter {
             timeout: 5000
           },
           (res) => {
-            let data = ''
-            res.on('data', (c) => (data += c))
+            const contentLength = Number(res.headers['content-length'])
+            if (Number.isFinite(contentLength) && contentLength > MAX_LAN_SHARE_VERIFY_BODY_BYTES) {
+              req.destroy()
+              resolve({ success: false, error: t('lanShare.errResponseTooLarge') })
+              return
+            }
+            const chunks: Buffer[] = []
+            let receivedBytes = 0
+            let settled = false
+            res.on('data', (c: Buffer | string) => {
+              if (settled) return
+              const buf = Buffer.isBuffer(c) ? c : Buffer.from(c)
+              receivedBytes += buf.length
+              if (receivedBytes > MAX_LAN_SHARE_VERIFY_BODY_BYTES) {
+                settled = true
+                req.destroy()
+                resolve({ success: false, error: t('lanShare.errResponseTooLarge') })
+                return
+              }
+              chunks.push(buf)
+            })
             res.on('end', () => {
+              if (settled) return
+              settled = true
+              const data = Buffer.concat(chunks).toString('utf8')
               try {
                 const json = JSON.parse(data)
                 resolve(json)
@@ -409,11 +464,41 @@ export class LanShareManager extends EventEmitter {
             reject(new Error(t('lanShare.errRequestFailedHttp', { status: res.statusCode ?? 0 })))
             return
           }
-          let data = ''
-          res.on('data', (c) => (data += c))
+          const contentLength = Number(res.headers['content-length'])
+          if (Number.isFinite(contentLength) && contentLength > MAX_LAN_SHARE_FILES_LIST_BYTES) {
+            req.destroy()
+            reject(new Error(t('lanShare.errFilesListTooLarge')))
+            return
+          }
+          const chunks: Buffer[] = []
+          let receivedBytes = 0
+          let settled = false
+          res.on('data', (c: Buffer | string) => {
+            if (settled) return
+            const buf = Buffer.isBuffer(c) ? c : Buffer.from(c)
+            receivedBytes += buf.length
+            if (receivedBytes > MAX_LAN_SHARE_FILES_LIST_BYTES) {
+              settled = true
+              req.destroy()
+              reject(new Error(t('lanShare.errFilesListTooLarge')))
+              return
+            }
+            chunks.push(buf)
+          })
           res.on('end', () => {
+            if (settled) return
+            settled = true
             try {
-              resolve(JSON.parse(data))
+              const parsed = JSON.parse(Buffer.concat(chunks).toString('utf8'))
+              if (!parsed || !Array.isArray(parsed.files)) {
+                reject(new Error('Invalid files manifest'))
+                return
+              }
+              if (parsed.files.length > MAX_LAN_SHARE_FILES) {
+                reject(new Error(t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES })))
+                return
+              }
+              resolve(parsed)
             } catch (e) {
               reject(e)
             }
@@ -478,10 +563,24 @@ export class LanShareManager extends EventEmitter {
       }))
     })
 
+    if (request.files.length > MAX_LAN_SHARE_FILES) {
+      throw new Error(t('lanShare.errTooManyFilesToShare', { max: MAX_LAN_SHARE_FILES }))
+    }
+
+    let declaredBatchBytes = 0
+    for (const f of request.files) {
+      const sz = typeof f.size === 'number' && Number.isFinite(f.size) && f.size > 0 ? f.size : 0
+      declaredBatchBytes += sz
+      if (declaredBatchBytes > MAX_LAN_SHARE_TOTAL_BYTES) {
+        throw new Error(t('lanShare.errDownloadExceedsLimit'))
+      }
+    }
+
     let downloadedCount = 0
     let renamedCount = 0
     let overwrittenCount = 0
     let skippedCount = 0
+    let remainingBudget = MAX_LAN_SHARE_TOTAL_BYTES
     const total = request.files.length
 
     for (let i = 0; i < total; i++) {
@@ -494,13 +593,23 @@ export class LanShareManager extends EventEmitter {
         continue
       }
 
+      if (remainingBudget <= 0) {
+        throw new Error(t('lanShare.errDownloadExceedsLimit'))
+      }
+
       await this.downloadRemoteFile(
         request.remoteUrl,
         file.id,
         decision.destAbsPath,
         request.token,
-        request.password
+        request.password,
+        remainingBudget
       )
+      try {
+        const st = await fsPromises.stat(decision.destAbsPath)
+        remainingBudget = Math.max(0, remainingBudget - st.size)
+      } catch {}
+
       if (decision.action === 'rename') renamedCount++
       else if (decision.action === 'overwrite') overwrittenCount++
       else downloadedCount++
@@ -520,24 +629,43 @@ export class LanShareManager extends EventEmitter {
     fileId: string,
     destPath: string,
     token?: string,
-    password?: string
+    password?: string,
+    maxBytes: number = MAX_LAN_SHARE_TOTAL_BYTES
   ): Promise<string> {
     return new Promise((resolve, reject) => {
       let partPath = ''
       let settled = false
+      let req: http.ClientRequest | null = null
+      let resStream: http.IncomingMessage | null = null
+      let fileStream: fs.WriteStream | null = null
       const fail = (err: unknown): void => {
         if (settled) return
         settled = true
-        if (partPath) {
-          void fsPromises.rm(partPath, { force: true }).catch(() => {})
+        resStream?.destroy()
+        req?.destroy()
+        if (fileStream) {
+          const fsToClose = fileStream
+          fileStream = null
+          fsToClose.destroy()
         }
-        reject(err)
+        if (partPath) {
+          void fsPromises
+            .rm(partPath, { force: true })
+            .catch(() => {})
+            .finally(() => reject(err))
+        } else {
+          reject(err)
+        }
       }
 
       try {
         if (!isSafeFileId(fileId)) {
           throw new Error(t('lanShare.errInvalidFileIdHeading'))
         }
+        const safeMaxBytes =
+          typeof maxBytes === 'number' && Number.isFinite(maxBytes) && maxBytes >= 0
+            ? maxBytes
+            : MAX_LAN_SHARE_TOTAL_BYTES
         const url = new URL(`/api/download/${encodeURIComponent(fileId)}`, remoteUrl)
         const headers: Record<string, string> = {
           'Accept-Language': getCurrentLanguage()
@@ -545,27 +673,63 @@ export class LanShareManager extends EventEmitter {
         if (password) headers['x-share-password'] = password
         if (token) headers['x-share-token'] = token
 
-        const req = http.get(url, { headers, timeout: 30000 }, (res) => {
+        req = http.get(url, { headers, timeout: 30000 }, (res) => {
+          resStream = res
           if (res.statusCode === 429) {
+            res.resume()
             fail(new Error(t('lanShare.errIpLockedDownload')))
             return
           }
           if (res.statusCode !== 200) {
+            res.resume()
             fail(new Error(t('lanShare.errDownloadFailedHttp', { status: res.statusCode ?? 0 })))
+            return
+          }
+
+          const contentLength = Number(res.headers['content-length'])
+          if (Number.isFinite(contentLength) && contentLength > safeMaxBytes) {
+            fail(new Error(t('lanShare.errDownloadExceedsLimit')))
             return
           }
 
           try {
             fs.mkdirSync(path.dirname(destPath), { recursive: true })
             partPath = `${destPath}.tmp.${crypto.randomBytes(4).toString('hex')}.part`
-            const fileStream = fs.createWriteStream(partPath)
-            res.pipe(fileStream)
+            fileStream = fs.createWriteStream(partPath)
+            let receivedBytes = 0
+
+            res.on('data', (chunk: Buffer | string) => {
+              if (settled) return
+              const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+              receivedBytes += buf.length
+              if (receivedBytes > safeMaxBytes) {
+                fail(new Error(t('lanShare.errDownloadExceedsLimit')))
+                return
+              }
+              if (fileStream && !fileStream.write(buf)) {
+                res.pause()
+              }
+            })
+
+            fileStream.on('drain', () => {
+              if (!settled) res.resume()
+            })
+
+            res.on('end', () => {
+              if (!settled && fileStream) {
+                fileStream.end()
+              }
+            })
+
+            res.on('aborted', () => {
+              fail(new Error(t('lanShare.errDownloadFailedHttp', { status: 0 })))
+            })
 
             res.on('error', (err) => {
-              fileStream.destroy()
               fail(err)
             })
             fileStream.on('finish', () => {
+              if (!fileStream) return
               fileStream.close(() => {
                 if (settled) return
                 fsPromises
@@ -585,7 +749,6 @@ export class LanShareManager extends EventEmitter {
 
         req.on('error', fail)
         req.on('timeout', () => {
-          req.destroy()
           fail(new Error(t('lanShare.errDownloadTimeout')))
         })
       } catch (err) {

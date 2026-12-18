@@ -2133,7 +2133,14 @@
     "editDurationTitle": "修改自動關閉時間",
     "durationUpdated": "自動關閉時間已更新",
     "defaultKdbxAreaLabel": "⭐ 預設金鑰分區: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ 預設金鑰目錄: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ 預設金鑰目錄: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "分享檔案超過 500MB，不允許分享",
+    "errTooManyFilesToShare": "單批次分享檔案數量不能超過 {max} 個",
+    "errFilesListTooLarge": "遠端檔案列表回應超過大小限制",
+    "errResponseTooLarge": "伺服器回應超過大小限制",
+    "errDownloadExceedsLimit": "下載檔案大小超過 500MB 上限，已中止下載",
+    "errTooManyConcurrentZips": "目前打包下載請求過多，請稍後重試",
+    "errPreviewTooLarge": "檔案超過 20MB，不允許線上預覽，請直接下載檢視"
   },
   "workspaceMigration": {
     "switchGitTitle": "切換工作區",
@@ -2310,7 +2317,9 @@
     "copiedPassword": "已複製提取密碼",
     "errPasswordRequired": "請輸入傳送方提供的提取密碼",
     "errPasswordMismatch": "提取密碼錯誤，還剩 {remaining} 次嘗試機會",
-    "errPasswordLockout": "提取密碼連續錯誤 5 次，本次傳輸已拒絕"
+    "errPasswordLockout": "提取密碼連續錯誤 5 次，本次傳輸已拒絕",
+    "errTotalSizeExceedsLimit": "分享檔案超過 1GB，不允許分享",
+    "errTooManyFiles": "單批次分享檔案數量不能超過 {max} 個"
   },
   "titleBar": {
     "untitledHeading": "無標題",

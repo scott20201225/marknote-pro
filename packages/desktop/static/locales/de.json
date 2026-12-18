@@ -2097,7 +2097,14 @@
     "editDurationTitle": "Auto-Schließen-Zeit ändern",
     "durationUpdated": "Auto-Schließen-Zeit aktualisiert",
     "defaultKdbxAreaLabel": "⭐ Standard-Schlüsselbereich: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Standard-Schlüsselordner: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Standard-Schlüsselordner: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "Geteilte Dateien überschreiten 500 MB; Teilen ist nicht zulässig",
+    "errTooManyFilesToShare": "Es können maximal {max} Dateien pro Vorgang geteilt werden",
+    "errFilesListTooLarge": "Antwort der Remote-Dateiliste überschreitet Größenlimit",
+    "errResponseTooLarge": "Serverantwort überschreitet das Größenlimit",
+    "errDownloadExceedsLimit": "Download überschreitet das 500-MB-Limit und wurde abgebrochen",
+    "errTooManyConcurrentZips": "Zu viele gleichzeitige ZIP-Downloads, bitte später erneut versuchen",
+    "errPreviewTooLarge": "Dateien über 20 MB können nicht online in der Vorschau angezeigt werden; bitte direkt herunterladen"
   },
   "workspaceMigration": {
     "switchGitTitle": "Arbeitsbereich wechseln",
@@ -2274,7 +2281,9 @@
     "copiedPassword": "Übertragungspasswort kopiert",
     "errPasswordRequired": "Bitte das Übertragungspasswort des Absenders eingeben",
     "errPasswordMismatch": "Falsches Passwort. Noch {remaining} Versuche.",
-    "errPasswordLockout": "Übertragung nach 5 falschen Passwortversuchen abgelehnt."
+    "errPasswordLockout": "Übertragung nach 5 falschen Passwortversuchen abgelehnt.",
+    "errTotalSizeExceedsLimit": "Geteilte Dateien überschreiten 1 GB; Teilen ist nicht zulässig",
+    "errTooManyFiles": "Es können maximal {max} Dateien pro Vorgang geteilt werden"
   },
   "titleBar": {
     "untitledHeading": "Ohne Titel",

@@ -2096,7 +2096,14 @@
     "editDurationTitle": "Editar tiempo de cierre automático",
     "durationUpdated": "Tiempo de cierre actualizado",
     "defaultKdbxAreaLabel": "⭐ Área de claves predeterminada: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Carpeta de claves predeterminada: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Carpeta de claves predeterminada: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "Los archivos compartidos superan los 500 MB; no se permite compartir",
+    "errTooManyFilesToShare": "No se pueden compartir más de {max} archivos en un solo lote",
+    "errFilesListTooLarge": "La respuesta de la lista remota de archivos supera el límite",
+    "errResponseTooLarge": "La respuesta del servidor supera el límite de tamaño",
+    "errDownloadExceedsLimit": "La descarga supera el límite de 500 MB y ha sido cancelada",
+    "errTooManyConcurrentZips": "Demasiadas descargas ZIP simultáneas; inténtalo más tarde",
+    "errPreviewTooLarge": "Los archivos de más de 20 MB no se pueden previsualizar en línea; descárgalos directamente"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambiar espacio de trabajo",
@@ -2273,7 +2280,9 @@
     "copiedPassword": "Contraseña copiada",
     "errPasswordRequired": "Introduce la contraseña proporcionada por el remitente",
     "errPasswordMismatch": "Contraseña incorrecta. Quedan {remaining} intentos.",
-    "errPasswordLockout": "Transferencia rechazada tras 5 intentos fallidos."
+    "errPasswordLockout": "Transferencia rechazada tras 5 intentos fallidos.",
+    "errTotalSizeExceedsLimit": "Los archivos compartidos superan 1 GB; no se permite compartir",
+    "errTooManyFiles": "No se pueden compartir más de {max} archivos en un solo lote"
   },
   "titleBar": {
     "untitledHeading": "Sin título",

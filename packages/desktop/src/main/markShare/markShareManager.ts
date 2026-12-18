@@ -67,6 +67,7 @@ const MAX_HANDSHAKES_PER_IP = 5
 const MAX_TOTAL_INCOMING_SESSIONS = 20
 const MAX_INCOMING_SESSIONS_PER_IP = 3
 const MAX_OFFER_ITEMS = 10000
+export const MAX_MARKSHARE_OFFER_TOTAL_BYTES = 1024 * 1024 * 1024
 const MAX_SAS_ATTEMPTS = 5
 const MAX_MEMORY_KDBX_BYTES = 50 * 1024 * 1024
 const MAX_MEMORY_KDBX_STREAMS = 20
@@ -360,25 +361,33 @@ async function scanPathsToManifest(inputPaths: string[]): Promise<{
     for (const entry of entries) {
       const childAbs = path.join(dirAbs, entry.name)
       const childRel = `${relBasePosix}/${entry.name}`
+      let st: fs.Stats | null = null
       try {
-        const st = await fsPromises.stat(childAbs)
-        if (st.isDirectory()) {
-          await walkDir(childAbs, childRel)
-        } else if (st.isFile()) {
-          const fileId = crypto.randomUUID()
-          items.push({
-            fileId,
-            relativePath: childRel,
-            name: entry.name,
-            size: st.size,
-            isDirectory: false
-          })
-          filePathById.set(fileId, childAbs)
-          totalFiles++
-          totalBytes += st.size
-        }
+        st = await fsPromises.stat(childAbs)
       } catch {
         // skip unreadable entries
+        continue
+      }
+      if (st.isDirectory()) {
+        await walkDir(childAbs, childRel)
+      } else if (st.isFile()) {
+        totalFiles++
+        if (totalFiles > MAX_OFFER_ITEMS) {
+          throw new Error(t('markShare.errTooManyFiles', { max: MAX_OFFER_ITEMS }))
+        }
+        totalBytes += st.size
+        if (totalBytes > MAX_MARKSHARE_OFFER_TOTAL_BYTES) {
+          throw new Error(t('markShare.errTotalSizeExceedsLimit'))
+        }
+        const fileId = crypto.randomUUID()
+        items.push({
+          fileId,
+          relativePath: childRel,
+          name: entry.name,
+          size: st.size,
+          isDirectory: false
+        })
+        filePathById.set(fileId, childAbs)
       }
     }
   }
@@ -393,6 +402,14 @@ async function scanPathsToManifest(inputPaths: string[]): Promise<{
       await walkDir(absPath, topName)
     } else if (st.isFile()) {
       hasFileRoot = true
+      totalFiles++
+      if (totalFiles > MAX_OFFER_ITEMS) {
+        throw new Error(t('markShare.errTooManyFiles', { max: MAX_OFFER_ITEMS }))
+      }
+      totalBytes += st.size
+      if (totalBytes > MAX_MARKSHARE_OFFER_TOTAL_BYTES) {
+        throw new Error(t('markShare.errTotalSizeExceedsLimit'))
+      }
       const fileId = crypto.randomUUID()
       items.push({
         fileId,
@@ -402,8 +419,6 @@ async function scanPathsToManifest(inputPaths: string[]): Promise<{
         isDirectory: false
       })
       filePathById.set(fileId, absPath)
-      totalFiles++
-      totalBytes += st.size
     }
   }
 
@@ -2021,8 +2036,15 @@ export class MarkShareManager extends EventEmitter {
       return
     }
 
+    if (payload.totalBytes > MAX_MARKSHARE_OFFER_TOTAL_BYTES) {
+      hs.sessionKey.fill(0)
+      this.sendJson(res, 413, { error: t('markShare.errTotalSizeExceedsLimit') })
+      return
+    }
+
     // Strictly validate every path and item before displaying offer to user
     const checkBase = this.config.defaultSaveDir
+    let declaredItemTotalBytes = 0
     for (const item of payload.items) {
       if (
         !item ||
@@ -2036,6 +2058,12 @@ export class MarkShareManager extends EventEmitter {
       ) {
         hs.sessionKey.fill(0)
         this.sendJson(res, 400, { error: 'Invalid manifest item' })
+        return
+      }
+      declaredItemTotalBytes += item.size
+      if (declaredItemTotalBytes > MAX_MARKSHARE_OFFER_TOTAL_BYTES) {
+        hs.sessionKey.fill(0)
+        this.sendJson(res, 413, { error: t('markShare.errTotalSizeExceedsLimit') })
         return
       }
       resolveSafeRelativePath(checkBase, item.relativePath)
@@ -2418,8 +2446,20 @@ export class MarkShareManager extends EventEmitter {
           const aad = `${offerId}:${fileId}:${chunkIndex}`
           chunkIndex++
           const plain = decryptBinaryFrame(session.sessionKey, iv, tag, ciphertext, aad)
-          hash.update(plain)
           writtenBytes += plain.length
+          if (session.offer.transferredBytes + plain.length > MAX_MARKSHARE_OFFER_TOTAL_BYTES) {
+            throw new Error(t('markShare.errTotalSizeExceedsLimit'))
+          }
+          if (writtenBytes > item.size) {
+            throw new Error(
+              t('markShare.errSizeMismatch', {
+                path: item.relativePath,
+                actual: writtenBytes,
+                expected: item.size
+              })
+            )
+          }
+          hash.update(plain)
           session.offer.transferredBytes += plain.length
           this.emitThrottledProgress()
 

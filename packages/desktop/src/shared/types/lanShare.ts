@@ -63,6 +63,7 @@ export interface LanShareDownloadBatchItem {
   id: string
   name: string
   relativePath: string
+  size?: number
 }
 
 export interface LanShareConflictPreviewRequest {

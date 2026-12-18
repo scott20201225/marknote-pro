@@ -32,7 +32,7 @@ import {
 } from '../../../src/main/markShare/markShareProtocol'
 import { MarkShareDiscovery } from '../../../src/main/markShare/markShareDiscovery'
 import { resolveKdbxImportTarget } from '../../../src/main/markShare/kdbxImportResolve'
-import { MarkShareManager } from '../../../src/main/markShare/markShareManager'
+import { MarkShareManager, MAX_MARKSHARE_OFFER_TOTAL_BYTES } from '../../../src/main/markShare/markShareManager'
 import { MarkShareHudOverlay } from '../../../src/main/markShare/markShareHudOverlay'
 import { extractIpcErrorMessage } from '../../../src/renderer/src/util/ipcError'
 import { resolveEmbeddedViewBackgroundColor } from '../../../src/common/theme'
@@ -503,5 +503,58 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
       mode: 'stream',
       streamOfferId: 'offer-hist-1'
     })
+  })
+
+  it('M-11: rejects MarkShare batch offers exceeding 1GB on both sender and receiver', async () => {
+    expect(MAX_MARKSHARE_OFFER_TOTAL_BYTES).toBe(1024 * 1024 * 1024)
+
+    const manager = new MarkShareManager('marknotepro', { hardwareProbe: () => 'test-hw-id' })
+    await manager.init()
+    const hugeFile = path.join(tempUserDataDir, 'huge-markshare.bin')
+    await fsPromises.writeFile(hugeFile, '')
+    await fsPromises.truncate(hugeFile, MAX_MARKSHARE_OFFER_TOTAL_BYTES + 1)
+
+    await expect(manager.sendToDevice('peer-nonexistent', [hugeFile])).rejects.toThrow(
+      /1GB|1 GB/
+    )
+    await expect(manager.sendToDevices(['peer-1', 'peer-2'], [hugeFile])).rejects.toThrow(
+      /1GB|1 GB/
+    )
+
+    // Receiver manifest validation also rejects > 1GB even from a malicious peer
+    const cfg = await manager.setEnabled(true)
+    try {
+      const boundPort = cfg.port
+      expect(boundPort).toBeGreaterThan(0)
+
+      const hs = await performHello(boundPort)
+      const encOffer = encryptJson(
+        hs.sessionKey,
+        {
+          offerId: 'offer_over_1gb_test',
+          rootLabel: 'big.bin',
+          rootType: 'file',
+          totalFiles: 1,
+          totalBytes: MAX_MARKSHARE_OFFER_TOTAL_BYTES + 1024,
+          items: [
+            {
+              fileId: 'file_id_12345678',
+              relativePath: 'big.bin',
+              name: 'big.bin',
+              size: MAX_MARKSHARE_OFFER_TOTAL_BYTES + 1024,
+              isDirectory: false
+            }
+          ]
+        },
+        `offer:${hs.handshakeId}`
+      )
+      const offerRes = await postJson(boundPort, '/markshare/v1/offer', {
+        handshakeId: hs.handshakeId,
+        envelope: encOffer
+      })
+      expect(offerRes.status).toBe(413)
+    } finally {
+      await manager.cleanup()
+    }
   })
 })

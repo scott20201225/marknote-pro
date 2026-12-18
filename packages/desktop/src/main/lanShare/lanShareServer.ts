@@ -5,7 +5,7 @@ import fsPromises from 'fs/promises'
 import path from 'path'
 import crypto from 'crypto'
 import type { LanShareRecord, LanShareFileItem } from '../../shared/types/lanShare'
-import { createZipBuffer } from './zipUtil'
+import { streamZipToResponse } from './zipUtil'
 import { getTranslation, SUPPORTED_LANGUAGES } from 'common/i18n'
 import { getCurrentLanguage } from '../i18n'
 import { escapeHtml, renderSafeMarkdownHtml } from './previewSanitizer'
@@ -20,6 +20,9 @@ const MAX_IP_ATTEMPTS_ENTRIES = 2000
 const IP_ATTEMPT_IDLE_TTL_MS = 30 * 60 * 1000
 const TOKEN_TTL_MS = 2 * 60 * 60 * 1000
 const MAX_VALID_TOKENS = 500
+export const MAX_LAN_SHARE_SERVER_TOTAL_BYTES = 500 * 1024 * 1024
+export const MAX_LAN_SHARE_PREVIEW_BYTES = 20 * 1024 * 1024
+export const MAX_CONCURRENT_ZIP_DOWNLOADS = 2
 
 /**
  * 局域网 IP 防暴力破解锁定管理器
@@ -117,6 +120,7 @@ export class LanShareServer {
   private openSockets: Set<Socket> = new Set()
   private validTokens: Map<string, number> = new Map()
   private serverSecret: string = crypto.randomBytes(32).toString('hex')
+  private activeZipStreams = 0
 
   constructor(share: LanShareRecord, appType: 'marknotepro' | 'marktextpro' = 'marknotepro') {
     this.share = share
@@ -533,6 +537,11 @@ export class LanShareServer {
       try {
         const resolvedPath = path.resolve(file.absolutePath)
         const stat = await fsPromises.stat(resolvedPath)
+        if (stat.size > MAX_LAN_SHARE_SERVER_TOTAL_BYTES) {
+          res.writeHead(413, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end(this.tr(lang, 'lanShare.errTotalSizeExceedsLimit'))
+          return
+        }
         const encodedName = encodeURIComponent(file.name)
         res.writeHead(200, {
           'Content-Type': 'application/octet-stream',
@@ -540,10 +549,25 @@ export class LanShareServer {
           'Content-Disposition': `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
         })
         const readStream = fs.createReadStream(resolvedPath)
+        readStream.on('error', (streamErr) => {
+          if (!res.headersSent) {
+            res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+            res.end(this.tr(lang, 'lanShare.errReadFileFailed', { error: String(streamErr) }))
+          } else {
+            res.destroy(streamErr)
+          }
+        })
+        res.on('close', () => {
+          readStream.destroy()
+        })
         readStream.pipe(res)
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
-        res.end(this.tr(lang, 'lanShare.errReadFileFailed', { error: String(err) }))
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end(this.tr(lang, 'lanShare.errReadFileFailed', { error: String(err) }))
+        } else {
+          res.destroy()
+        }
       }
       return
     }
@@ -593,32 +617,66 @@ export class LanShareServer {
         return
       }
 
+      if (this.activeZipStreams >= MAX_CONCURRENT_ZIP_DOWNLOADS) {
+        res.writeHead(429, { 'Content-Type': 'text/plain; charset=utf-8' })
+        res.end(this.tr(lang, 'lanShare.errTooManyConcurrentZips'))
+        return
+      }
+
+      this.activeZipStreams++
+      const abortController = new AbortController()
+      const onClientClose = (): void => {
+        abortController.abort()
+      }
+      req.on('close', onClientClose)
+      res.on('close', onClientClose)
+
       try {
-        const zipInputs = []
+        const zipInputs: Array<{ name: string; absolutePath: string }> = []
+        let totalZipSourceBytes = 0
         for (const file of this.share.files) {
           try {
-            const buf = await fsPromises.readFile(file.absolutePath)
+            const stat = await fsPromises.stat(path.resolve(file.absolutePath))
+            if (!stat.isFile()) continue
+            totalZipSourceBytes += stat.size
+            if (totalZipSourceBytes > MAX_LAN_SHARE_SERVER_TOTAL_BYTES) {
+              res.writeHead(413, { 'Content-Type': 'text/plain; charset=utf-8' })
+              res.end(this.tr(lang, 'lanShare.errTotalSizeExceedsLimit'))
+              return
+            }
             zipInputs.push({
               name: file.relativePath || file.name,
-              content: buf
+              absolutePath: file.absolutePath
             })
           } catch (e) {
             console.warn('[LanShareServer] Skip unreadable file:', file.absolutePath, e)
           }
         }
 
-        const zipBuffer = createZipBuffer(zipInputs)
         const zipName = encodeURIComponent(`${this.share.title || 'shared-files'}.zip`)
-
         res.writeHead(200, {
           'Content-Type': 'application/zip',
-          'Content-Length': zipBuffer.length,
           'Content-Disposition': `attachment; filename="${zipName}"; filename*=UTF-8''${zipName}`
         })
-        res.end(zipBuffer)
+
+        await streamZipToResponse(zipInputs, res, {
+          maxTotalBytes: MAX_LAN_SHARE_SERVER_TOTAL_BYTES,
+          signal: abortController.signal
+        })
+        if (!res.writableEnded && !res.destroyed) {
+          res.end()
+        }
       } catch (err) {
-        res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
-        res.end(this.tr(lang, 'lanShare.errZipFailed', { error: String(err) }))
+        if (!res.headersSent) {
+          res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
+          res.end(this.tr(lang, 'lanShare.errZipFailed', { error: String(err) }))
+        } else {
+          res.destroy()
+        }
+      } finally {
+        req.off('close', onClientClose)
+        res.off('close', onClientClose)
+        this.activeZipStreams = Math.max(0, this.activeZipStreams - 1)
       }
       return
     }
@@ -646,6 +704,12 @@ export class LanShareServer {
       }
 
       try {
+        const stat = await fsPromises.stat(path.resolve(file.absolutePath))
+        if (stat.size > MAX_LAN_SHARE_PREVIEW_BYTES) {
+          res.writeHead(413, { 'Content-Type': 'text/html; charset=utf-8' })
+          res.end(`<h2>${this.escapeHtml(this.tr(lang, 'lanShare.errPreviewTooLarge'))}</h2>`)
+          return
+        }
         const content = await fsPromises.readFile(file.absolutePath, 'utf8')
         const html = this.renderMarkdownReaderHtml(file.name, content, file.id, lang)
         res.writeHead(200, {
@@ -669,16 +733,31 @@ export class LanShareServer {
 
   private readRequestBody(req: http.IncomingMessage): Promise<string> {
     return new Promise((resolve, reject) => {
-      let body = ''
-      req.on('data', (chunk) => {
-        body += chunk
-        if (body.length > 1024 * 64) {
+      const chunks: Buffer[] = []
+      let totalBytes = 0
+      let settled = false
+      req.on('data', (chunk: Buffer | string) => {
+        if (settled) return
+        const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+        totalBytes += buf.length
+        if (totalBytes > 1024 * 64) {
+          settled = true
           req.destroy()
           reject(new Error('Payload too large'))
+          return
         }
+        chunks.push(buf)
       })
-      req.on('end', () => resolve(body))
-      req.on('error', reject)
+      req.on('end', () => {
+        if (settled) return
+        settled = true
+        resolve(Buffer.concat(chunks).toString('utf8'))
+      })
+      req.on('error', (err) => {
+        if (settled) return
+        settled = true
+        reject(err)
+      })
     })
   }
 
@@ -938,7 +1017,7 @@ export class LanShareServer {
           </div>
           <div class="file-actions">
             ${
-              isMd
+              isMd && f.size <= MAX_LAN_SHARE_PREVIEW_BYTES
                 ? `<a href="/api/preview/${f.id}" class="btn btn-outline btn-sm">${this.escapeHtml(this.tr(lang, 'lanShare.webOnlineRead'))}</a>`
                 : ''
             }

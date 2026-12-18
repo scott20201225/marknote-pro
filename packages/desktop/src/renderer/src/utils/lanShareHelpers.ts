@@ -2,6 +2,7 @@ export const MIN_LAN_SHARE_DURATION_MINUTES = 1
 export const MAX_LAN_SHARE_DURATION_MINUTES = 60
 export const DEFAULT_LAN_SHARE_DURATION_MINUTES = 60
 export const LAN_SHARE_DURATION_PRESETS = [15, 30, 45, 60] as const
+export const MAX_LAN_SHARE_TOTAL_BYTES = 500 * 1024 * 1024
 
 export function clampLanShareDuration(minutes?: number): number {
   if (typeof minutes !== 'number' || !Number.isFinite(minutes)) {

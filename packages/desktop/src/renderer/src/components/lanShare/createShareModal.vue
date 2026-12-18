@@ -80,7 +80,7 @@
         <div class="selection-header">
           <div class="selection-stats">
             <span>{{ t('lanShare.pendingFiles') }} ({{ selectedFiles.length }}/{{ allFiles.length }})</span>
-            <span v-if="selectedSizeText" class="size-text">{{ t('lanShare.totalSize') }} {{ selectedSizeText }}</span>
+            <span v-if="selectedSizeText" class="size-text" :class="{ 'size-over-limit': isOverSizeLimit }">{{ t('lanShare.totalSize') }} {{ selectedSizeText }}</span>
           </div>
           <div class="selection-actions">
             <el-button link type="primary" size="small" @click="selectAll">{{ t('lanShare.selectAll') }}</el-button>
@@ -123,8 +123,12 @@
         <div class="single-file-icon">📄</div>
         <div class="single-file-desc">
           <div class="single-file-name">{{ fileName }}</div>
-          <div class="single-file-size">{{ singleFileSizeText }}</div>
+          <div class="single-file-size" :class="{ 'size-over-limit': isOverSizeLimit }">{{ singleFileSizeText }}</div>
         </div>
+      </div>
+
+      <div v-if="isOverSizeLimit" class="size-limit-warn">
+        {{ t('lanShare.errTotalSizeExceedsLimit') }}
       </div>
     </div>
 
@@ -134,7 +138,7 @@
         <el-button
           type="primary"
           :loading="submitting"
-          :disabled="selectedFiles.length === 0"
+          :disabled="selectedFiles.length === 0 || isOverSizeLimit"
           @click="startShare"
         >
           {{ t('lanShare.startShareBtn', { count: selectedFiles.length }) }}
@@ -155,6 +159,7 @@ import {
   DEFAULT_LAN_SHARE_DURATION_MINUTES,
   LAN_SHARE_DURATION_PRESETS,
   MAX_LAN_SHARE_DURATION_MINUTES,
+  MAX_LAN_SHARE_TOTAL_BYTES,
   MIN_LAN_SHARE_DURATION_MINUTES,
   clampLanShareDuration,
   generateLanSharePassword,
@@ -194,14 +199,23 @@ const filteredFiles = computed(() => {
   )
 })
 
-const selectedSizeText = computed(() => {
+const selectedTotalBytes = computed(() => {
+  if (!isFolder.value) {
+    return allFiles.value.length > 0 ? allFiles.value[0].size : 0
+  }
   let total = 0
   for (const p of selectedFiles.value) {
     const f = allFiles.value.find((item) => item.absolutePath === p)
     if (f) total += f.size
   }
-  return total > 0 ? formatSize(total) : ''
+  return total
 })
+
+const selectedSizeText = computed(() => {
+  return selectedTotalBytes.value > 0 ? formatSize(selectedTotalBytes.value) : ''
+})
+
+const isOverSizeLimit = computed(() => selectedTotalBytes.value > MAX_LAN_SHARE_TOTAL_BYTES)
 
 const singleFileSizeText = computed(() => {
   if (allFiles.value.length > 0) {
@@ -277,6 +291,11 @@ const openModal = async (payload: { pathname: string; isDirectory?: boolean; tit
 const startShare = async () => {
   if (selectedFiles.value.length === 0) {
     ElMessage.warning(t('lanShare.selectOneFileWarn'))
+    return
+  }
+
+  if (isOverSizeLimit.value) {
+    ElMessage.warning(t('lanShare.errTotalSizeExceedsLimit'))
     return
   }
 
@@ -523,6 +542,20 @@ onBeforeUnmount(() => {
 .single-file-size {
   font-size: 12px;
   color: var(--sideBarTextColor, rgba(255, 255, 255, 0.6));
+}
+
+.size-over-limit {
+  color: var(--el-color-danger, #f56c6c) !important;
+  font-weight: 600;
+}
+
+.size-limit-warn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--el-color-danger, #f56c6c);
+  background: color-mix(in srgb, var(--el-color-danger, #f56c6c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-danger, #f56c6c) 35%, transparent);
 }
 </style>
 

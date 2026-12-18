@@ -536,7 +536,14 @@
     "editDurationTitle": "Edit Auto-Close Duration",
     "durationUpdated": "Auto-close duration updated",
     "defaultKdbxAreaLabel": "⭐ Default Key Area: [Dump] Kdbxes",
-    "defaultKdbxFolderLabel": "⭐ Default Key Folder: Dump/Kdbxes"
+    "defaultKdbxFolderLabel": "⭐ Default Key Folder: Dump/Kdbxes",
+    "errTotalSizeExceedsLimit": "Shared files exceed 500 MB; sharing is not allowed",
+    "errTooManyFilesToShare": "Cannot share more than {max} files in a single batch",
+    "errFilesListTooLarge": "Remote file list response exceeds size limit",
+    "errResponseTooLarge": "Server response exceeds size limit",
+    "errDownloadExceedsLimit": "Download exceeds 500 MB limit and has been aborted",
+    "errTooManyConcurrentZips": "Too many concurrent ZIP downloads, please try again later",
+    "errPreviewTooLarge": "Files exceeding 20 MB cannot be previewed online; please download directly"
   },
   "commandPalette": {
     "placeholder": "Type a command to execute",
@@ -1903,7 +1910,9 @@
     "copiedPassword": "Transfer password copied",
     "errPasswordRequired": "Please enter the extraction password from the sender",
     "errPasswordMismatch": "Incorrect password. {remaining} attempts remaining.",
-    "errPasswordLockout": "Transfer rejected after 5 failed password attempts."
+    "errPasswordLockout": "Transfer rejected after 5 failed password attempts.",
+    "errTotalSizeExceedsLimit": "Shared files exceed 1 GB; sharing is not allowed",
+    "errTooManyFiles": "Cannot share more than {max} files in a single batch"
   },
   "titleBar": {
     "untitledHeading": "Untitled",
