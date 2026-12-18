@@ -304,6 +304,17 @@
       return colorStr;
     };
 
+    window.__applyMindMapSurfaceBackground = (bgRaw) => {
+      if (!bgRaw) return;
+      const isFrosted = window.__mindMapFrosted === true;
+      const surfaceBg = isFrosted ? window.toFrostedColorStr(bgRaw, 0.78) : bgRaw;
+      document.documentElement.style.setProperty('--mm-ui-bg', surfaceBg);
+      document.documentElement.style.backgroundColor = isFrosted ? 'transparent' : bgRaw;
+      if (document.body) {
+        document.body.style.backgroundColor = isFrosted ? 'transparent' : bgRaw;
+      }
+    };
+
     window.applyHostUITheme = (themeName, isDark, backgroundColor, colors) => {
       if (themeName) window.currentThemeName = themeName;
       if (colors) window.currentThemeColors = colors;
@@ -357,16 +368,13 @@
       rootStyle.setProperty('--mm-card-border', cardBorder);
       rootStyle.setProperty('--mm-text-disabled', textDisabled);
 
-      document.documentElement.style.backgroundColor = 'transparent';
-      if (document.body) {
-        document.body.style.backgroundColor = uiBg;
-      }
       document.documentElement.classList.toggle('isDark', isDarkBool);
       document.documentElement.classList.toggle('mm-frosted', isFrosted);
       if (document.body) {
         document.body.classList.toggle('isDark', isDarkBool);
         document.body.classList.toggle('mm-frosted', isFrosted);
       }
+      window.__applyMindMapSurfaceBackground(uiBgRaw);
     };
 
     try {
@@ -389,7 +397,7 @@
       margin: 0;
       padding: 0;
       overflow: hidden !important;
-      background-color: transparent !important;
+      background-color: var(--mm-ui-bg, #ffffff);
     }
     body {
       width: 100%;
@@ -397,6 +405,29 @@
       margin: 0;
       padding: 0;
       overflow: hidden !important;
+    }
+    html.mm-frosted,
+    html.mm-frosted body {
+      background-color: transparent !important;
+    }
+    #mm-frosted-backdrop {
+      display: none;
+    }
+    html.mm-frosted #mm-frosted-backdrop {
+      display: block;
+      position: fixed;
+      inset: 0;
+      z-index: 0;
+      pointer-events: none;
+      background-color: var(--mm-ui-bg);
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    html.mm-frosted #app {
+      position: relative;
+      z-index: 1;
     }
     #app, .container, .editContainer, .mindMapContainer {
       width: 100%;
@@ -408,6 +439,13 @@
     }
     .mindMapContainer, .smm-mind-map-svg, .smm-mind-map-container {
       background-color: transparent !important;
+      transform: translateZ(0);
+      -webkit-transform: translateZ(0);
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+    }
+    html.mm-frosted .smm-mind-map-svg {
+      will-change: transform;
     }
     html::-webkit-scrollbar,
     body::-webkit-scrollbar,
@@ -1737,6 +1775,7 @@
 </head>
 <body>
   <noscript><strong>We're sorry but thoughts doesn't work properly without JavaScript enabled. Please enable it to continue.</strong></noscript>
+  <div id="mm-frosted-backdrop" aria-hidden="true"></div>
   <div id="app"></div>
   <script>
     const normalizeLang = (lang) => {
@@ -2338,12 +2377,8 @@
       }
       if (themeConfig !== undefined) currentThemeConfig = themeConfig
 
-      if (currentBackgroundColor) {
-        const surfaceBg = window.__mindMapFrosted !== false
-          ? window.toFrostedColorStr(currentBackgroundColor, 0.78)
-          : currentBackgroundColor
-        document.documentElement.style.backgroundColor = 'transparent'
-        document.body.style.backgroundColor = surfaceBg
+      if (currentBackgroundColor && typeof window.__applyMindMapSurfaceBackground === 'function') {
+        window.__applyMindMapSurfaceBackground(currentBackgroundColor)
       }
 
       if (window.__mindMap) {
@@ -2528,12 +2563,8 @@
         }
       }
 
-      if (currentBackgroundColor) {
-        const surfaceBg = window.__mindMapFrosted !== false
-          ? window.toFrostedColorStr(currentBackgroundColor, 0.78)
-          : currentBackgroundColor
-        document.documentElement.style.backgroundColor = 'transparent'
-        document.body.style.backgroundColor = surfaceBg
+      if (currentBackgroundColor && typeof window.__applyMindMapSurfaceBackground === 'function') {
+        window.__applyMindMapSurfaceBackground(currentBackgroundColor)
       }
 
       if (!hasInitedApp) {

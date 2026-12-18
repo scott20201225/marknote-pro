@@ -84,6 +84,7 @@ interface PersistedConfigFile {
 
 export interface MarkShareManagerOptions {
   hardwareProbe?: () => string | null
+  disableDiscovery?: boolean
 }
 
 interface ReceiverHandshakeContext {
@@ -478,7 +479,8 @@ export class MarkShareManager extends EventEmitter {
       getDeviceName: () => this.getEffectiveDeviceName(),
       getDeviceAlias: () => this.config.deviceAlias,
       getTransferPort: () => this.transferPort,
-      isBroadcastEnabled: () => this.enabled
+      isBroadcastEnabled: () => this.enabled,
+      disableDiscovery: options?.disableDiscovery ?? (process.env.VITEST === 'true')
     })
 
     this.discovery.on('devices-updated', () => {

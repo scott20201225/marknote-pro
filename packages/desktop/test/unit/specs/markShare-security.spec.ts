@@ -30,9 +30,11 @@ import {
   generateEphemeralX25519KeyPair,
   generateStrongMarkSharePassword
 } from '../../../src/main/markShare/markShareProtocol'
+import { MarkShareDiscovery } from '../../../src/main/markShare/markShareDiscovery'
 import { MarkShareManager } from '../../../src/main/markShare/markShareManager'
 import { MarkShareHudOverlay } from '../../../src/main/markShare/markShareHudOverlay'
 import { extractIpcErrorMessage } from '../../../src/renderer/src/util/ipcError'
+import { resolveEmbeddedViewBackgroundColor } from '../../../src/common/theme'
 
 function postJson(
   port: number,
@@ -395,5 +397,72 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
     ).toBe('提取码错误')
     expect(extractIpcErrorMessage('plain error')).toBe('plain error')
     expect(extractIpcErrorMessage('', 'fallback')).toBe('fallback')
+  })
+
+  it('M-08: MarkShareDiscovery skips UDP bind under Vitest by default and deduplicates stale endpoints', () => {
+    const discovery = new MarkShareDiscovery({
+      getDeviceId: () => 'ms-1000000000000001-000000',
+      appType: 'marknotepro',
+      osType: 'darwin',
+      hostname: 'self.local',
+      getDeviceName: () => 'Self',
+      getDeviceAlias: () => '',
+      getTransferPort: () => 50001,
+      isBroadcastEnabled: () => true
+    })
+    discovery.start()
+    expect((discovery as any).socket).toBeNull()
+
+    const handleMessage = (discovery as any).handleMessage.bind(discovery)
+    const msg1 = Buffer.from(
+      JSON.stringify({
+        protocol: 'markshare-v1',
+        type: 'markshare-presence',
+        peerKey: 'ms-1000000000000002-111111:marktextpro',
+        deviceId: 'ms-1000000000000002-111111',
+        deviceName: 'PeerOld',
+        osType: 'darwin',
+        appType: 'marktextpro',
+        port: 51234
+      }),
+      'utf8'
+    )
+    const msg2 = Buffer.from(
+      JSON.stringify({
+        protocol: 'markshare-v1',
+        type: 'markshare-presence',
+        peerKey: 'ms-1000000000000003-222222:marktextpro',
+        deviceId: 'ms-1000000000000003-222222',
+        deviceName: 'PeerNew',
+        osType: 'darwin',
+        appType: 'marktextpro',
+        port: 51234
+      }),
+      'utf8'
+    )
+    handleMessage(msg1, { address: '192.168.1.88', family: 'IPv4', port: 45679, size: msg1.length })
+    handleMessage(msg2, { address: '192.168.1.88', family: 'IPv4', port: 45679, size: msg2.length })
+    const devices = discovery.getDevices()
+    expect(devices).toHaveLength(1)
+    expect(devices[0]!.deviceName).toBe('PeerNew')
+  })
+
+  it('M-09: resolveEmbeddedViewBackgroundColor keeps solid backing when frostedGlass is disabled', () => {
+    expect(
+      resolveEmbeddedViewBackgroundColor({
+        frostedGlass: false,
+        backgroundColor: 'rgba(40, 40, 40, 0.78)',
+        theme: 'dark',
+        isDark: true
+      })
+    ).toBe('#282828')
+    expect(
+      resolveEmbeddedViewBackgroundColor({
+        frostedGlass: true,
+        backgroundColor: '#282828',
+        theme: 'dark',
+        isDark: true
+      })
+    ).toBe(process.platform === 'darwin' ? '#00000000' : '#282828')
   })
 })

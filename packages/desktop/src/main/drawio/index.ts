@@ -7,6 +7,7 @@ import { app, BrowserWindow, dialog, ipcMain, WebContentsView } from 'electron'
 import type { Rectangle } from 'electron'
 import log from 'electron-log'
 import type { DrawioConfiguration } from '../../shared/types/ipc'
+import { resolveEmbeddedViewBackgroundColor } from '../../common/theme'
 import { writeFile } from '../filesystem'
 
 const DRAWIO_EXTENSION = '.drawio'
@@ -273,7 +274,23 @@ const detachView = (win: BrowserWindow, view: WebContentsView): void => {
   }
 }
 
+const syncDrawioViewBackground = (
+  view: WebContentsView,
+  configuration?: DrawioConfiguration
+): void => {
+  const bg = resolveEmbeddedViewBackgroundColor({
+    frostedGlass: configuration?.frostedGlass === true,
+    backgroundColor: configuration?.colors?.editorBgColor,
+    theme: configuration?.theme,
+    isDark: configuration?.dark === true
+  })
+  try {
+    view.setBackgroundColor(bg)
+  } catch {}
+}
+
 const createDocumentEntry = (win: BrowserWindow, filePath: string): DrawioDocumentEntry => {
+  const windowEntry = getOrCreateWindowEntry(win)
   const view = new WebContentsView({
     webPreferences: {
       contextIsolation: true,
@@ -283,12 +300,12 @@ const createDocumentEntry = (win: BrowserWindow, filePath: string): DrawioDocume
       preload: path.join(__dirname, '../preload/index.js')
     }
   })
+  syncDrawioViewBackground(view, windowEntry.configuration)
   try {
-    view.setBackgroundColor('#00000000')
     view.setBorderRadius(VIEW_BORDER_RADIUS)
   } catch {}
   const entry: DrawioDocumentEntry = { view, filePath, loaded: false, saveWaiters: [] }
-  getOrCreateWindowEntry(win).documents.set(filePath, entry)
+  windowEntry.documents.set(filePath, entry)
   viewOwners.set(view.webContents.id, { windowId: win.id, filePath })
   view.webContents.on('did-fail-load', (_event, code, description, url) => {
     log.error(`Draw.io 加载失败: ${code} ${description} @ ${url}`)
@@ -316,6 +333,7 @@ const showDrawioView = (win: BrowserWindow, bounds: Rectangle): void => {
   const windowEntry = views.get(win.id)
   const entry = getActiveDocument(win)
   if (!windowEntry || !entry) return
+  syncDrawioViewBackground(entry.view, windowEntry.configuration)
   for (const document of windowEntry.documents.values()) {
     if (document !== entry) detachView(win, document.view)
   }
@@ -517,6 +535,7 @@ export const registerDrawioHandlers = (): void => {
       JSON.stringify(prev.colors) === JSON.stringify(next.colors) &&
       prev.frostedGlass !== next.frostedGlass
     for (const document of entry.documents.values()) {
+      syncDrawioViewBackground(document.view, entry.configuration)
       if (onlyFrostedChanged) {
         document.view.webContents.send('mt::drawio::frosted', next.frostedGlass === true)
       } else {

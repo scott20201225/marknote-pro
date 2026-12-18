@@ -137,8 +137,13 @@
 		// Draw.io resolves its UI through light-dark() pairs. Both values receive
 		// the MarkNotePro palette; the regular dark-mode flag still controls its
 		// dark-specific icons, grid behaviour and dialog variants.
+		var rootBgCss = currentFrosted ? 'transparent' : pageBgHex;
+		var diagramGpuCss = currentFrosted
+			? '.geDiagramContainer svg{transform:translateZ(0);-webkit-transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden;will-change:transform;}'
+			: '';
 		style.textContent =
-			'html,body,body.geEditor{background:transparent !important;}' +
+			'html,body,body.geEditor{background:' + rootBgCss + ' !important;}' +
+			diagramGpuCss +
 			':root{' +
 			'--ge-panel-color:' + panelCss + ';--ge-dark-panel-color:' + panelCss + ';' +
 			'--toolbar-color:' + toolbarCss + ';--dark-toolbar-color:' + toolbarCss + ';' +

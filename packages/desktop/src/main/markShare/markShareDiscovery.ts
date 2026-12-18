@@ -36,6 +36,7 @@ export interface MarkShareDiscoveryOptions {
   getDeviceAlias: () => string
   getTransferPort: () => number
   isBroadcastEnabled: () => boolean
+  disableDiscovery?: boolean
 }
 
 const DEVICE_ID_REGEX = /^ms-([0-9a-f]{16})-([0-9a-f]{6})$/
@@ -259,8 +260,15 @@ export class MarkShareDiscovery extends EventEmitter {
     return makeMarkSharePeerKey(this.options.getDeviceId(), this.options.appType)
   }
 
+  private isDiscoveryDisabled(): boolean {
+    if (typeof this.options.disableDiscovery === 'boolean') {
+      return this.options.disableDiscovery
+    }
+    return process.env.VITEST === 'true'
+  }
+
   public start(): void {
-    if (this.isStarted) return
+    if (this.isStarted || this.isDiscoveryDisabled()) return
     this.isStarted = true
 
     try {
@@ -301,21 +309,44 @@ export class MarkShareDiscovery extends EventEmitter {
     if (!this.isStarted) return
     this.isStarted = false
 
-    this.broadcastOffline()
-
     if (this.heartbeatTimer) {
       clearInterval(this.heartbeatTimer)
       this.heartbeatTimer = null
     }
-    if (this.socket) {
+    const closingSock = this.socket
+    this.socket = null
+    this.peers.clear()
+
+    if (!closingSock) return
+
+    const closeSocket = () => {
       try {
-        this.socket.close()
+        closingSock.close()
       } catch {
         // ignore
       }
-      this.socket = null
     }
-    this.peers.clear()
+
+    const deviceId = this.options.getDeviceId()
+    const payload: MarkShareBeaconMessage = {
+      protocol: 'markshare-v1',
+      type: 'markshare-offline',
+      peerKey: makeMarkSharePeerKey(deviceId, this.options.appType),
+      deviceId,
+      deviceName: this.options.getDeviceName(),
+      deviceAlias: this.options.getDeviceAlias(),
+      hostname: this.options.hostname,
+      osType: this.options.osType,
+      appType: this.options.appType,
+      port: this.options.getTransferPort()
+    }
+    const sent = this.sendBeaconWithSocket(closingSock, payload, closeSocket)
+    if (!sent) {
+      closeSocket()
+    } else {
+      const fallbackTimer = setTimeout(closeSocket, 80)
+      fallbackTimer.unref?.()
+    }
   }
 
   public getDevices(): MarkShareDevice[] {
@@ -326,7 +357,7 @@ export class MarkShareDiscovery extends EventEmitter {
   }
 
   public broadcastNow(): void {
-    if (!this.socket || !this.options.isBroadcastEnabled()) return
+    if (!this.socket || this.isDiscoveryDisabled() || !this.options.isBroadcastEnabled()) return
     const port = this.options.getTransferPort()
     if (!port) return
 
@@ -347,7 +378,7 @@ export class MarkShareDiscovery extends EventEmitter {
   }
 
   public broadcastOffline(): void {
-    if (!this.socket) return
+    if (!this.socket || this.isDiscoveryDisabled()) return
     const deviceId = this.options.getDeviceId()
     const payload: MarkShareBeaconMessage = {
       protocol: 'markshare-v1',
@@ -366,14 +397,32 @@ export class MarkShareDiscovery extends EventEmitter {
 
   private sendBeacon(payload: MarkShareBeaconMessage): void {
     if (!this.socket) return
+    this.sendBeaconWithSocket(this.socket, payload)
+  }
+
+  private sendBeaconWithSocket(
+    sock: dgram.Socket,
+    payload: MarkShareBeaconMessage,
+    onAllSent?: () => void
+  ): boolean {
+    const addrs = getDirectedBroadcastAddresses()
+    if (addrs.length === 0) return false
     const buf = Buffer.from(JSON.stringify(payload), 'utf8')
-    for (const addr of getDirectedBroadcastAddresses()) {
-      try {
-        this.socket.send(buf, 0, buf.length, MARKSHARE_DISCOVERY_PORT, addr)
-      } catch {
-        // ignore transient interface errors
+    let pending = addrs.length
+    const finishOne = () => {
+      pending -= 1
+      if (pending <= 0) {
+        onAllSent?.()
       }
     }
+    for (const addr of addrs) {
+      try {
+        sock.send(buf, 0, buf.length, MARKSHARE_DISCOVERY_PORT, addr, finishOne)
+      } catch {
+        finishOne()
+      }
+    }
+    return true
   }
 
   private handleMessage(msg: Buffer, rinfo: dgram.RemoteInfo): void {
@@ -416,7 +465,21 @@ export class MarkShareDiscovery extends EventEmitter {
         lastSeen: Date.now()
       }
 
+      let removedDuplicate = false
+      for (const [existingKey, existingPeer] of this.peers.entries()) {
+        if (
+          existingKey !== peerKey &&
+          existingPeer.hostIp === next.hostIp &&
+          existingPeer.port === next.port &&
+          existingPeer.appType === next.appType
+        ) {
+          this.peers.delete(existingKey)
+          removedDuplicate = true
+        }
+      }
+
       const changed =
+        removedDuplicate ||
         !existing ||
         existing.hostIp !== next.hostIp ||
         existing.port !== next.port ||
