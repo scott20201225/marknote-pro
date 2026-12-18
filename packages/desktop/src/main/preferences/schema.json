@@ -324,7 +324,7 @@
   "frostedGlass": {
     "description": "Theme--Enable frosted glass background across the application.",
     "type": "boolean",
-    "default": true
+    "default": false
   },
   "spellcheckerEnabled": {
     "description": "Spelling--Whether spell checking is enabled.",

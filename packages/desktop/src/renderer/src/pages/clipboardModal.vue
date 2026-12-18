@@ -209,14 +209,29 @@
               />
               <span>{{ tr('autoExpirePrefix') }}</span>
             </label>
-            <select
-              class="expire-minutes-select"
-              :value="clipboardConfig.autoExpireMinutes"
-              :disabled="!clipboardConfig.autoExpireEnabled"
-              @change="onExpireMinutesChange($event)"
-            >
-              <option v-for="m in 60" :key="m" :value="m">{{ m }}</option>
-            </select>
+            <div ref="expireDropdownRef" class="expire-dropdown-wrap">
+              <button
+                type="button"
+                class="expire-minutes-select"
+                :disabled="!clipboardConfig.autoExpireEnabled"
+                :aria-expanded="showExpireMenu"
+                @click.stop="toggleExpireMenu"
+              >
+                <span>{{ clipboardConfig.autoExpireMinutes }}</span>
+                <span class="expire-select-arrow">▾</span>
+              </button>
+              <div v-if="showExpireMenu" ref="expireMenuListRef" class="expire-minutes-menu">
+                <button
+                  v-for="m in 60"
+                  :key="m"
+                  type="button"
+                  :class="['expire-menu-item', { active: m === clipboardConfig.autoExpireMinutes }]"
+                  @click.stop="selectExpireMinutes(m)"
+                >
+                  {{ m }}
+                </button>
+              </div>
+            </div>
             <span class="expire-suffix">{{ tr('autoExpireSuffix') }}</span>
           </div>
         </div>
@@ -681,7 +696,7 @@ const detectLanguage = (): void => {
 // Theme Support (Light / Dark)
 // =============================================================
 const isDarkTheme = ref(false)
-const isFrosted = ref(new URLSearchParams(window.location.search).get('frosted') !== '0')
+const isFrosted = ref(new URLSearchParams(window.location.search).get('frosted') === '1')
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -817,15 +832,38 @@ const onAutoClearChange = (e: Event): void => {
   void applyPrivacyConfig({ autoClearEnabled: checked })
 }
 
+const showExpireMenu = ref(false)
+const expireDropdownRef = ref<HTMLDivElement | null>(null)
+const expireMenuListRef = ref<HTMLDivElement | null>(null)
+
 const onAutoExpireChange = (e: Event): void => {
   const checked = (e.target as HTMLInputElement).checked
+  if (!checked) showExpireMenu.value = false
   void applyPrivacyConfig({ autoExpireEnabled: checked })
 }
 
-const onExpireMinutesChange = (e: Event): void => {
-  const val = Number((e.target as HTMLSelectElement).value)
+const toggleExpireMenu = (): void => {
+  if (!clipboardConfig.value.autoExpireEnabled) return
+  showExpireMenu.value = !showExpireMenu.value
+  if (showExpireMenu.value) {
+    nextTick(() => {
+      const el = expireMenuListRef.value?.querySelector('.expire-menu-item.active') as HTMLElement | undefined
+      el?.scrollIntoView({ block: 'center' })
+    })
+  }
+}
+
+const selectExpireMinutes = (val: number): void => {
+  showExpireMenu.value = false
   if (!Number.isNaN(val)) {
     void applyPrivacyConfig({ autoExpireMinutes: Math.min(60, Math.max(1, val)) })
+  }
+}
+
+const handleExpireOutsideClick = (e: MouseEvent): void => {
+  if (!showExpireMenu.value) return
+  if (expireDropdownRef.value && !expireDropdownRef.value.contains(e.target as Node)) {
+    showExpireMenu.value = false
   }
 }
 
@@ -914,7 +952,9 @@ const scrollSelectedItemIntoView = (): void => {
 const handleGlobalKeydown = (e: KeyboardEvent): void => {
   if (e.key === 'Escape') {
     e.preventDefault()
-    if (showRiskConfirm.value) {
+    if (showExpireMenu.value) {
+      showExpireMenu.value = false
+    } else if (showRiskConfirm.value) {
       cancelEnableRisk()
     } else {
       closeModal()
@@ -1070,6 +1110,7 @@ onMounted(() => {
   })
 
   window.addEventListener('keydown', handleGlobalKeydown)
+  window.addEventListener('mousedown', handleExpireOutsideClick)
 })
 
 onUnmounted(() => {
@@ -1080,12 +1121,14 @@ onUnmounted(() => {
     mediaQuery.removeEventListener('change', mediaQueryHandler)
   }
   window.removeEventListener('keydown', handleGlobalKeydown)
+  window.removeEventListener('mousedown', handleExpireOutsideClick)
 })
 </script>
 
 <style scoped>
 /* ==================== THEME VARIABLES ==================== */
 .clipboard-modal-container.theme-dark {
+  color-scheme: dark;
   --bg-modal: rgba(24, 26, 32, 0.72);
   --border-modal: rgba(255, 255, 255, 0.14);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 0 1px rgba(255, 255, 255, 0.12);
@@ -1137,6 +1180,7 @@ onUnmounted(() => {
 }
 
 .clipboard-modal-container.theme-light {
+  color-scheme: light;
   --bg-modal: rgba(255, 255, 255, 0.68);
   --border-modal: rgba(0, 0, 0, 0.12);
   --shadow-modal: 0 20px 60px rgba(0, 0, 0, 0.22), 0 0 0 1px rgba(0, 0, 0, 0.08);
@@ -1768,21 +1812,86 @@ kbd {
   line-height: 22px;
 }
 
+.expire-dropdown-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
 .expire-minutes-select {
+  display: inline-flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  min-width: 48px;
   background: var(--kbd-bg);
   color: var(--text-main);
   border: 1px solid var(--kbd-border);
   border-radius: 4px;
   height: 22px;
-  padding: 0 4px;
+  padding: 0 6px;
   font-size: 11px;
   outline: none;
   cursor: pointer;
 }
 
+.expire-select-arrow {
+  font-size: 9px;
+  opacity: 0.75;
+}
+
 .expire-minutes-select:disabled {
   opacity: 0.45;
   cursor: not-allowed;
+}
+
+.expire-minutes-menu {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 0;
+  min-width: 60px;
+  max-height: 220px;
+  overflow-y: auto;
+  padding: 4px;
+  border-radius: 8px;
+  background: var(--disabled-card-bg);
+  border: 1px solid var(--kbd-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.theme-dark .expire-minutes-menu {
+  background: #22252e;
+}
+
+.theme-light .expire-minutes-menu {
+  background: #ffffff;
+}
+
+.expire-menu-item {
+  width: 100%;
+  text-align: center;
+  padding: 4px 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text-main);
+  font-size: 11.5px;
+  cursor: pointer;
+  line-height: 1.4;
+}
+
+.expire-menu-item:hover {
+  background: var(--item-hover-bg);
+}
+
+.expire-menu-item.active {
+  background: var(--item-active-bg);
+  color: var(--item-active-text);
+  font-weight: 600;
 }
 
 .privacy-switch-wrap {

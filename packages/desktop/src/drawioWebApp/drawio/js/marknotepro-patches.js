@@ -71,7 +71,7 @@
 		};
 	}
 
-	var currentFrosted = (typeof urlParams === 'undefined' || urlParams.marknoteproFrosted !== '0');
+	var currentFrosted = (typeof urlParams !== 'undefined' && urlParams.marknoteproFrosted === '1');
 	var latestGraph = null;
 
 	function toRgbaColor(rgb, alpha) {
@@ -665,7 +665,7 @@
 			try { message = JSON.parse(message); } catch (e) { return; }
 		}
 		if (message && message.action === 'marknotepro-frosted') {
-			currentFrosted = message.frosted !== false;
+			currentFrosted = message.frosted === true;
 			applyMarkNoteProTheme(latestGraph);
 		}
 	});

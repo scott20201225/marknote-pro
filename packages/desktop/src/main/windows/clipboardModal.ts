@@ -50,7 +50,7 @@ export class ClipboardModalWindow {
   private _getAppAppearance(): { theme: string; isDark: boolean; lang: string; frostedGlass: boolean } {
     let theme = nativeTheme.shouldUseDarkColors ? 'dark' : 'light'
     let lang = 'zh-CN'
-    let frostedGlass = true
+    let frostedGlass = false
     try {
       const prefFile = path.join(app.getPath('userData'), 'preferences.json')
       if (fs.existsSync(prefFile)) {

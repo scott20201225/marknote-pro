@@ -86,7 +86,7 @@ export class MacNativeHelper {
             ? data.frostedGlass
             : typeof data.editorFrostedGlass === 'boolean'
               ? data.editorFrostedGlass
-              : true
+              : false
         return {
           theme: resolvedTheme,
           lang: data.language || 'zh-CN',
@@ -99,7 +99,7 @@ export class MacNativeHelper {
     return {
       theme: nativeTheme.shouldUseDarkColors ? 'dark' : 'light',
       lang: 'zh-CN',
-      frostedGlass: true
+      frostedGlass: false
     }
   }
 

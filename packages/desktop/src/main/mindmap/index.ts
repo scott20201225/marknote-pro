@@ -117,7 +117,7 @@ const getOrCreateWindowEntry = (win: BrowserWindow): MindMapWindowEntry => {
       backgroundColor: lastKnownMindMapConfig?.backgroundColor || defaultThemeInfo.backgroundColor,
       themeConfig: lastKnownMindMapConfig?.themeConfig || defaultThemeInfo.themeConfig,
       colors: lastKnownMindMapConfig?.colors,
-      frostedGlass: lastKnownMindMapConfig?.frostedGlass !== false
+      frostedGlass: lastKnownMindMapConfig?.frostedGlass === true
     }
   }
   views.set(win.id, entry)
@@ -245,7 +245,7 @@ const ensureViewLoaded = async (
   if (initialPayload.theme) urlObj.searchParams.set('theme', initialPayload.theme)
   if (initialPayload.backgroundColor) urlObj.searchParams.set('bg', initialPayload.backgroundColor)
   urlObj.searchParams.set('dark', initialPayload.isDark ? '1' : '0')
-  urlObj.searchParams.set('frosted', initialPayload.frostedGlass !== false ? '1' : '0')
+  urlObj.searchParams.set('frosted', initialPayload.frostedGlass === true ? '1' : '0')
   if (initialPayload.language) urlObj.searchParams.set('lang', initialPayload.language)
   const fileUrl = urlObj.toString()
 
@@ -380,7 +380,7 @@ export const openMindMapFile = async (
         backgroundColor,
         themeConfig,
         colors: windowEntry.configuration.colors,
-        frostedGlass: windowEntry.configuration.frostedGlass !== false
+        frostedGlass: windowEntry.configuration.frostedGlass === true
       })
     } catch (error) {
       log.error('打开思维导图文件失败:', error)
@@ -539,7 +539,7 @@ export const configureMindMap = (win: BrowserWindow, configuration: MindMapConfi
         backgroundColor,
         themeConfig,
         colors: windowEntry.configuration.colors,
-        frostedGlass: windowEntry.configuration.frostedGlass !== false
+        frostedGlass: windowEntry.configuration.frostedGlass === true
       })
       doc.view.webContents.send('mt::mindmap::set-language', {
         language: windowEntry.configuration.language
@@ -1032,7 +1032,7 @@ export const registerMindMapHandlers = (): void => {
       backgroundColor,
       themeConfig,
       colors: windowEntry.configuration.colors,
-      frostedGlass: windowEntry.configuration.frostedGlass !== false
+      frostedGlass: windowEntry.configuration.frostedGlass === true
     }
   })
 }

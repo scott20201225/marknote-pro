@@ -200,7 +200,7 @@ export const usePreferencesStore = defineStore('preferences', {
     lightModeTheme: 'light',
     darkModeTheme: 'dark',
     customCss: '',
-    frostedGlass: true,
+    frostedGlass: false,
 
     spellcheckerEnabled: false,
     spellcheckerNoUnderline: false,

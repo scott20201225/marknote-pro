@@ -80,7 +80,7 @@ const searchQuery = ref('')
 
 function syncWebglRenderer(): void {
   if (!term) return
-  const frosted = preferencesStore.frostedGlass !== false
+  const frosted = preferencesStore.frostedGlass === true
   if (frosted) {
     if (webglAddon) {
       webglAddon.dispose()
@@ -132,7 +132,7 @@ function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme
 
 function applyTheme(): void {
   const appTheme = preferencesStore.theme || 'light'
-  const frosted = preferencesStore.frostedGlass !== false
+  const frosted = preferencesStore.frostedGlass === true
   const themeColors = getAdaptiveTerminalTheme(appTheme)
 
   syncWebglRenderer()
@@ -168,7 +168,7 @@ function fitAndSyncSize(forceResize = false): void {
 function initTerminal(): void {
   if (!xtermRef.value) return
 
-  const initialFrosted = preferencesStore.frostedGlass !== false
+  const initialFrosted = preferencesStore.frostedGlass === true
   const initialTheme = getAdaptiveTerminalTheme(preferencesStore.theme || 'light')
   if (containerRef.value) {
     containerRef.value.style.backgroundColor = 'transparent'

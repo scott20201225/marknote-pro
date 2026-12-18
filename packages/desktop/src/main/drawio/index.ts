@@ -52,7 +52,7 @@ const normalizeDrawioConfiguration = (
     dark: configuration?.dark === true,
     theme: typeof configuration?.theme === 'string' ? configuration.theme : 'light',
     colors,
-    frostedGlass: configuration?.frostedGlass !== false
+    frostedGlass: configuration?.frostedGlass === true
   }
 }
 
@@ -104,7 +104,7 @@ const getDrawioFrameUrl = (configuration: DrawioConfiguration): string => {
   url.searchParams.set('dark', configuration.dark ? '1' : '0')
   url.searchParams.set('marknoteproTheme', configuration.theme)
   url.searchParams.set('marknoteproThemeColors', JSON.stringify(configuration.colors))
-  url.searchParams.set('marknoteproFrosted', configuration.frostedGlass !== false ? '1' : '0')
+  url.searchParams.set('marknoteproFrosted', configuration.frostedGlass === true ? '1' : '0')
   return url.toString()
 }
 
@@ -240,7 +240,7 @@ const getOrCreateWindowEntry = (win: BrowserWindow): DrawioWindowEntry => {
     documents: new Map(),
     activePath: null,
     autoSave: true,
-    configuration: { language: 'zh-CN', dark: false, theme: 'light', colors: {}, frostedGlass: true }
+    configuration: { language: 'zh-CN', dark: false, theme: 'light', colors: {}, frostedGlass: false }
   }
   views.set(win.id, entry)
   win.on('closed', () => {
@@ -518,7 +518,7 @@ export const registerDrawioHandlers = (): void => {
       prev.frostedGlass !== next.frostedGlass
     for (const document of entry.documents.values()) {
       if (onlyFrostedChanged) {
-        document.view.webContents.send('mt::drawio::frosted', next.frostedGlass !== false)
+        document.view.webContents.send('mt::drawio::frosted', next.frostedGlass === true)
       } else {
         document.view.webContents.send('mt::drawio::configure', {
           frameUrl: getDrawioFrameUrl(entry.configuration)

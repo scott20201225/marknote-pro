@@ -127,7 +127,7 @@ const toRgbaColor = (color: string, alpha: number): string => {
 }
 
 const getAdapterCss = (payload: MarkNoteProThemePayload): string => {
-  const isFrosted = payload.frostedGlass !== false
+  const isFrosted = payload.frostedGlass === true
   const isMac = typeof process !== 'undefined' && process.platform === 'darwin'
   const background = getColor(payload, 'editorBgColor', '#ffffff', '#24292e')
   const sideBarBackground = getColor(payload, 'sideBarBgColor', '#f2f2f2', '#232323')

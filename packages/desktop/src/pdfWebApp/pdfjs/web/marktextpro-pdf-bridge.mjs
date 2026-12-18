@@ -24,7 +24,7 @@ function withFrostedAlpha(colorStr, alpha) {
   return colorStr
 }
 
-function applyThemeColors(colors = {}, dark = false, frostedGlass = true) {
+function applyThemeColors(colors = {}, dark = false, frostedGlass = false) {
   const root = document.documentElement
   if (dark) {
     root.classList.add('dark')
@@ -224,7 +224,7 @@ function initBridge() {
     })
     ipc.on('mt::pdf::theme', (_event, payload) => {
       if (payload) {
-        applyThemeColors(payload.colors, payload.dark, payload.frostedGlass !== false)
+        applyThemeColors(payload.colors, payload.dark, payload.frostedGlass === true)
         if (payload.language) {
           const applyLanguage = async () => {
             const app = window.PDFViewerApplication

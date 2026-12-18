@@ -1200,7 +1200,7 @@ const toolbarRef = ref<HTMLDivElement | null>(null)
 
 // Theme adaptation for MarkNotePro
 const isDarkTheme = ref(false)
-const isFrosted = ref(true)
+const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')

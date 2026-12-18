@@ -826,7 +826,7 @@ static NSColor *colorFromHex(NSString *hex, CGFloat alpha) {
 
 @implementation AppTheme
 static AppTheme *gCurrentAppTheme = nil;
-static BOOL gGlobalFrostedGlass = YES;
+static BOOL gGlobalFrostedGlass = NO;
 
 + (AppTheme *)currentTheme {
     if (!gCurrentAppTheme) {

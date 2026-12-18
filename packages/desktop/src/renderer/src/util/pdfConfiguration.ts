@@ -40,6 +40,6 @@ export const getPdfConfiguration = (): PdfConfiguration => {
     dark: document.body.classList.contains('dark'),
     theme: preferencesStore.theme || 'light',
     colors: readThemeColors(),
-    frostedGlass: preferencesStore.frostedGlass !== false
+    frostedGlass: preferencesStore.frostedGlass === true
   }
 }

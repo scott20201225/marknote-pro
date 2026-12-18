@@ -536,7 +536,7 @@ const placement = ref<'top' | 'bottom'>(
 )
 
 const isDarkTheme = ref(false)
-const isFrosted = ref(true)
+const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')

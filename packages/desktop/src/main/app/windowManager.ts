@@ -499,7 +499,7 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
         delete prefs.titleBarStyle
       }
       if (isOsx && ('frostedGlass' in prefs || 'theme' in prefs)) {
-        const useFrosted = this._preferences.getItem<boolean>('frostedGlass') !== false
+        const useFrosted = this._preferences.getItem<boolean>('frostedGlass') === true
         const activeTheme = this._preferences.getItem<string>('theme')
         const solidBg = getThemeBackgroundColor(activeTheme)
         for (const { browserWindow } of this._windows.values()) {

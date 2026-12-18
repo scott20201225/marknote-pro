@@ -308,7 +308,7 @@
       if (themeName) window.currentThemeName = themeName;
       if (colors) window.currentThemeColors = colors;
       const isDarkBool = typeof isDark === 'boolean' ? isDark : false;
-      const isFrosted = window.__mindMapFrosted !== false;
+      const isFrosted = window.__mindMapFrosted === true;
       const palette = (window.currentThemeName && ALL_THEME_PALETTES[window.currentThemeName]) || {};
       const c = window.currentThemeColors || {};
 
@@ -374,7 +374,7 @@
       const initBg = urlParams.get('bg') || '';
       const initTheme = urlParams.get('theme') || '';
       const isDarkParam = urlParams.get('dark') === '1';
-      window.__mindMapFrosted = urlParams.get('frosted') !== '0';
+      window.__mindMapFrosted = urlParams.get('frosted') === '1';
       window.currentBackgroundColor = initBg;
       window.currentThemeName = initTheme;
       window.applyHostUITheme(initTheme, isDarkParam, initBg, null);

@@ -203,7 +203,7 @@ import type { PinWindowPayload } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
 
 const isDarkTheme = ref(false)
-const isFrosted = ref(true)
+const isFrosted = ref(false)
 const currentLang = ref('zh-CN')
 
 const pinI18n: Record<string, Record<string, string>> = {
