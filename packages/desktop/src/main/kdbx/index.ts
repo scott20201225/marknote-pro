@@ -28,8 +28,6 @@ import {
   allKdbxEntries,
   asArrayBuffer,
   createEncryptedKdbxeBuffer,
-  createKdbxMemoryStreamBuffer,
-  loadEncryptedKdbxeBuffer,
   loadEncryptedKdbxeVault,
   loadKdbxMemoryStreamBuffer
 } from './kdbxeUtils'
@@ -449,6 +447,44 @@ export const saveKdbxDocuments = async (win: BrowserWindow): Promise<void> => {
   await Promise.all([...getWindowSessions(win).values()].map((session) => saveSession(win, session)))
 }
 
+const resolvePreferredKdbxImportDir = async (workspaceRoot?: string): Promise<string | undefined> => {
+  const manager = getMarkShareManager()
+  const configState = manager.getConfigState()
+  const appType = configState.appType
+  const candidates: string[] = []
+  const trimmedRoot = typeof workspaceRoot === 'string' ? workspaceRoot.trim() : ''
+
+  if (trimmedRoot) {
+    const resolvedRoot = path.resolve(trimmedRoot)
+    if (appType === 'marktextpro') {
+      candidates.push(
+        path.join(resolvedRoot, 'Dump', 'Kdbxes'),
+        path.join(resolvedRoot, 'Dump', 'Downloads')
+      )
+    } else {
+      candidates.push(
+        path.join(resolvedRoot, 'GROUP_Dump', 'AREA_Kdbxes'),
+        path.join(resolvedRoot, 'GROUP_Dump', 'AREA_Downloads')
+      )
+    }
+    candidates.push(resolvedRoot)
+  }
+
+  if (configState.defaultSaveDir) {
+    candidates.push(path.resolve(configState.defaultSaveDir))
+  }
+
+  for (const dir of candidates) {
+    try {
+      const st = await fs.stat(dir)
+      if (st.isDirectory()) return dir
+    } catch {
+      // Try next candidate
+    }
+  }
+  return undefined
+}
+
 export const registerKdbxHandlers = (): void => {
   ipcMain.handle('mt::kdbx::open', async (event, filePath: string) => {
     const win = BrowserWindow.fromWebContents(event.sender)
@@ -822,15 +858,38 @@ export const registerKdbxHandlers = (): void => {
     return true
   })
 
-  ipcMain.handle('mt::kdbx::select-import-file', async(event) => {
+  ipcMain.handle('mt::kdbx::select-import-file', async(event, workspaceRoot?: string) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win) throw new Error('找不到编辑窗口')
+    const defaultPath = await resolvePreferredKdbxImportDir(workspaceRoot)
     const result = await dialog.showOpenDialog(win, {
       title: '导入密钥',
+      defaultPath,
       properties: ['openFile'],
       filters: [{ name: 'MarkNotePro 密钥导出', extensions: [KDBXE_EXTENSION.slice(1)] }]
     })
     return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+  })
+
+  ipcMain.handle('mt::kdbx::delete-import-file', async(_event, importFilePath: string) => {
+    const raw = typeof importFilePath === 'string' ? importFilePath.trim() : ''
+    if (!raw || path.extname(raw).toLowerCase() !== KDBXE_EXTENSION) {
+      throw new Error('仅允许删除有效的 .kdbxe 临时文件')
+    }
+    const targetPath = path.resolve(raw)
+    try {
+      const st = await fs.lstat(targetPath)
+      if (!st.isFile() || st.isSymbolicLink()) {
+        throw new Error('目标不是有效的 .kdbxe 普通文件')
+      }
+      await fs.unlink(targetPath)
+      return true
+    } catch (err: unknown) {
+      if (err && typeof err === 'object' && 'code' in err && (err as { code?: string }).code === 'ENOENT') {
+        return false
+      }
+      throw err
+    }
   })
 
   ipcMain.handle('mt::kdbx::import-entries', async(event, filePath: string, groupId: string, importFilePath: string, extractionCode: string) => {
@@ -858,7 +917,8 @@ export const registerKdbxHandlers = (): void => {
 
     const session = getSession(win, req.pathname)
     const entries = collectExportableEntries(session.vault, req.entryIds)
-    const encryptedBuffer = await createKdbxMemoryStreamBuffer(entries, copyEntryToGroup)
+    // Sender encrypts strictly in memory using the extraction code — no .kdbxe temp file is written on sender disk
+    const encryptedBuffer = await createEncryptedKdbxeBuffer(entries, req.extractionCode || '', copyEntryToGroup)
 
     const manager = getMarkShareManager()
 
@@ -872,7 +932,7 @@ export const registerKdbxHandlers = (): void => {
       for (const peerKey of peerKeys) {
         const offer = await manager.sendMemoryStreamToDevice(peerKey, {
           label: `${baseStem} (${entries.length})`,
-          streamName: `${baseStem}-keys-stream`,
+          streamName: `${baseStem}-keys${KDBXE_EXTENSION}`,
           buffer: encryptedBuffer
         })
         offers.push(offer)

@@ -965,7 +965,9 @@
     "cancel": "İptal",
     "ok": "Tamam",
     "clear": "Temizle",
-    "delete": "Sil"
+    "delete": "Sil",
+    "yes": "Evet",
+    "no": "Hayır"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "Çıkarma Anahtarı",
+    "extractionCodeRequired": "Lütfen çıkarma anahtarını girin",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "MarkShare ile Paylaş",
     "shareSelectedViaMarkShare": "Seçileni MarkShare ile Paylaş ({count})",
     "shareDialogTitle": "MarkShare ile Şifreli Anahtar Paylaş",
-    "shareSelectedCount": "{count} anahtar girişi seçildi (uçtan uca şifreli bellek akışıyla eşler arası gönderim)",
+    "shareSelectedCount": "{count} öğe seçildi (yalnızca bellekte şifrelenir; alıcının .kdbxe dosyasının kilidini açması için bu kod gerekir)",
     "generateExtractionCode": "Oluştur",
-    "extractionCodePlaceholder": "Çıkarma kodunu girin",
+    "extractionCodePlaceholder": "8-16 karakterlik güçlü kod (.kdbxe dosyasının kilidini açmak için gereklidir)",
     "shareTargetDevices": "Hedef Cihazlar",
     "shareMarkShareDisabledTip": "Önce kenar çubuğundan MarkShare hizmetini açın",
     "shareSendBtn": "Şifreli Gönder",
-    "shareSentSuccess": "Şifreli anahtar akışı gönderildi. Alıcının onaylaması bekleniyor.",
+    "shareSentSuccess": "Şifreli anahtar dosyası gönderildi! Alıcının .kdbxe dosyasını açabilmesi için kodu paylaşın.",
     "shareImportTitle": "Alınan Anahtarları İçe Aktar (.kdbxe)",
     "shareImportFileLabel": "Anahtar Paketi (.kdbxe)",
     "shareImportFilePlaceholder": "Alınan .kdbxe dosyasını seçin",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "Kilidi Açık",
     "shareImportLockedTag": "Parola Gerekli",
     "shareImportSuccess": "{count} anahtar içe aktarıldı",
-    "incomingMemoryStreamTip": "Bellek içi şifreli anahtar akışı (diske .kdbxe dosyası yazılmaz)",
-    "shareStreamImportTitle": "Şifreli Anahtar Akışını İçe Aktar"
+    "incomingMemoryStreamTip": "Şifreli anahtar paketi (.kdbxe): göndericide bellekte şifrelenir ve burada .kdbxe dosyası olarak kaydedilir.",
+    "shareStreamImportTitle": "Şifreli Anahtar Akışını İçe Aktar",
+    "incomingSaveDirHint": "Varsayılan olarak Kdbxes klasörüne kaydedilir; KDBX içe aktarma önce bu klasörü açar.",
+    "importSuccessTitle": "Anahtarlar İçe Aktarıldı",
+    "deleteTempKdbxeConfirm": "Anahtarlar içe aktarıldı. Geçici KDBXE dosyası ({name}) silinsin mi?",
+    "tempKdbxeDeleted": "Geçici .kdbxe dosyası silindi",
+    "shareCodeCopiedTag": "Kopyalandı",
+    "shareNextStep": "İleri",
+    "sharePrevStep": "Kopyalamak için Geri Dön",
+    "shareConfirmSendBtn": "Kopyalandı, Onayla ve Gönder",
+    "shareConfirmCopyTitle": "Çıkarma kodunu kopyaladığınızı onaylıyor musunuz?",
+    "shareConfirmCopyDesc": "Alıcının gelen .kdbxe anahtar dosyasının kilidini açabilmesi için bu çıkarma kodunu ona mutlaka göndermelisiniz! Yerel olarak kaydedilmez.",
+    "shareConfirmStatusCopied": "✓ Kopyalama algılandı. Göndermeye hazır.",
+    "shareConfirmStatusUncopied": "⚠ Henüz Kopyala’ya tıklamadınız! Göndermeden önce geri dönüp kopyalayın."
   },
   "dialog": {
     "cancel": "İptal",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "Süre",
     "resumeSetupTitle": "Paylaşımı Sürdür ve Parola Ayarla",
     "editDurationTitle": "Otomatik Kapanma Süresini Düzenle",
-    "durationUpdated": "Süre güncellendi"
+    "durationUpdated": "Süre güncellendi",
+    "defaultKdbxAreaLabel": "⭐ Varsayılan Anahtar Alanı: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ Varsayılan Anahtar Klasörü: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "Çalışma alanını değiştir",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "6 haneli kod",
     "sasInputInvalidWarn": "Geçerli 6 haneli güvenlik kodu girin",
     "errSasMismatch": "Güvenlik kodu hatalı. {remaining} deneme kaldı.",
-    "errSasLockout": "5 hatalı deneme sonrası aktarım reddedildi."
+    "errSasLockout": "5 hatalı deneme sonrası aktarım reddedildi.",
+    "hudCompletedReceiveWithDir": "Aktarım tamamlandı. Lütfen \"{dir}\" klasörünü kontrol edin ({label})"
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

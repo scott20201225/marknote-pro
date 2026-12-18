@@ -965,7 +965,9 @@
     "cancel": "Annuler",
     "ok": "OK",
     "clear": "Effacer",
-    "delete": "Supprimer"
+    "delete": "Supprimer",
+    "yes": "Oui",
+    "no": "Non"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "Clé d’extraction",
+    "extractionCodeRequired": "Veuillez saisir la clé d’extraction",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "Partager via MarkShare",
     "shareSelectedViaMarkShare": "Partager la sélection via MarkShare ({count})",
     "shareDialogTitle": "Partager des clés chiffrées via MarkShare",
-    "shareSelectedCount": "{count} entrées sélectionnées (envoi pair-à-pair chiffré de bout en bout en mémoire)",
+    "shareSelectedCount": "{count} entrée(s) sélectionnée(s) (chiffrée(s) en mémoire uniquement ; ce code est indispensable au destinataire pour déverrouiller le fichier .kdbxe)",
     "generateExtractionCode": "Générer",
-    "extractionCodePlaceholder": "Saisissez le code d’extraction",
+    "extractionCodePlaceholder": "Code fort de 8 à 16 caractères (requis pour déverrouiller le fichier .kdbxe)",
     "shareTargetDevices": "Appareils cibles",
     "shareMarkShareDisabledTip": "Activez d’abord MarkShare dans la barre latérale",
     "shareSendBtn": "Envoyer chiffré",
-    "shareSentSuccess": "Flux de clés chiffré envoyé. En attente de confirmation du destinataire.",
+    "shareSentSuccess": "Fichier de clés envoyé ! Transmettez le code au destinataire pour qu’il puisse le déverrouiller.",
     "shareImportTitle": "Importer les clés reçues (.kdbxe)",
     "shareImportFileLabel": "Paquet de clés (.kdbxe)",
     "shareImportFilePlaceholder": "Sélectionner le fichier .kdbxe reçu",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "Déverrouillé",
     "shareImportLockedTag": "Mot de passe requis",
     "shareImportSuccess": "{count} entrée(s) importée(s)",
-    "incomingMemoryStreamTip": "Flux de clés chiffré en mémoire (aucun fichier .kdbxe écrit sur le disque)",
-    "shareStreamImportTitle": "Importer le flux de clés chiffré"
+    "incomingMemoryStreamTip": "Paquet de clés chiffré (.kdbxe) : chiffré en mémoire à l’envoi et enregistré en tant que fichier .kdbxe.",
+    "shareStreamImportTitle": "Importer le flux de clés chiffré",
+    "incomingSaveDirHint": "Enregistré dans le dossier Kdbxes par défaut ; l’import KDBX l’ouvrira en priorité.",
+    "importSuccessTitle": "Clés importées",
+    "deleteTempKdbxeConfirm": "Les clés ont été importées. Supprimer le fichier temporaire KDBXE ({name}) ?",
+    "tempKdbxeDeleted": "Fichier temporaire .kdbxe supprimé",
+    "shareCodeCopiedTag": "Copié",
+    "shareNextStep": "Suivant",
+    "sharePrevStep": "Retour pour copier",
+    "shareConfirmSendBtn": "Copié, confirmer et envoyer",
+    "shareConfirmCopyTitle": "Confirmez-vous avoir copié le code d’extraction ?",
+    "shareConfirmCopyDesc": "Vous devez envoyer ce code au destinataire afin qu’il puisse déverrouiller le fichier .kdbxe reçu ! Il n’est pas enregistré localement.",
+    "shareConfirmStatusCopied": "✓ Copie détectée. Vous pouvez envoyer.",
+    "shareConfirmStatusUncopied": "⚠ Vous n’avez pas encore cliqué sur Copier ! Revenez en arrière pour le copier."
   },
   "dialog": {
     "cancel": "Annuler",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "Durée",
     "resumeSetupTitle": "Reprendre et définir le mot de passe",
     "editDurationTitle": "Modifier la durée de fermeture",
-    "durationUpdated": "Durée mise à jour"
+    "durationUpdated": "Durée mise à jour",
+    "defaultKdbxAreaLabel": "⭐ Zone de clés par défaut : [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ Dossier de clés par défaut : Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "Changer d'espace de travail",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "Code à 6 chiffres",
     "sasInputInvalidWarn": "Veuillez saisir un code valide à 6 chiffres",
     "errSasMismatch": "Code incorrect. {remaining} tentatives restantes.",
-    "errSasLockout": "Transfert refusé après 5 échecs."
+    "errSasLockout": "Transfert refusé après 5 échecs.",
+    "hudCompletedReceiveWithDir": "Transfert terminé. Veuillez vérifier « {dir} » ({label})"
   },
   "titleBar": {
     "untitledHeading": "Sans titre",

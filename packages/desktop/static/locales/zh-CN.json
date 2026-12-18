@@ -534,7 +534,9 @@
     "editDurationShort": "时长",
     "resumeSetupTitle": "恢复分享与设置密码",
     "editDurationTitle": "修改自动关闭时间",
-    "durationUpdated": "自动关闭时间已更新"
+    "durationUpdated": "自动关闭时间已更新",
+    "defaultKdbxAreaLabel": "⭐ 默认密钥分区: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ 默认密钥目录: Dump/Kdbxes"
   },
   "commandPalette": {
     "placeholder": "输入要执行的命令",
@@ -1187,7 +1189,9 @@
     "cancel": "取消",
     "ok": "确定",
     "clear": "清空",
-    "delete": "删除"
+    "delete": "删除",
+    "yes": "是",
+    "no": "否"
   },
   "kdbx": {
     "addAttachment": "添加附件",
@@ -1222,8 +1226,8 @@
     "emptyRecycleBin": "清空回收站",
     "emptyRecycleBinConfirm": "回收站内的所有条目将被彻底删除，无法恢复。是否继续？",
     "enterPassword": "输入密码以解锁此密码库",
-    "extractionCode": "提取码",
-    "extractionCodeRequired": "请输入提取码",
+    "extractionCode": "提取密钥",
+    "extractionCodeRequired": "请输入提取密钥",
     "discardChangesConfirm": "放弃未保存的编辑内容吗？",
     "downloadAttachment": "下载附件",
     "edit": "编辑",
@@ -1361,13 +1365,13 @@
     "shareViaMarkShare": "通过 MarkShare 分享密钥",
     "shareSelectedViaMarkShare": "通过 MarkShare 分享所选 ({count})",
     "shareDialogTitle": "通过 MarkShare 加密分享密钥",
-    "shareSelectedCount": "已选择 {count} 条密钥条目（将通过端到端加密纯内存流点对点发送）",
+    "shareSelectedCount": "已选择 {count} 条密钥条目（内存中加密，不落盘，通过 MarkShare 发送；提取密钥需发送给对方才能提取密钥文件）",
     "generateExtractionCode": "随机生成",
-    "extractionCodePlaceholder": "请输入符合密码规则的提取码（接收方导入需输入）",
+    "extractionCodePlaceholder": "默认已生成 16 位最强提取密钥（需发送给对方才能提取密钥文件）",
     "shareTargetDevices": "选择接收设备",
     "shareMarkShareDisabledTip": "请先在左侧边栏开启 MarkShare 服务",
     "shareSendBtn": "加密发送",
-    "shareSentSuccess": "加密密钥流已发送，等待对方确认接收即可导入",
+    "shareSentSuccess": "加密密钥文件已发送！请务必将提取密钥发送给对方才能提取密钥文件",
     "shareImportTitle": "导入收到的密钥 (.kdbxe)",
     "shareImportFileLabel": "密钥包文件 (.kdbxe)",
     "shareImportFilePlaceholder": "请选择收到的 .kdbxe 密钥包文件",
@@ -1381,8 +1385,20 @@
     "shareImportUnlockedTag": "已解锁",
     "shareImportLockedTag": "需主密码",
     "shareImportSuccess": "成功导入 {count} 条密钥",
-    "incomingMemoryStreamTip": "纯内存加密密钥传输（不落地任何 .kdbxe 文件，确认后即可选择目标密码库导入）",
-    "shareStreamImportTitle": "提取加密密钥数据流"
+    "incomingMemoryStreamTip": "收到加密密钥文件 (.kdbxe)：发送方纯内存加密传输，接收后将保存为 .kdbxe 文件，导入时需输入提取密钥",
+    "shareStreamImportTitle": "提取加密密钥数据流",
+    "incomingSaveDirHint": "默认保存在 Kdbxes 目录，打开 KDBX 导入密钥时将优先定位此目录",
+    "importSuccessTitle": "密钥已经导入",
+    "deleteTempKdbxeConfirm": "密钥已经导入，KDBXE 临时文件（{name}）是否删除？",
+    "tempKdbxeDeleted": "已删除临时 .kdbxe 文件",
+    "shareCodeCopiedTag": "已复制",
+    "shareNextStep": "下一步",
+    "sharePrevStep": "返回上一步",
+    "shareConfirmSendBtn": "已复制，确认发送",
+    "shareConfirmCopyTitle": "请确认是否已复制提取密钥？",
+    "shareConfirmCopyDesc": "提取密钥必须发送给对方才能提取密钥文件！该提取密钥不会在本地任何地方保存，发送完成后窗口将关闭；如未复制请返回上一步点击复制。",
+    "shareConfirmStatusCopied": "✓ 已检测到复制操作，请记得将提取密钥发送给对方。",
+    "shareConfirmStatusUncopied": "⚠ 尚未点击复制按钮！提取密钥需发给对方才能提取密钥文件，请先点击「返回上一步」复制。"
   },
   "dialog": {
     "cancel": "取消",
@@ -2430,7 +2446,8 @@
     "sasInputPlaceholder": "输入 6 位数字确认码",
     "sasInputInvalidWarn": "请输入有效的 6 位数字安全确认码",
     "errSasMismatch": "安全确认码错误，还剩 {remaining} 次尝试机会",
-    "errSasLockout": "安全确认码连续错误 5 次，本次传输已拒绝"
+    "errSasLockout": "安全确认码连续错误 5 次，本次传输已拒绝",
+    "hudCompletedReceiveWithDir": "已传输完成，请到「{dir}」查看（{label}）"
   },
   "titleBar": {
     "untitledHeading": "无标题",

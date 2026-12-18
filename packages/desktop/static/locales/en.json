@@ -534,7 +534,9 @@
     "editDurationShort": "Timer",
     "resumeSetupTitle": "Resume Share & Set Password",
     "editDurationTitle": "Edit Auto-Close Duration",
-    "durationUpdated": "Auto-close duration updated"
+    "durationUpdated": "Auto-close duration updated",
+    "defaultKdbxAreaLabel": "⭐ Default Key Area: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ Default Key Folder: Dump/Kdbxes"
   },
   "commandPalette": {
     "placeholder": "Type a command to execute",
@@ -1187,7 +1189,9 @@
     "cancel": "Cancel",
     "ok": "OK",
     "clear": "Clear",
-    "delete": "Delete"
+    "delete": "Delete",
+    "yes": "Yes",
+    "no": "No"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1222,8 +1226,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "Extraction Key",
+    "extractionCodeRequired": "Please enter the extraction key",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1361,13 +1365,13 @@
     "shareViaMarkShare": "Share via MarkShare",
     "shareSelectedViaMarkShare": "Share Selected via MarkShare ({count})",
     "shareDialogTitle": "Share Encrypted Keys via MarkShare",
-    "shareSelectedCount": "Selected {count} key entries (sent peer-to-peer via end-to-end encrypted memory stream)",
+    "shareSelectedCount": "{count} entry(ies) selected (encrypted in memory only; you must send the extraction key to the recipient to extract the key file)",
     "generateExtractionCode": "Generate",
-    "extractionCodePlaceholder": "Enter extraction code matching password policy",
+    "extractionCodePlaceholder": "16-char max-strength extraction key ready (send to recipient to extract key file)",
     "shareTargetDevices": "Target Devices",
     "shareMarkShareDisabledTip": "Enable MarkShare in the sidebar first",
     "shareSendBtn": "Send Encrypted",
-    "shareSentSuccess": "Encrypted key stream sent. Waiting for recipient confirmation to import.",
+    "shareSentSuccess": "Encrypted key file sent! Send the extraction key to the recipient so they can extract it.",
     "shareImportTitle": "Import Received Keys (.kdbxe)",
     "shareImportFileLabel": "Key Bundle (.kdbxe)",
     "shareImportFilePlaceholder": "Select received .kdbxe file",
@@ -1381,8 +1385,20 @@
     "shareImportUnlockedTag": "Unlocked",
     "shareImportLockedTag": "Password required",
     "shareImportSuccess": "Imported {count} key entry/entries",
-    "incomingMemoryStreamTip": "In-memory encrypted key stream (no .kdbxe file written to disk; accept to choose target vault)",
-    "shareStreamImportTitle": "Import Encrypted Key Stream"
+    "incomingMemoryStreamTip": "Encrypted key file (.kdbxe): encrypted in memory on sender; saved as a .kdbxe file here and requires the extraction key to import.",
+    "shareStreamImportTitle": "Import Encrypted Key Stream",
+    "incomingSaveDirHint": "Saved to Kdbxes folder by default; KDBX import opens this folder first.",
+    "importSuccessTitle": "Keys Imported",
+    "deleteTempKdbxeConfirm": "Keys have been imported. Delete the temporary KDBXE file ({name})?",
+    "tempKdbxeDeleted": "Temporary .kdbxe file deleted",
+    "shareCodeCopiedTag": "Copied",
+    "shareNextStep": "Next",
+    "sharePrevStep": "Back to Copy",
+    "shareConfirmSendBtn": "Copied, Confirm & Send",
+    "shareConfirmCopyTitle": "Confirm you have copied the extraction key",
+    "shareConfirmCopyDesc": "You must send this extraction key to the recipient so they can extract the key file! It is never stored locally and disappears once sent.",
+    "shareConfirmStatusCopied": "✓ Copy detected. Remember to send the extraction key to the recipient.",
+    "shareConfirmStatusUncopied": "⚠ You haven’t clicked Copy yet! The recipient needs this extraction key to extract the key file — go back and copy it first."
   },
   "dialog": {
     "cancel": "Cancel",
@@ -1853,7 +1869,8 @@
     "sasInputPlaceholder": "6-digit code",
     "sasInputInvalidWarn": "Please enter a valid 6-digit security code",
     "errSasMismatch": "Incorrect security code. {remaining} attempts remaining.",
-    "errSasLockout": "Transfer rejected after 5 failed security code attempts."
+    "errSasLockout": "Transfer rejected after 5 failed security code attempts.",
+    "hudCompletedReceiveWithDir": "Transfer completed. Check \"{dir}\" ({label})"
   },
   "titleBar": {
     "untitledHeading": "Untitled",

@@ -60,13 +60,13 @@
         </div>
       </div>
 
-      <!-- Pure in-memory encrypted key stream tip (no .kdbxe file written to disk) -->
+      <!-- Encrypted KDBXE key stream banner -->
       <div v-if="isMemoryStream" class="ms-memory-stream-tip">
         <span>🔐 {{ t('kdbx.incomingMemoryStreamTip') }}</span>
       </div>
 
-      <!-- Save Location (consistent with LAN Share extraction logic per app & workspace) -->
-      <div v-else class="ms-save-section">
+      <!-- Save Location (always shown; KDBXE key shares default to Dump/Kdbxes or GROUP_Dump/AREA_Kdbxes) -->
+      <div class="ms-save-section">
         <div class="ms-save-label">
           {{ t('lanShare.saveLocationLabel') }}
           <span v-if="targetHintText" class="ms-save-hint">
@@ -116,8 +116,8 @@
           {{ chosenDir || t('lanShare.unspecified') }}
         </div>
 
-        <!-- 目录结构策略（默认保留路径信息） -->
-        <div class="ms-conflict-row">
+        <!-- 目录结构策略（默认保留路径信息；单个 .kdbxe 密钥包无需展示目录结构切换） -->
+        <div v-if="!isMemoryStream" class="ms-conflict-row">
           <span class="ms-conflict-label">{{ t('lanShare.pathModeLabel') }}</span>
           <el-radio-group v-model="pathMode" size="small">
             <el-radio-button value="preserve">{{ t('lanShare.pathModePreserve') }}</el-radio-button>
@@ -156,7 +156,7 @@
         </el-button>
         <el-button
           type="primary"
-          :disabled="!isMemoryStream && !chosenDir"
+          :disabled="!chosenDir"
           :loading="busy"
           @click="handleAccept"
         >
@@ -282,9 +282,21 @@ const folderOptions = computed<FolderOption[]>(() => {
 
   if (isMarkNote.value) {
     const defaultAreaPath = joinPath(root, 'GROUP_Dump', 'AREA_Downloads')
+    const defaultKdbxesPath = joinPath(root, 'GROUP_Dump', 'AREA_Kdbxes')
     const defaultFoldersPath = joinPath(root, 'GROUP_Dump', 'GROUP_Folders')
 
-    if (isFolderShare.value) {
+    if (isMemoryStream.value) {
+      options.push({
+        label: t('lanShare.defaultKdbxAreaLabel'),
+        value: defaultKdbxesPath,
+        tag: t('lanShare.tagRecommended')
+      })
+      options.push({
+        label: t('lanShare.defaultAreaLabel'),
+        value: defaultAreaPath,
+        tag: t('lanShare.tagArea')
+      })
+    } else if (isFolderShare.value) {
       options.push({
         label: t('lanShare.defaultGroupFoldersLabel'),
         value: defaultFoldersPath,
@@ -323,7 +335,7 @@ const folderOptions = computed<FolderOption[]>(() => {
     }
 
     for (const area of existingAreas) {
-      if (area.path !== defaultAreaPath) {
+      if (area.path !== defaultAreaPath && (!isMemoryStream.value || area.path !== defaultKdbxesPath)) {
         options.push({
           label: `📑 ${area.display}`,
           value: area.path,
@@ -343,9 +355,21 @@ const folderOptions = computed<FolderOption[]>(() => {
     })
   } else {
     const defaultDownloadsPath = joinPath(root, 'Dump', 'Downloads')
+    const defaultKdbxesPath = joinPath(root, 'Dump', 'Kdbxes')
     const defaultFoldersPath = joinPath(root, 'Dump', 'Folders')
 
-    if (isFolderShare.value) {
+    if (isMemoryStream.value) {
+      options.push({
+        label: t('lanShare.defaultKdbxFolderLabel'),
+        value: defaultKdbxesPath,
+        tag: t('lanShare.tagRecommended')
+      })
+      options.push({
+        label: t('lanShare.defaultFolderLabel'),
+        value: defaultDownloadsPath,
+        tag: t('lanShare.tagFolder')
+      })
+    } else if (isFolderShare.value) {
       options.push({
         label: t('lanShare.defaultFoldersLabel'),
         value: defaultFoldersPath,
@@ -382,7 +406,11 @@ const folderOptions = computed<FolderOption[]>(() => {
     const existingFolders: { path: string; display: string }[] = []
     collectFolders(projectStore.projectTree as TreeFolderLike, existingFolders, root)
     for (const folder of existingFolders) {
-      if (folder.path !== defaultDownloadsPath && folder.path !== defaultFoldersPath) {
+      if (
+        folder.path !== defaultDownloadsPath &&
+        folder.path !== defaultFoldersPath &&
+        (!isMemoryStream.value || folder.path !== defaultKdbxesPath)
+      ) {
         options.push({
           label: `📁 ${folder.display}`,
           value: folder.path,
@@ -397,6 +425,7 @@ const folderOptions = computed<FolderOption[]>(() => {
 
 const targetHintText = computed(() => {
   if (!hasWorkspace.value) return ''
+  if (isMemoryStream.value) return t('kdbx.incomingSaveDirHint')
   if (pathMode.value === 'flatten') {
     return t('lanShare.pathModeFlattenTip')
   }
@@ -420,6 +449,12 @@ const conflictActionText = computed(() => {
 const initTargetSavePath = (): void => {
   const root = projectStore.projectTree?.pathname
   if (root) {
+    if (isMemoryStream.value) {
+      chosenDir.value = isMarkNote.value
+        ? joinPath(root, 'GROUP_Dump', 'AREA_Kdbxes')
+        : joinPath(root, 'Dump', 'Kdbxes')
+      return
+    }
     const useFoldersDir = isFolderShare.value && pathMode.value === 'preserve'
     if (isMarkNote.value) {
       chosenDir.value = useFoldersDir
@@ -530,12 +565,12 @@ const handleChooseDir = async (): Promise<void> => {
 }
 
 const handleAccept = async (): Promise<void> => {
-  if (!offer.value || (!isMemoryStream.value && !chosenDir.value)) return
+  if (!offer.value || !chosenDir.value) return
   busy.value = true
   try {
     await markShareStore.acceptOffer(
       offer.value.offerId,
-      isMemoryStream.value ? undefined : chosenDir.value,
+      chosenDir.value,
       false,
       projectStore.projectTree?.pathname || undefined,
       conflictStrategy.value,

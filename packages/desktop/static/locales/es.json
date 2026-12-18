@@ -965,7 +965,9 @@
     "cancel": "Cancelar",
     "ok": "Aceptar",
     "clear": "Limpiar",
-    "delete": "Eliminar"
+    "delete": "Eliminar",
+    "yes": "Sí",
+    "no": "No"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "Clave de extracción",
+    "extractionCodeRequired": "Introduce la clave de extracción",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "Compartir por MarkShare",
     "shareSelectedViaMarkShare": "Compartir selección por MarkShare ({count})",
     "shareDialogTitle": "Compartir claves cifradas por MarkShare",
-    "shareSelectedCount": "{count} entradas seleccionadas (envío cifrado de extremo a extremo en memoria)",
+    "shareSelectedCount": "{count} entradas seleccionadas (cifradas solo en memoria; el destinatario necesita este código para desbloquear el archivo .kdbxe)",
     "generateExtractionCode": "Generar",
-    "extractionCodePlaceholder": "Introduce el código de extracción",
+    "extractionCodePlaceholder": "Código seguro de 8-16 caracteres (necesario para desbloquear el archivo .kdbxe)",
     "shareTargetDevices": "Dispositivos destino",
     "shareMarkShareDisabledTip": "Activa MarkShare primero en la barra lateral",
     "shareSendBtn": "Enviar cifrado",
-    "shareSentSuccess": "Flujo de claves cifrado enviado. Esperando confirmación del destinatario.",
+    "shareSentSuccess": "¡Archivo de claves enviado! Envía el código al destinatario para que pueda desbloquear el .kdbxe.",
     "shareImportTitle": "Importar claves recibidas (.kdbxe)",
     "shareImportFileLabel": "Archivo (.kdbxe)",
     "shareImportFilePlaceholder": "Selecciona el archivo .kdbxe recibido",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "Desbloqueada",
     "shareImportLockedTag": "Requiere contraseña",
     "shareImportSuccess": "{count} entrada(s) importada(s)",
-    "incomingMemoryStreamTip": "Flujo de claves cifrado en memoria (sin crear archivos .kdbxe en disco)",
-    "shareStreamImportTitle": "Importar flujo de claves cifrado"
+    "incomingMemoryStreamTip": "Paquete de claves cifrado (.kdbxe): cifrado en memoria al enviar; se guardará como archivo .kdbxe.",
+    "shareStreamImportTitle": "Importar flujo de claves cifrado",
+    "incomingSaveDirHint": "Se guarda en la carpeta Kdbxes por defecto; la importación KDBX la abrirá primero.",
+    "importSuccessTitle": "Claves importadas",
+    "deleteTempKdbxeConfirm": "Las claves se han importado. ¿Eliminar el archivo temporal KDBXE ({name})?",
+    "tempKdbxeDeleted": "Archivo temporal .kdbxe eliminado",
+    "shareCodeCopiedTag": "Copiado",
+    "shareNextStep": "Siguiente",
+    "sharePrevStep": "Volver a copiar",
+    "shareConfirmSendBtn": "Copiado, confirmar y enviar",
+    "shareConfirmCopyTitle": "¿Confirmas que has copiado el código de extracción?",
+    "shareConfirmCopyDesc": "¡Debes enviar este código al destinatario para que pueda desbloquear el archivo .kdbxe! No se guarda localmente.",
+    "shareConfirmStatusCopied": "✓ Copia detectada. Listo para enviar.",
+    "shareConfirmStatusUncopied": "⚠ ¡Aún no has hecho clic en Copiar! Vuelve atrás para copiarlo antes de enviar."
   },
   "dialog": {
     "cancel": "Cancelar",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "Tiempo",
     "resumeSetupTitle": "Reanudar y configurar contraseña",
     "editDurationTitle": "Editar tiempo de cierre automático",
-    "durationUpdated": "Tiempo de cierre actualizado"
+    "durationUpdated": "Tiempo de cierre actualizado",
+    "defaultKdbxAreaLabel": "⭐ Área de claves predeterminada: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ Carpeta de claves predeterminada: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambiar espacio de trabajo",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "Código de 6 dígitos",
     "sasInputInvalidWarn": "Introduce un código válido de 6 dígitos",
     "errSasMismatch": "Código incorrecto. Quedan {remaining} intentos.",
-    "errSasLockout": "Transferencia rechazada tras 5 intentos fallidos."
+    "errSasLockout": "Transferencia rechazada tras 5 intentos fallidos.",
+    "hudCompletedReceiveWithDir": "Transferencia completada. Revisa \"{dir}\" ({label})"
   },
   "titleBar": {
     "untitledHeading": "Sin título",

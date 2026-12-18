@@ -965,7 +965,9 @@
     "cancel": "キャンセル",
     "ok": "OK",
     "clear": "クリア",
-    "delete": "削除"
+    "delete": "削除",
+    "yes": "はい",
+    "no": "いいえ"
   },
   "kdbx": {
     "addAttachment": "添付ファイルを追加",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "ゴミ箱を空にする",
     "emptyRecycleBinConfirm": "ゴミ箱内のすべての項目は完全に削除され、復元できません。続行しますか？",
     "enterPassword": "この保管庫をロック解除するパスワードを入力",
-    "extractionCode": "抽出コード",
-    "extractionCodeRequired": "抽出コードを入力してください",
+    "extractionCode": "抽出キー",
+    "extractionCodeRequired": "抽出キーを入力してください",
     "discardChangesConfirm": "未保存の変更を破棄しますか？",
     "downloadAttachment": "添付ファイルをダウンロード",
     "edit": "編集",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "MarkShare で共有",
     "shareSelectedViaMarkShare": "選択項目を MarkShare で共有 ({count})",
     "shareDialogTitle": "MarkShare で暗号化キーを共有",
-    "shareSelectedCount": "{count} 件のエントリを選択（エンドツーエンド暗号化メモリストリームでP2P送信）",
+    "shareSelectedCount": "{count} 件の鍵を選択中（メモリ内暗号化・一時ファイルなし。受信者が .kdbxe を復号するためにこの抽出コードが必要です）",
     "generateExtractionCode": "自動生成",
-    "extractionCodePlaceholder": "パスワード規則を満たす抽出コードを入力",
+    "extractionCodePlaceholder": "8〜16文字の強力な抽出コード（.kdbxe ファイルのロック解除に必須）",
     "shareTargetDevices": "送信先デバイス",
     "shareMarkShareDisabledTip": "先にサイドバーで MarkShare を有効にしてください",
     "shareSendBtn": "暗号化して送信",
-    "shareSentSuccess": "暗号化キーストリームを送信しました。受信側の確認後そのままインポートできます。",
+    "shareSentSuccess": "暗号化鍵ファイルを送信しました！.kdbxe のロック解除のため、必ず受信者に抽出コードをお伝えください。",
     "shareImportTitle": "受信したキーをインポート (.kdbxe)",
     "shareImportFileLabel": "キーファイル (.kdbxe)",
     "shareImportFilePlaceholder": "受信した .kdbxe ファイルを選択",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "ロック解除済み",
     "shareImportLockedTag": "パスワード必要",
     "shareImportSuccess": "{count} 件のキーをインポートしました",
-    "incomingMemoryStreamTip": "メモリ内暗号化キー転送（ディスクに .kdbxe ファイルは一切作成されません）",
-    "shareStreamImportTitle": "暗号化キーストリームの取り込み"
+    "incomingMemoryStreamTip": "暗号化鍵パッケージ (.kdbxe)：送信側でメモリ内暗号化され、受信後は .kdbxe ファイルとして保存されます。",
+    "shareStreamImportTitle": "暗号化キーストリームの取り込み",
+    "incomingSaveDirHint": "既定で Kdbxes フォルダーに保存され、KDBX インポート時に優先して開きます",
+    "importSuccessTitle": "鍵のインポート完了",
+    "deleteTempKdbxeConfirm": "鍵をインポートしました。一時 KDBXE ファイル（{name}）を削除しますか？",
+    "tempKdbxeDeleted": "一時 .kdbxe ファイルを削除しました",
+    "shareCodeCopiedTag": "コピー済み",
+    "shareNextStep": "次へ",
+    "sharePrevStep": "戻ってコピー",
+    "shareConfirmSendBtn": "コピー済み・送信する",
+    "shareConfirmCopyTitle": "抽出コードをコピーしましたか？",
+    "shareConfirmCopyDesc": "受信者が受け取った .kdbxe ファイルをロック解除するには、この抽出コードを必ず共有する必要があります！ローカルには一切保存されません。",
+    "shareConfirmStatusCopied": "✓ コピーを確認しました。送信できます。",
+    "shareConfirmStatusUncopied": "⚠ まだコピーボタンが押されていません！前の画面に戻ってコピーしてください。"
   },
   "dialog": {
     "cancel": "キャンセル",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "期限",
     "resumeSetupTitle": "共有の再開とパスワード設定",
     "editDurationTitle": "自動終了時間を変更",
-    "durationUpdated": "自動終了時間を更新しました"
+    "durationUpdated": "自動終了時間を更新しました",
+    "defaultKdbxAreaLabel": "⭐ 既定の鍵エリア: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ 既定の鍵フォルダー: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "ワークスペースを切り替え",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "6 桁の確認コード",
     "sasInputInvalidWarn": "有効な 6 桁の数字確認コードを入力してください",
     "errSasMismatch": "確認コードが正しくありません（残り {remaining} 回）",
-    "errSasLockout": "確認コードの入力に 5 回失敗したため転送を拒否しました"
+    "errSasLockout": "確認コードの入力に 5 回失敗したため転送を拒否しました",
+    "hudCompletedReceiveWithDir": "転送が完了しました。「{dir}」を確認してください（{label}）"
   },
   "titleBar": {
     "untitledHeading": "無題",

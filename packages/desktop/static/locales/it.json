@@ -965,7 +965,9 @@
     "cancel": "Annulla",
     "ok": "OK",
     "clear": "Cancella",
-    "delete": "Elimina"
+    "delete": "Elimina",
+    "yes": "Sì",
+    "no": "No"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "Chiave di estrazione",
+    "extractionCodeRequired": "Inserisci la chiave di estrazione",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "Condividi tramite MarkShare",
     "shareSelectedViaMarkShare": "Condividi selezione tramite MarkShare ({count})",
     "shareDialogTitle": "Condividi chiavi cifrate tramite MarkShare",
-    "shareSelectedCount": "{count} voci selezionate (invio peer-to-peer crittografato end-to-end in memoria)",
+    "shareSelectedCount": "{count} voci selezionate (cifrate solo in memoria; il destinatario necessita del codice per sbloccare il file .kdbxe)",
     "generateExtractionCode": "Genera",
-    "extractionCodePlaceholder": "Inserisci il codice di estrazione",
+    "extractionCodePlaceholder": "Codice sicuro da 8-16 caratteri (necessario per sbloccare il file .kdbxe)",
     "shareTargetDevices": "Dispositivi destinatari",
     "shareMarkShareDisabledTip": "Attiva prima MarkShare nella barra laterale",
     "shareSendBtn": "Invia cifrato",
-    "shareSentSuccess": "Flusso di chiavi crittografato inviato. In attesa di conferma del destinatario.",
+    "shareSentSuccess": "File chiavi inviato! Condividi il codice con il destinatario per sbloccarlo.",
     "shareImportTitle": "Importa chiavi ricevute (.kdbxe)",
     "shareImportFileLabel": "File chiavi (.kdbxe)",
     "shareImportFilePlaceholder": "Seleziona file .kdbxe ricevuto",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "Sbloccato",
     "shareImportLockedTag": "Password richiesta",
     "shareImportSuccess": "{count} voce/i importate",
-    "incomingMemoryStreamTip": "Flusso di chiavi crittografato in memoria (nessun file .kdbxe scritto su disco)",
-    "shareStreamImportTitle": "Importa flusso di chiavi crittografato"
+    "incomingMemoryStreamTip": "Pacchetto chiavi cifrato (.kdbxe): cifrato in memoria dal mittente e salvato qui come file .kdbxe.",
+    "shareStreamImportTitle": "Importa flusso di chiavi crittografato",
+    "incomingSaveDirHint": "Salvato nella cartella Kdbxes per impostazione predefinita; l’importazione KDBX la aprirà per prima.",
+    "importSuccessTitle": "Chiavi importate",
+    "deleteTempKdbxeConfirm": "Chiavi importate. Eliminare il file temporaneo KDBXE ({name})?",
+    "tempKdbxeDeleted": "File temporaneo .kdbxe eliminato",
+    "shareCodeCopiedTag": "Copiato",
+    "shareNextStep": "Avanti",
+    "sharePrevStep": "Torna per copiare",
+    "shareConfirmSendBtn": "Copiato, conferma e invia",
+    "shareConfirmCopyTitle": "Confermi di aver copiato il codice di estrazione?",
+    "shareConfirmCopyDesc": "Devi inviare questo codice al destinatario affinché possa sbloccare il file .kdbxe ricevuto! Non viene salvato localmente.",
+    "shareConfirmStatusCopied": "✓ Copia rilevata. Pronto per l’invio.",
+    "shareConfirmStatusUncopied": "⚠ Non hai ancora cliccato su Copia! Torna indietro per copiarlo prima di inviare."
   },
   "dialog": {
     "cancel": "Cancel",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "Durata",
     "resumeSetupTitle": "Riprendi e imposta password",
     "editDurationTitle": "Modifica durata chiusura automatica",
-    "durationUpdated": "Durata aggiornata"
+    "durationUpdated": "Durata aggiornata",
+    "defaultKdbxAreaLabel": "⭐ Area chiavi predefinita: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ Cartella chiavi predefinita: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambia area di lavoro",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "Codice a 6 cifre",
     "sasInputInvalidWarn": "Inserisci un codice valido a 6 cifre",
     "errSasMismatch": "Codice errato. {remaining} tentativi rimasti.",
-    "errSasLockout": "Trasferimento rifiutato dopo 5 tentativi errati."
+    "errSasLockout": "Trasferimento rifiutato dopo 5 tentativi errati.",
+    "hudCompletedReceiveWithDir": "Trasferimento completato. Controlla \"{dir}\" ({label})"
   },
   "titleBar": {
     "untitledHeading": "Senza titolo",

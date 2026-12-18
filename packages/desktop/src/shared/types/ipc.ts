@@ -270,7 +270,8 @@ export interface IpcInvokeChannels {
   'mt::kdbx::read-attachment': { args: [pathname: string, entryId: string, name: string]; ret: ArrayBuffer }
   'mt::kdbx::preview-attachment': { args: [pathname: string, entryId: string, name: string]; ret: string }
   'mt::kdbx::export-entries': { args: [pathname: string, entryIds: string[], extractionCode: string]; ret: boolean }
-  'mt::kdbx::select-import-file': { args: []; ret: string | null }
+  'mt::kdbx::select-import-file': { args: [workspaceRoot?: string]; ret: string | null }
+  'mt::kdbx::delete-import-file': { args: [importFilePath: string]; ret: boolean }
   'mt::kdbx::import-entries': { args: [pathname: string, groupId: string, importFilePath: string, extractionCode: string]; ret: KdbxVaultSnapshot }
   'mt::kdbx::share-entries-via-markshare': { args: [req: KdbxShareViaMarkShareRequest]; ret: MarkShareOffer[] }
   'mt::kdbx::list-unlocked-vaults': { args: []; ret: KdbxUnlockedVaultInfo[] }

@@ -4,6 +4,7 @@ import os from 'os'
 import path from 'path'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Consts, Kdbx, KdbxCredentials, ProtectedValue } from 'kdbxweb'
+import { dialog } from 'electron'
 
 const registeredHandlers = new Map<string, (...args: any[]) => Promise<any>>()
 const sentMessages: Array<{ channel: string; payload: any }> = []
@@ -186,13 +187,15 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
       }
     ])
 
-    let receivedOfferId = ''
+    const expectedKdbxesDir = path.join(tempDir, 'GROUP_Dump', 'AREA_Kdbxes')
+    let savedKdbxePath = ''
     const endedPromise = new Promise<void>((resolve) => {
       manager.on('session-ended', (offer) => {
         if (offer.direction === 'receive' && offer.state === 'completed') {
-          receivedOfferId = offer.offerId
           expect(offer.payloadKind).toBe('kdbx-stream')
-          expect(offer.savedPaths).toBeUndefined()
+          expect(offer.saveDir).toBe(expectedKdbxesDir)
+          expect(offer.savedPaths).toHaveLength(1)
+          savedKdbxePath = offer.savedPaths![0]!
           resolve()
         }
       })
@@ -203,48 +206,74 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
       })
     })
 
-    const streamBuf = await createKdbxMemoryStreamBuffer([entry], async (source, targetVault, targetGroup) => {
-      const created = targetVault.createEntry(targetGroup)
-      created.fields.set('Title', source.fields.get('Title')!)
-      created.fields.set('UserName', source.fields.get('UserName')!)
-      created.fields.set('Password', ProtectedValue.fromString('DbPass!999'))
-      for (const [name, bin] of source.binaries.entries()) {
-        const raw = bin && 'value' in bin ? (bin as any).value : null
-        if (raw) created.binaries.set(name, await targetVault.createBinary(raw))
+    // Sender encrypts via extraction code strictly in memory — zero .kdbxe file created on sender
+    const srcVaultPath = path.join(tempDir, 'source.kdbx')
+    await registeredHandlers.get('mt::kdbx::create')!(fakeEvent, srcVaultPath, validMasterPwd)
+    const srcCreatedEntry = await registeredHandlers.get('mt::kdbx::create-entry')!(fakeEvent, srcVaultPath, {
+      groupId: (await registeredHandlers.get('mt::kdbx::snapshot')!(fakeEvent, srcVaultPath)).groups[0].id,
+      title: 'Prod DB',
+      username: 'dbadmin',
+      fields: [{ key: 'Password', value: 'DbPass!999', protected: true }],
+      attachments: {
+        add: [{ name: 'key.pem', data: new Uint8Array([1, 2, 3, 4]).buffer }],
+        remove: []
       }
     })
-    const parsedStream = await loadKdbxMemoryStreamBuffer(streamBuf)
-    expect(parsedStream.entries).toHaveLength(1)
-    expect(parsedStream.entries[0].binaries.has('key.pem')).toBe(true)
+    const srcEntryId = srcCreatedEntry.id
 
-    const sentOffer = await manager.sendMemoryStreamToDevice(loopbackPeerKey, {
-      label: 'vault (1)',
-      streamName: 'vault-keys-stream',
-      buffer: streamBuf
+    const sentOffers = await registeredHandlers.get('mt::kdbx::share-entries-via-markshare')!(fakeEvent, {
+      pathname: srcVaultPath,
+      entryIds: [srcEntryId],
+      extractionCode: validExtractCode,
+      peerKeys: [loopbackPeerKey]
     })
+    const sentOffer = sentOffers[0]!
     expect(sentOffer.payloadKind).toBe('kdbx-stream')
     expect(sentOffer.sourcePaths).toBeUndefined()
     expect(sentOffer.sasCode).toBeUndefined()
 
+    // Confirm sender created ZERO .kdbxe or .part files in tempDir before receiver accepts
+    const filesBeforeAccept = await fsPromises.readdir(tempDir)
+    expect(filesBeforeAccept.some((f) => f.endsWith('.kdbxe') || f.endsWith('.part'))).toBe(false)
+
+    // Receiver accepts without SAS code; with workspaceRoot it defaults to GROUP_Dump/AREA_Kdbxes
     const incomingOfferId = await incomingOfferIdPromise
     await manager.acceptIncomingOffer({
-      offerId: incomingOfferId
+      offerId: incomingOfferId,
+      workspaceRoot: tempDir
     })
 
     await endedPromise
 
-    // Confirm zero .kdbxe or .part files exist in tempDir
-    const filesInTemp = await fsPromises.readdir(tempDir)
-    expect(filesInTemp.some((f) => f.endsWith('.kdbxe') || f.endsWith('.part'))).toBe(false)
+    expect(path.dirname(savedKdbxePath)).toBe(expectedKdbxesDir)
+    expect(savedKdbxePath.endsWith('-keys.kdbxe')).toBe(true)
+    const rawSavedBytes = await fsPromises.readFile(savedKdbxePath)
+    expect(rawSavedBytes.includes(Buffer.from('DbPass!999'))).toBe(false)
 
-    // Corrupted stream fails without deleting valid stream; valid stream imports with zero password prompt
+    // Select-import-file prefers GROUP_Dump/AREA_Kdbxes when workspaceRoot is provided
+    vi.mocked(dialog.showOpenDialog).mockResolvedValueOnce({ canceled: true, filePaths: [] } as any)
+    await registeredHandlers.get('mt::kdbx::select-import-file')!(fakeEvent, tempDir)
+    expect(vi.mocked(dialog.showOpenDialog)).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ defaultPath: expectedKdbxesDir })
+    )
+
+    // Importing saved .kdbxe rejects wrong extraction code and succeeds with valid code
+    await expect(
+      registeredHandlers.get('mt::kdbx::import-entries-to-vault')!(fakeEvent, {
+        importFilePath: savedKdbxePath,
+        extractionCode: 'WrongCode!123',
+        targetVaultPath
+      })
+    ).rejects.toThrow('提取码错误')
+
     const imported = await registeredHandlers.get('mt::kdbx::import-entries-to-vault')!(fakeEvent, {
-      streamOfferId: receivedOfferId,
+      importFilePath: savedKdbxePath,
+      extractionCode: validExtractCode,
       targetVaultPath
     })
     expect(imported.importedCount).toBe(1)
     expect(imported.snapshot.entries.some((e: any) => e.title === 'Prod DB')).toBe(true)
-    expect(manager.getKdbxMemoryStream(receivedOfferId)).toBeNull()
 
     const detail = await registeredHandlers.get('mt::kdbx::entry')!(
       fakeEvent,
@@ -254,6 +283,12 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     expect(detail.attachments.some((a: any) => a.name === 'key.pem')).toBe(true)
     expect(sentMessages.some((m) => m.channel === 'mt::kdbx::vault-updated')).toBe(true)
 
+    // Optional post-import deletion handler only deletes valid .kdbxe files
+    await expect(registeredHandlers.get('mt::kdbx::delete-import-file')!(fakeEvent, targetVaultPath)).rejects.toThrow()
+    expect(await registeredHandlers.get('mt::kdbx::delete-import-file')!(fakeEvent, savedKdbxePath)).toBe(true)
+    await expect(fsPromises.stat(savedKdbxePath)).rejects.toThrow()
+
+    await registeredHandlers.get('mt::kdbx::lock')!(fakeEvent, srcVaultPath)
     await registeredHandlers.get('mt::kdbx::lock')!(fakeEvent, targetVaultPath)
   })
 })

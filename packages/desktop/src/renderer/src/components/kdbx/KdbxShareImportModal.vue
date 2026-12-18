@@ -93,12 +93,14 @@
 
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
-import { ElMessage } from 'element-plus'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
+import { useProjectStore } from '@/store/project'
 import type { KdbxGroupSummary, KdbxUnlockedVaultInfo } from '@shared/types/kdbx'
 
 const { t } = useI18n()
+const projectStore = useProjectStore()
 const visible = ref(false)
 const streamOfferId = ref('')
 const streamLabel = ref('')
@@ -203,7 +205,10 @@ const openModal = async (rawPayload?: unknown) => {
 }
 
 const browseImportFile = async () => {
-  const picked = await window.electron.ipcRenderer.invoke('mt::kdbx::select-import-file')
+  const picked = await window.electron.ipcRenderer.invoke(
+    'mt::kdbx::select-import-file',
+    projectStore.projectTree?.pathname || undefined
+  )
   if (picked) {
     streamOfferId.value = ''
     importFilePath.value = picked
@@ -221,6 +226,7 @@ const browseTargetVault = async () => {
 const submitImport = async () => {
   if (!canSubmit.value || submitting.value) return
   submitting.value = true
+  const importedFilePath = !streamOfferId.value ? importFilePath.value : ''
   try {
     const res = await window.electron.ipcRenderer.invoke('mt::kdbx::import-entries-to-vault', {
       streamOfferId: streamOfferId.value || undefined,
@@ -232,6 +238,24 @@ const submitImport = async () => {
     })
     visible.value = false
     ElMessage.success(t('kdbx.shareImportSuccess', { count: res.importedCount }))
+    if (importedFilePath) {
+      const baseName = importedFilePath.split(/[/\\]/).pop() || importedFilePath
+      try {
+        await ElMessageBox.confirm(
+          t('kdbx.deleteTempKdbxeConfirm', { name: baseName }),
+          t('kdbx.importSuccessTitle'),
+          {
+            confirmButtonText: t('common.yes'),
+            cancelButtonText: t('common.no'),
+            type: 'success'
+          }
+        )
+        await window.electron.ipcRenderer.invoke('mt::kdbx::delete-import-file', importedFilePath)
+        ElMessage.success(t('kdbx.tempKdbxeDeleted'))
+      } catch {
+        // User kept the .kdbxe file
+      }
+    }
   } catch (err) {
     ElMessage.error(err instanceof Error ? err.message : String(err))
   } finally {

@@ -1,5 +1,6 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
+import { ElMessage } from 'element-plus'
 import type {
   MarkShareConfigState,
   MarkShareConflictPreview,
@@ -10,7 +11,6 @@ import type {
   MarkSharePathMode
 } from '@shared/types/markShare'
 import { t } from '../i18n'
-import bus from '@/bus'
 
 export interface MarkShareDragPayload {
   paths: string[]
@@ -91,12 +91,12 @@ export const useMarkShareStore = defineStore('markShare', () => {
     })
     ipc.on('mt::mark-share:session-ended', (_event, payload: unknown) => {
       const rec = payload as MarkShareOffer | null
-      if (rec?.direction === 'receive' && rec.state === 'completed' && rec.payloadKind === 'kdbx-stream') {
-        bus.emit('KDBX::open-share-import', {
-          streamOfferId: rec.offerId,
-          label: rec.rootLabel,
-          peerName: rec.peerDevice?.deviceName
-        })
+      if (rec?.direction === 'receive' && rec.state === 'completed' && rec.saveDir) {
+        const msg = t('markShare.hudCompletedReceiveWithDir', { label: rec.rootLabel, dir: rec.saveDir })
+        showNotice('success', msg)
+        if (rec.payloadKind === 'kdbx-stream') {
+          ElMessage.success({ message: msg, duration: 6000 })
+        }
       }
     })
 

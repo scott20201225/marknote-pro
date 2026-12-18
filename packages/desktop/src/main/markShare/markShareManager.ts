@@ -1074,35 +1074,15 @@ export class MarkShareManager extends EventEmitter {
       throw new Error(t('markShare.errOfferAlreadyHandled'))
     }
 
-    if (session.isMemoryStream) {
-      this.clearConfirmTimer(session)
-      session.targetRelPathByFileId.clear()
-      session.skippedFileIds.clear()
-      session.skipMkdir = true
-      for (const item of session.offer.items) {
-        if (!item.isDirectory) {
-          session.targetRelPathByFileId.set(item.fileId, item.name)
-        }
-      }
-      const token = crypto.randomBytes(32).toString('hex')
-      session.sessionToken = token
-      session.offer.saveDir = undefined
-      session.offer.savedRootPath = undefined
-      session.offer.state = 'transferring'
-      session.offer.expiresAt = 0
-
-      this.pushSseEvent(session, 'accept', {
-        sessionToken: token,
-        skippedFileIds: [],
-        skipMkdir: true
-      })
-      this.emit('sessions-updated', this.getActiveOffers())
-      return this.sanitizeIncomingOfferForUi(session.offer)
-    }
-
-    const chosenDir = request.saveDir?.trim()
-      ? path.resolve(request.saveDir.trim())
-      : this.config.defaultSaveDir
+    const trimmedDir = request.saveDir?.trim()
+    const trimmedRoot = request.workspaceRoot?.trim()
+    const chosenDir = trimmedDir
+      ? path.resolve(trimmedDir)
+      : session.offer.payloadKind === 'kdbx-stream' && trimmedRoot
+        ? this.appType === 'marknotepro'
+          ? path.join(path.resolve(trimmedRoot), 'GROUP_Dump', 'AREA_Kdbxes')
+          : path.join(path.resolve(trimmedRoot), 'Dump', 'Kdbxes')
+        : this.config.defaultSaveDir
 
     await fsPromises.mkdir(chosenDir, { recursive: true })
 
@@ -1899,7 +1879,7 @@ export class MarkShareManager extends EventEmitter {
       expiresAt,
       transferredBytes: 0,
       transferredFiles: 0,
-      saveDir: payloadKind === 'kdbx-stream' ? undefined : this.config.defaultSaveDir
+      saveDir: this.config.defaultSaveDir
     }
 
     const session: ReceiverOfferSession = {
@@ -1912,11 +1892,11 @@ export class MarkShareManager extends EventEmitter {
       sseKeepaliveTimer: null,
       targetRelPathByFileId: new Map(),
       skippedFileIds: new Set(),
-      skipMkdir: payloadKind === 'kdbx-stream',
+      skipMkdir: false,
       activePartFiles: new Set(),
       activeWriteStreams: new Set(),
       receivedFileShas: new Map(),
-      isMemoryStream: payloadKind === 'kdbx-stream',
+      isMemoryStream: false,
       memoryChunksByFileId: new Map(),
       receivedMemoryBuffer: null,
       sasFailedAttempts: 0,

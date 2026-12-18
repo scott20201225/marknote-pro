@@ -498,7 +498,9 @@ export class MarkShareHudOverlay {
         'success',
         offer.direction === 'send'
           ? t('markShare.hudCompletedSend', { label: offer.rootLabel, peer: peerName })
-          : t('markShare.hudCompletedReceive', { label: offer.rootLabel })
+          : offer.saveDir
+            ? t('markShare.hudCompletedReceiveWithDir', { label: offer.rootLabel, dir: offer.saveDir })
+            : t('markShare.hudCompletedReceive', { label: offer.rootLabel })
       )
     } else if (offer.state === 'rejected') {
       if (offer.direction === 'send') {

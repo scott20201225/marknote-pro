@@ -276,8 +276,27 @@
     <QrScanDialog ref="qrScanDialogRef" @select="onQrCodeSelected" />
     <BatchImportTotpDialog ref="batchImportDialogRef" @import="onBatchImport" />
     <el-dialog v-model="shareDialogVisible" :title="t('kdbx.shareDialogTitle')" width="460px" append-to-body destroy-on-close class="kdbx-dialog">
-      <div class="kdbx-share-dialog">
+      <div v-if="shareDialogStep === 1" class="kdbx-share-dialog">
         <div class="kdbx-share-summary">{{ t('kdbx.shareSelectedCount', { count: shareEntryIds.length }) }}</div>
+        <div class="kdbx-share-field">
+          <div class="kdbx-share-label-row">
+            <label>{{ t('kdbx.extractionCode') }}</label>
+            <span v-if="shareCodeCopied" class="kdbx-share-copied-badge">✓ {{ t('kdbx.shareCodeCopiedTag') }}</span>
+          </div>
+          <div class="kdbx-share-code-row">
+            <el-input
+              v-model="shareExtractionCode"
+              type="text"
+              :placeholder="t('kdbx.extractionCodePlaceholder')"
+              autocomplete="off"
+            />
+            <el-button @click="generateShareExtractionCode">{{ t('kdbx.generateExtractionCode') }}</el-button>
+            <el-button :type="shareCodeCopied ? 'success' : 'default'" :disabled="!shareExtractionCode" @click="copyShareExtractionCode">
+              {{ shareCodeCopied ? t('kdbx.copied') : t('kdbx.copy') }}
+            </el-button>
+          </div>
+          <div class="kdbx-share-rule" :class="{ error: shareExtractionCode && !isKdbxPasswordValid(shareExtractionCode) }">{{ t('kdbx.passwordRule') }}</div>
+        </div>
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
             <label>{{ t('kdbx.shareTargetDevices') }} ({{ markShareStore.devices.length }})</label>
@@ -294,9 +313,43 @@
           </el-checkbox-group>
         </div>
       </div>
+      <div v-else class="kdbx-share-dialog kdbx-share-confirm-step">
+        <div class="kdbx-share-confirm-card">
+          <div class="kdbx-share-confirm-title">{{ t('kdbx.shareConfirmCopyTitle') }}</div>
+          <div class="kdbx-share-confirm-desc">{{ t('kdbx.shareConfirmCopyDesc') }}</div>
+          <div class="kdbx-share-confirm-code-box">
+            <span class="kdbx-share-confirm-code-label">{{ t('kdbx.extractionCode') }}</span>
+            <code class="kdbx-share-confirm-code">{{ shareExtractionCode }}</code>
+          </div>
+          <div class="kdbx-share-confirm-status" :class="shareCodeCopied ? 'is-copied' : 'is-warn'">
+            {{ shareCodeCopied ? t('kdbx.shareConfirmStatusCopied') : t('kdbx.shareConfirmStatusUncopied') }}
+          </div>
+          <div class="kdbx-share-confirm-targets">
+            {{ t('kdbx.shareTargetDevices') }}：{{ shareSelectedDeviceNames }}
+          </div>
+        </div>
+      </div>
       <template #footer>
-        <el-button :disabled="sharingEntries" @click="shareDialogVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="sharingEntries" :disabled="shareSelectedPeerKeys.length === 0" @click="submitShareViaMarkShare">{{ t('kdbx.shareSendBtn') }}</el-button>
+        <template v-if="shareDialogStep === 1">
+          <el-button :disabled="sharingEntries" @click="shareDialogVisible = false">{{ t('common.cancel') }}</el-button>
+          <el-button
+            type="primary"
+            :disabled="!isKdbxPasswordValid(shareExtractionCode) || shareSelectedPeerKeys.length === 0"
+            @click="goToShareConfirmStep"
+          >
+            {{ t('kdbx.shareNextStep') }}
+          </el-button>
+        </template>
+        <template v-else>
+          <el-button :disabled="sharingEntries" @click="shareDialogStep = 1">{{ t('kdbx.sharePrevStep') }}</el-button>
+          <el-button
+            type="primary"
+            :loading="sharingEntries"
+            @click="submitShareViaMarkShare"
+          >
+            {{ t('kdbx.shareConfirmSendBtn') }}
+          </el-button>
+        </template>
       </template>
     </el-dialog>
   </section>
@@ -313,6 +366,7 @@ import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { useEditorStore } from '@/store/editor'
 import { useMarkShareStore } from '@/store/markShare'
 import { usePreferencesStore } from '@/store/preferences'
+import { useProjectStore } from '@/store/project'
 import { useTerminalStore } from '@/store/terminal'
 import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxEntrySummary, KdbxField, KdbxGroupSummary, KdbxVaultSnapshot } from '@shared/types/kdbx'
 import type { ITerminalConnectionConfig, TerminalProtocolType } from '@shared/types/terminal'
@@ -355,6 +409,7 @@ const handleAutoLockMinutesChange = (value: number | undefined): void => {
 }
 const terminalStore = useTerminalStore()
 const markShareStore = useMarkShareStore()
+const projectStore = useProjectStore()
 const vault = ref<KdbxVaultSnapshot | null>(null)
 const locked = ref(true); const password = ref(''); const error = ref(''); const unlocking = ref(false); const unlockPasswordVisible = ref(false)
 const query = ref(''); const searchFields = ref(['title', 'username', 'url', 'notes']); const showSearchOptions = ref(false)
@@ -362,8 +417,11 @@ const selectedGroup = ref(''); const selectedTag = ref(''); const selectedUntagg
 const editEntryType = ref<'Normal' | 'SSH' | 'Telnet' | 'Serial' | 'RawSocket'>('Normal')
 const expandedGroups = ref(new Set<string>()); const allItemsExpanded = ref(true); const attachmentInput = ref<HTMLInputElement | null>(null); const qrScanDialogRef = ref<InstanceType<typeof QrScanDialog> | null>(null); const batchImportDialogRef = ref<InstanceType<typeof BatchImportTotpDialog> | null>(null); const historyDialogVisible = ref(false); const historyPreview = ref<KdbxEntryRevision | null>(null); const attachmentPreviewVisible = ref(false); const attachmentPreviewUrl = ref(''); const attachmentPreviewName = ref('')
 const shareDialogVisible = ref(false)
+const shareDialogStep = ref<1 | 2>(1)
 const shareEntryIds = ref<string[]>([])
 const shareSelectedPeerKeys = ref<string[]>([])
+const shareExtractionCode = ref('')
+const shareCodeCopied = ref(false)
 const sharingEntries = ref(false)
 const moveDialogVisible = ref(false); const moveTargetGroupId = ref(''); const moveGroupSourceId = ref(''); const moveEntryIds = ref<string[]>([]); const moving = ref(false)
 const resetPasswordVisible = ref(false); const resettingPassword = ref(false); const resetAttempted = ref(false); const currentPasswordIncorrect = ref(false); const resetCurrentPassword = ref(''); const resetNewPassword = ref(''); const resetConfirmPassword = ref('')
@@ -887,10 +945,53 @@ const copyEntry = (): void => {
 }
 const exportEntries = async(entryIds: string[]): Promise<void> => { if (!filePath.value || entryIds.length === 0 || exportingEntries.value) return; try { const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.exportEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.export'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: KDBX_PASSWORD_PATTERN, inputErrorMessage: t('kdbx.passwordRule') }); exportingEntries.value = true; const exported = await window.electron.ipcRenderer.invoke('mt::kdbx::export-entries', filePath.value, entryIds, value); if (exported) { clearEntrySelection(); ElMessage.success(t('kdbx.exported')) } } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.exportFailed'))) } finally { exportingEntries.value = false } }
 const exportSelectedEntries = (): Promise<void> => exportEntries([...selectedEntryIds.value])
+const generateShareExtractionCode = (): void => {
+  const upper = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+  const lower = 'abcdefghijklmnopqrstuvwxyz'
+  const digits = '0123456789'
+  const special = '!@#$%^&*()_+-=[]{}|;:,.<>?~'
+  const all = upper + lower + digits + special
+  const pick = (pool: string): string => {
+    const arr = new Uint32Array(1)
+    crypto.getRandomValues(arr)
+    return pool[arr[0]! % pool.length]!
+  }
+  const chars = [pick(upper), pick(lower), pick(digits), pick(special)]
+  while (chars.length < 16) chars.push(pick(all))
+  for (let i = chars.length - 1; i > 0; i--) {
+    const arr = new Uint32Array(1)
+    crypto.getRandomValues(arr)
+    const j = arr[0]! % (i + 1)
+    ;[chars[i], chars[j]] = [chars[j]!, chars[i]!]
+  }
+  shareExtractionCode.value = chars.join('')
+}
+const shareSelectedDeviceNames = computed(() => {
+  const keySet = new Set(shareSelectedPeerKeys.value)
+  return markShareStore.devices
+    .filter((d) => keySet.has(d.peerKey))
+    .map((d) => d.deviceName)
+    .join('、')
+})
+watch(shareExtractionCode, () => {
+  shareCodeCopied.value = false
+})
+const copyShareExtractionCode = (): void => {
+  if (!shareExtractionCode.value) return
+  copyText(shareExtractionCode.value)
+  shareCodeCopied.value = true
+}
+const goToShareConfirmStep = (): void => {
+  if (!isKdbxPasswordValid(shareExtractionCode.value) || shareSelectedPeerKeys.value.length === 0) return
+  shareDialogStep.value = 2
+}
 const openShareDialog = async (entryIds: string[]): Promise<void> => {
   if (!filePath.value || entryIds.length === 0) return
   shareEntryIds.value = [...new Set(entryIds)]
   shareSelectedPeerKeys.value = []
+  shareDialogStep.value = 1
+  shareCodeCopied.value = false
+  generateShareExtractionCode()
   shareDialogVisible.value = true
   await markShareStore.init()
   await markShareStore.refreshDevices()
@@ -905,12 +1006,20 @@ const refreshShareDevices = async (): Promise<void> => {
   await markShareStore.refreshDevices()
 }
 const submitShareViaMarkShare = async (): Promise<void> => {
-  if (!filePath.value || shareEntryIds.value.length === 0 || shareSelectedPeerKeys.value.length === 0) return
+  if (
+    !filePath.value ||
+    shareEntryIds.value.length === 0 ||
+    !isKdbxPasswordValid(shareExtractionCode.value) ||
+    shareSelectedPeerKeys.value.length === 0
+  ) {
+    return
+  }
   sharingEntries.value = true
   try {
     await window.electron.ipcRenderer.invoke('mt::kdbx::share-entries-via-markshare', {
       pathname: filePath.value,
       entryIds: [...shareEntryIds.value],
+      extractionCode: shareExtractionCode.value,
       peerKeys: [...shareSelectedPeerKeys.value]
     })
     shareDialogVisible.value = false
@@ -922,7 +1031,56 @@ const submitShareViaMarkShare = async (): Promise<void> => {
     sharingEntries.value = false
   }
 }
-const importEntries = async(groupId: string): Promise<void> => { if (!filePath.value) return; try { const importFilePath = await window.electron.ipcRenderer.invoke('mt::kdbx::select-import-file'); if (!importFilePath) return; const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.importEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.import'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: KDBX_PASSWORD_PATTERN, inputErrorMessage: t('kdbx.passwordRule') }); vault.value = await window.electron.ipcRenderer.invoke('mt::kdbx::import-entries', filePath.value, groupId, importFilePath, value); clearEntrySelection(); expandAllGroups(); ElMessage.success(t('kdbx.imported')) } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.importFailed'))) } }
+const confirmAndDeleteTempKdbxe = async (importFilePath: string): Promise<void> => {
+  const baseName = importFilePath.split(/[/\\]/).pop() || importFilePath
+  try {
+    await ElMessageBox.confirm(
+      t('kdbx.deleteTempKdbxeConfirm', { name: baseName }),
+      t('kdbx.importSuccessTitle'),
+      {
+        ...messageBoxTheme,
+        confirmButtonText: t('common.yes'),
+        cancelButtonText: t('common.no'),
+        type: 'success'
+      }
+    )
+    await window.electron.ipcRenderer.invoke('mt::kdbx::delete-import-file', importFilePath)
+    ElMessage.success(t('kdbx.tempKdbxeDeleted'))
+  } catch {
+    // User chose No / cancelled — preserve the .kdbxe file
+  }
+}
+const importEntries = async(groupId: string): Promise<void> => {
+  if (!filePath.value) return
+  try {
+    const importFilePath = await window.electron.ipcRenderer.invoke(
+      'mt::kdbx::select-import-file',
+      projectStore.projectTree?.pathname || undefined
+    )
+    if (!importFilePath) return
+    const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.importEntries'), {
+      ...messageBoxTheme,
+      confirmButtonText: t('kdbx.import'),
+      cancelButtonText: t('common.cancel'),
+      inputType: 'password',
+      inputPattern: KDBX_PASSWORD_PATTERN,
+      inputErrorMessage: t('kdbx.passwordRule')
+    })
+    vault.value = await window.electron.ipcRenderer.invoke(
+      'mt::kdbx::import-entries',
+      filePath.value,
+      groupId,
+      importFilePath,
+      value
+    )
+    clearEntrySelection()
+    expandAllGroups()
+    ElMessage.success(t('kdbx.imported'))
+    await confirmAndDeleteTempKdbxe(importFilePath)
+  } catch (error) {
+    if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.importFailed')))
+  }
+}
 const formatSize = (size: number): string => size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`
 const viewHistory = async(historyIndex: number): Promise<void> => { if (!filePath.value || !draft.value) return; try { historyPreview.value = await window.electron.ipcRenderer.invoke('mt::kdbx::history-entry', filePath.value, draft.value.id, historyIndex); historyDialogVisible.value = true } catch (err) { ElMessage.error(errorMessage(err, t('kdbx.historyFailed'))) } }
 const restoreHistory = async(historyIndex: number): Promise<void> => { if (!filePath.value || !draft.value) return; try { await ElMessageBox.confirm(t('kdbx.restoreHistoryConfirm'), t('kdbx.restoreHistory'), { ...messageBoxTheme, confirmButtonText: t('common.ok'), cancelButtonText: t('common.cancel'), type: 'warning' }); const detail = await window.electron.ipcRenderer.invoke('mt::kdbx::restore-history', filePath.value, draft.value.id, historyIndex); draft.value = detail; showPassword.value = false; clearEntrySelection(); await refresh(); ElMessage.success(t('kdbx.restored')) } catch { /* cancelled */ } }
@@ -999,6 +1157,18 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; } 
 .kdbx-share-field { display: flex; flex-direction: column; gap: 6px; }
 .kdbx-share-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
 .kdbx-share-rule { font-size: 11px; color: var(--editorColor50); }
+.kdbx-share-rule.error { color: var(--deleteColor, #ff6969); }
+.kdbx-share-copied-badge { font-size: 12px; font-weight: 600; color: #10b981; }
+.kdbx-share-confirm-card { display: flex; flex-direction: column; gap: 10px; padding: 14px; border-radius: 8px; border: 1px solid var(--floatBorderColor); background: color-mix(in srgb, var(--sideBarBgColor) 70%, transparent); }
+.kdbx-share-confirm-title { font-size: 15px; font-weight: 600; color: var(--editorColor); }
+.kdbx-share-confirm-desc { font-size: 12px; color: var(--editorColor50); line-height: 1.5; }
+.kdbx-share-confirm-code-box { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 10px 12px; border-radius: 6px; background: var(--inputBgColor); border: 1px solid var(--floatBorderColor); }
+.kdbx-share-confirm-code-label { font-size: 12px; color: var(--editorColor50); flex-shrink: 0; }
+.kdbx-share-confirm-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 15px; font-weight: 700; letter-spacing: 0.5px; color: var(--themeColor); user-select: all; word-break: break-all; }
+.kdbx-share-confirm-status { font-size: 12px; font-weight: 500; padding: 8px 10px; border-radius: 6px; line-height: 1.45; }
+.kdbx-share-confirm-status.is-copied { color: #10b981; background: rgba(16, 185, 129, 0.12); border: 1px solid rgba(16, 185, 129, 0.28); }
+.kdbx-share-confirm-status.is-warn { color: #f59e0b; background: rgba(245, 158, 11, 0.12); border: 1px solid rgba(245, 158, 11, 0.3); }
+.kdbx-share-confirm-targets { font-size: 12px; color: var(--editorColor50); }
 .kdbx-share-code-row { display: flex; gap: 6px; }
 .kdbx-share-code-row .el-button { margin-left: 0; flex-shrink: 0; }
 .kdbx-share-device-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding: 8px; border: 1px solid var(--floatBorderColor); border-radius: 6px; }

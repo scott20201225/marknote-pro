@@ -1000,7 +1000,9 @@
     "cancel": "取消",
     "ok": "確定",
     "clear": "清空",
-    "delete": "刪除"
+    "delete": "刪除",
+    "yes": "是",
+    "no": "否"
   },
   "kdbx": {
     "addAttachment": "新增附件",
@@ -1035,8 +1037,8 @@
     "emptyRecycleBin": "清空垃圾桶",
     "emptyRecycleBinConfirm": "垃圾桶內的所有項目將被徹底刪除，無法恢復。是否繼續？",
     "enterPassword": "輸入密碼以解鎖此密碼庫",
-    "extractionCode": "提取碼",
-    "extractionCodeRequired": "請輸入提取碼",
+    "extractionCode": "提取金鑰",
+    "extractionCodeRequired": "請輸入提取金鑰",
     "discardChangesConfirm": "放棄未儲存的編輯內容嗎？",
     "downloadAttachment": "下載附件",
     "edit": "編輯",
@@ -1170,13 +1172,13 @@
     "shareViaMarkShare": "透過 MarkShare 分享密鑰",
     "shareSelectedViaMarkShare": "透過 MarkShare 分享所選 ({count})",
     "shareDialogTitle": "透過 MarkShare 加密分享密鑰",
-    "shareSelectedCount": "已選擇 {count} 條金鑰項目（將透過端對端加密純記憶體串流點對點發送）",
+    "shareSelectedCount": "已選擇 {count} 條金鑰條目（記憶體中加密，不落盤，透過 MarkShare 傳送；提取金鑰需傳送給對方才能提取金鑰檔案）",
     "generateExtractionCode": "隨機生成",
-    "extractionCodePlaceholder": "請輸入符合密碼規則的提取碼（接收方匯入需輸入）",
+    "extractionCodePlaceholder": "預設已產生 16 位最強提取金鑰（需傳送給對方才能提取金鑰檔案）",
     "shareTargetDevices": "選擇接收裝置",
     "shareMarkShareDisabledTip": "請先在左側邊欄開啟 MarkShare 服務",
     "shareSendBtn": "加密傳送",
-    "shareSentSuccess": "加密金鑰串流已發送，等待對方確認接收即可匯入",
+    "shareSentSuccess": "加密金鑰檔案已傳送！請務必將提取金鑰傳送給對方才能提取金鑰檔案",
     "shareImportTitle": "匯入收到的密鑰 (.kdbxe)",
     "shareImportFileLabel": "密鑰包檔案 (.kdbxe)",
     "shareImportFilePlaceholder": "請選擇收到的 .kdbxe 密鑰包檔案",
@@ -1190,8 +1192,20 @@
     "shareImportUnlockedTag": "已解鎖",
     "shareImportLockedTag": "需主密碼",
     "shareImportSuccess": "成功匯入 {count} 條密鑰",
-    "incomingMemoryStreamTip": "純記憶體加密金鑰傳輸（不落地任何 .kdbxe 檔案，確認後即可選擇目標密碼庫匯入）",
-    "shareStreamImportTitle": "提取加密密鑰資料流"
+    "incomingMemoryStreamTip": "收到加密金鑰檔案 (.kdbxe)：傳送方純記憶體加密傳輸，接收後將儲存為 .kdbxe 檔案，匯入時需輸入提取金鑰",
+    "shareStreamImportTitle": "提取加密密鑰資料流",
+    "incomingSaveDirHint": "預設儲存在 Kdbxes 目錄，開啟 KDBX 匯入金鑰時將優先定位此目錄",
+    "importSuccessTitle": "金鑰已經匯入",
+    "deleteTempKdbxeConfirm": "金鑰已經匯入，KDBXE 暫存檔（{name}）是否刪除？",
+    "tempKdbxeDeleted": "已刪除暫存 .kdbxe 檔案",
+    "shareCodeCopiedTag": "已複製",
+    "shareNextStep": "下一步",
+    "sharePrevStep": "返回上一步",
+    "shareConfirmSendBtn": "已複製，確認傳送",
+    "shareConfirmCopyTitle": "請確認是否已複製提取金鑰？",
+    "shareConfirmCopyDesc": "提取金鑰必須傳送給對方才能提取金鑰檔案！此金鑰不會在本地任何地方儲存，傳送完成後視窗將關閉；如未複製請返回上一步點擊複製。",
+    "shareConfirmStatusCopied": "✓ 已偵測到複製操作，請記得將提取金鑰傳送給對方。",
+    "shareConfirmStatusUncopied": "⚠ 尚未點擊複製按鈕！提取金鑰需傳給對方才能提取金鑰檔案，請先點擊「返回上一步」複製。"
   },
   "dialog": {
     "cancel": "取消",
@@ -2107,7 +2121,9 @@
     "editDurationShort": "時長",
     "resumeSetupTitle": "恢復分享與設定密碼",
     "editDurationTitle": "修改自動關閉時間",
-    "durationUpdated": "自動關閉時間已更新"
+    "durationUpdated": "自動關閉時間已更新",
+    "defaultKdbxAreaLabel": "⭐ 預設金鑰分區: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ 預設金鑰目錄: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "切換工作區",
@@ -2260,7 +2276,8 @@
     "sasInputPlaceholder": "輸入 6 位數字確認碼",
     "sasInputInvalidWarn": "請輸入有效的 6 位數字安全確認碼",
     "errSasMismatch": "安全確認碼錯誤，還剩 {remaining} 次嘗試機會",
-    "errSasLockout": "安全確認碼連續錯誤 5 次，本次傳輸已拒絕"
+    "errSasLockout": "安全確認碼連續錯誤 5 次，本次傳輸已拒絕",
+    "hudCompletedReceiveWithDir": "已傳輸完成，請到「{dir}」查看（{label}）"
   },
   "titleBar": {
     "untitledHeading": "無標題",

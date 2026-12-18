@@ -965,7 +965,9 @@
     "cancel": "취소",
     "ok": "확인",
     "clear": "지우기",
-    "delete": "삭제"
+    "delete": "삭제",
+    "yes": "예",
+    "no": "아니요"
   },
   "kdbx": {
     "addAttachment": "Add attachment",
@@ -1000,8 +1002,8 @@
     "emptyRecycleBin": "Empty Recycle Bin",
     "emptyRecycleBinConfirm": "All entries in the Recycle Bin will be permanently deleted and cannot be restored. Continue?",
     "enterPassword": "Enter the password to unlock this vault",
-    "extractionCode": "Extraction code",
-    "extractionCodeRequired": "Enter an extraction code",
+    "extractionCode": "추출 키",
+    "extractionCodeRequired": "추출 키를 입력하세요",
     "discardChangesConfirm": "Discard unsaved changes?",
     "downloadAttachment": "Download attachment",
     "edit": "Edit",
@@ -1135,13 +1137,13 @@
     "shareViaMarkShare": "MarkShare로 공유",
     "shareSelectedViaMarkShare": "선택 항목 MarkShare 공유 ({count})",
     "shareDialogTitle": "MarkShare로 암호화된 키 공유",
-    "shareSelectedCount": "{count}개 항목 선택됨 (종단간 암호화 메모리 스트림으로 P2P 전송)",
+    "shareSelectedCount": "{count}개 항목 선택됨 (메모리 암호화 전송; 수신자가 .kdbxe 키 파일을 잠금 해제하려면 이 추출 코드가 필요합니다)",
     "generateExtractionCode": "자동 생성",
-    "extractionCodePlaceholder": "비밀번호 규칙에 맞는 추출 코드 입력",
+    "extractionCodePlaceholder": "8-16자 강력 추출 코드 (.kdbxe 파일 잠금 해제에 필수)",
     "shareTargetDevices": "수신 기기 선택",
     "shareMarkShareDisabledTip": "먼저 사이드바에서 MarkShare를 활성화하세요",
     "shareSendBtn": "암호화 전송",
-    "shareSentSuccess": "암호화된 키 스트림을 전송했습니다. 수신자가 수락하면 바로 가져올 수 있습니다.",
+    "shareSentSuccess": "암호화된 키 파일을 전송했습니다! 상대방이 .kdbxe 파일을 열 수 있도록 추출 코드를 반드시 전달해 주세요.",
     "shareImportTitle": "수신한 키 가져오기 (.kdbxe)",
     "shareImportFileLabel": "키 패키지 (.kdbxe)",
     "shareImportFilePlaceholder": "수신한 .kdbxe 파일 선택",
@@ -1155,8 +1157,20 @@
     "shareImportUnlockedTag": "잠금 해제됨",
     "shareImportLockedTag": "비밀번호 필요",
     "shareImportSuccess": "{count}개 키 항목을 가져왔습니다",
-    "incomingMemoryStreamTip": "메모리 내 암호화 키 전송 (.kdbxe 임시 파일을 디스크에 저장하지 않음)",
-    "shareStreamImportTitle": "암호화된 키 스트림 가져오기"
+    "incomingMemoryStreamTip": "암호화된 키 패키지 (.kdbxe): 송신 측 메모리에서 암호화되어 전송되며 .kdbxe 파일로 저장됩니다.",
+    "shareStreamImportTitle": "암호화된 키 스트림 가져오기",
+    "incomingSaveDirHint": "기본적으로 Kdbxes 폴더에 저장되며 KDBX 가져오기 시 우선 열립니다.",
+    "importSuccessTitle": "키 가져오기 완료",
+    "deleteTempKdbxeConfirm": "키를 가져왔습니다. 임시 KDBXE 파일({name})을 삭제하시겠습니까?",
+    "tempKdbxeDeleted": "임시 .kdbxe 파일을 삭제했습니다",
+    "shareCodeCopiedTag": "복사됨",
+    "shareNextStep": "다음",
+    "sharePrevStep": "돌아가서 복사",
+    "shareConfirmSendBtn": "복사 완료, 전송 확인",
+    "shareConfirmCopyTitle": "추출 코드를 복사하셨나요?",
+    "shareConfirmCopyDesc": "수신자가 받은 .kdbxe 키 파일의 잠금을 해제하려면 반드시 이 추출 코드를 전달해야 합니다! 로컬에는 저장되지 않습니다.",
+    "shareConfirmStatusCopied": "✓ 복사가 확인되었습니다. 전송할 수 있습니다.",
+    "shareConfirmStatusUncopied": "⚠ 아직 복사 버튼을 누르지 않았습니다! 이전 단계로 돌아가 복사한 뒤 전송하세요."
   },
   "dialog": {
     "cancel": "취소",
@@ -2070,7 +2084,9 @@
     "editDurationShort": "시간",
     "resumeSetupTitle": "공유 재개 및 비밀번호 설정",
     "editDurationTitle": "자동 종료 시간 수정",
-    "durationUpdated": "자동 종료 시간이 업데이트되었습니다"
+    "durationUpdated": "자동 종료 시간이 업데이트되었습니다",
+    "defaultKdbxAreaLabel": "⭐ 기본 키 영역: [Dump] Kdbxes",
+    "defaultKdbxFolderLabel": "⭐ 기본 키 폴더: Dump/Kdbxes"
   },
   "workspaceMigration": {
     "switchGitTitle": "작업 공간 전환",
@@ -2223,7 +2239,8 @@
     "sasInputPlaceholder": "6자리 코드 입력",
     "sasInputInvalidWarn": "유효한 6자리 숫자 보안 코드를 입력하세요",
     "errSasMismatch": "보안 코드가 일치하지 않습니다. ({remaining}회 남음)",
-    "errSasLockout": "보안 코드 5회 오류로 전송이 거부되었습니다."
+    "errSasLockout": "보안 코드 5회 오류로 전송이 거부되었습니다.",
+    "hudCompletedReceiveWithDir": "전송이 완료되었습니다. \"{dir}\"에서 확인하세요 ({label})"
   },
   "titleBar": {
     "untitledHeading": "제목 없음",
