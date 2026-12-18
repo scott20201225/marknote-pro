@@ -2251,7 +2251,14 @@
     "hudCompletedReceiveWithDir": "Transferencia completada. Revisa \"{dir}\" ({label})",
     "myDeviceLanIpLabel": "IP LAN del dispositivo",
     "copyLocalIp": "Copiar IP local",
-    "copiedLocalIp": "IP local copiada"
+    "copiedLocalIp": "IP local copiada",
+    "copyDeviceInfo": "Copiar info del dispositivo",
+    "copiedDeviceInfo": "Info del dispositivo copiada",
+    "copyDeviceInfoDesc": "Copia el nombre, aplicación, sistema e IP LAN de MarkShare para enviárselos al remitente",
+    "deviceInfoTitle": "Info del dispositivo MarkShare",
+    "deviceInfoAppLabel": "Aplicación",
+    "deviceInfoSystemLabel": "Sistema",
+    "deviceInfoStatusLabel": "Estado"
   },
   "titleBar": {
     "untitledHeading": "Sin título",

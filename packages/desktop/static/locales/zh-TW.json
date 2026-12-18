@@ -2288,7 +2288,14 @@
     "hudCompletedReceiveWithDir": "已傳輸完成，請到「{dir}」查看（{label}）",
     "myDeviceLanIpLabel": "裝置區域網路 IP",
     "copyLocalIp": "複製區域網路 IP",
-    "copiedLocalIp": "已複製裝置區域網路 IP"
+    "copiedLocalIp": "已複製裝置區域網路 IP",
+    "copyDeviceInfo": "複製裝置資訊",
+    "copiedDeviceInfo": "已複製裝置資訊",
+    "copyDeviceInfoDesc": "複製本機 MarkShare 裝置名稱、應用、系統與區域網路 IP，方便傳給傳送方核對",
+    "deviceInfoTitle": "MarkShare 裝置資訊",
+    "deviceInfoAppLabel": "應用",
+    "deviceInfoSystemLabel": "系統",
+    "deviceInfoStatusLabel": "狀態"
   },
   "titleBar": {
     "untitledHeading": "無標題",

@@ -2458,7 +2458,14 @@
     "hudCompletedReceiveWithDir": "已传输完成，请到「{dir}」查看（{label}）",
     "myDeviceLanIpLabel": "设备局域网 IP",
     "copyLocalIp": "复制局域网 IP",
-    "copiedLocalIp": "已复制设备局域网 IP"
+    "copiedLocalIp": "已复制设备局域网 IP",
+    "copyDeviceInfo": "复制设备信息",
+    "copiedDeviceInfo": "已复制设备信息",
+    "copyDeviceInfoDesc": "复制本机 MarkShare 设备名称、应用、系统与局域网 IP，方便发给发送方核对",
+    "deviceInfoTitle": "MarkShare 设备信息",
+    "deviceInfoAppLabel": "应用",
+    "deviceInfoSystemLabel": "系统",
+    "deviceInfoStatusLabel": "状态"
   },
   "titleBar": {
     "untitledHeading": "无标题",

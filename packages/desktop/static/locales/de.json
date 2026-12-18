@@ -2252,7 +2252,14 @@
     "hudCompletedReceiveWithDir": "Übertragung abgeschlossen. Siehe „{dir}“ ({label})",
     "myDeviceLanIpLabel": "Geräte-LAN-IP",
     "copyLocalIp": "LAN-IP kopieren",
-    "copiedLocalIp": "Lokale LAN-IP kopiert"
+    "copiedLocalIp": "Lokale LAN-IP kopiert",
+    "copyDeviceInfo": "Geräteinfo kopieren",
+    "copiedDeviceInfo": "Geräteinfo kopiert",
+    "copyDeviceInfoDesc": "MarkShare-Gerätenamen, App, System und LAN-IP für den Absender kopieren",
+    "deviceInfoTitle": "MarkShare-Geräteinfo",
+    "deviceInfoAppLabel": "App",
+    "deviceInfoSystemLabel": "System",
+    "deviceInfoStatusLabel": "Status"
   },
   "titleBar": {
     "untitledHeading": "Ohne Titel",

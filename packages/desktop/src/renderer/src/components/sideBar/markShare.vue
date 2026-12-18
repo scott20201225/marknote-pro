@@ -64,6 +64,19 @@
         </button>
       </div>
 
+      <div class="ms-device-copy-bar">
+        <button
+          type="button"
+          class="ms-copy-device-btn"
+          :class="{ copied: deviceInfoCopied }"
+          :title="t('markShare.copyDeviceInfoDesc')"
+          @click="copyLocalDeviceInfo"
+        >
+          <span>{{ deviceInfoCopied ? '✓' : '📋' }}</span>
+          <span>{{ deviceInfoCopied ? t('markShare.copiedDeviceInfo') : t('markShare.copyDeviceInfo') }}</span>
+        </button>
+      </div>
+
       <div class="ms-switch-row">
         <div class="ms-switch-text">
           <div class="ms-switch-label">{{ t('markShare.enableSwitch') }}</div>
@@ -372,6 +385,7 @@ const selfAliasDraft = ref('')
 const editingPeerKey = ref<string | null>(null)
 const peerAliasDraft = ref('')
 const localIpCopied = ref(false)
+const deviceInfoCopied = ref(false)
 
 const localLanIpText = computed(() => {
   const ips = (markShareStore.config.localIps || []).filter(Boolean)
@@ -488,6 +502,32 @@ const copyLocalLanIp = (): void => {
   markShareStore.showNotice('success', t('markShare.copiedLocalIp'))
   window.setTimeout(() => {
     localIpCopied.value = false
+  }, 1800)
+}
+
+const copyLocalDeviceInfo = (): void => {
+  const cfg = markShareStore.config
+  const name = cfg.deviceName || cfg.hostname || ''
+  const nameWithHost =
+    cfg.hostname && name && cfg.hostname !== name ? `${name} (${cfg.hostname})` : name || '-'
+  const appName = cfg.appType === 'marktextpro' ? 'MarkTextPro' : 'MarkNotePro'
+  const systemName = osLabel(cfg.osType)
+  const ipText = localLanIpText.value || '-'
+  const statusText = cfg.enabled ? t('markShare.statusEnabled') : t('markShare.statusDisabled')
+  const lines = [
+    t('markShare.deviceInfoTitle'),
+    `${t('markShare.myDeviceLabel')}: ${nameWithHost}`,
+    `${t('markShare.deviceInfoAppLabel')}: ${appName}`,
+    `${t('markShare.deviceInfoSystemLabel')}: ${systemName}`,
+    `${t('markShare.myDeviceLanIpLabel')}: ${ipText}`,
+    `${t('markShare.deviceInfoStatusLabel')}: ${statusText}`
+  ]
+  window.electron.clipboard.writeText(lines.join('\n'))
+  deviceInfoCopied.value = true
+  markShareStore.showNotice('success', t('markShare.copiedDeviceInfo'))
+  void markShareStore.refreshState()
+  window.setTimeout(() => {
+    deviceInfoCopied.value = false
   }, 1800)
 }
 
@@ -632,8 +672,41 @@ const onDeviceDrop = async (peerKey: string, e: DragEvent): Promise<void> => {
   align-items: center;
   gap: 4px;
   font-size: 11px;
-  padding-bottom: 4px;
+}
+
+.ms-device-copy-bar {
+  display: flex;
+  align-items: center;
+  padding-bottom: 6px;
   border-bottom: 1px dashed rgba(128, 128, 128, 0.2);
+}
+
+.ms-copy-device-btn {
+  width: 100%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid color-mix(in srgb, var(--themeColor, #409eff) 32%, transparent);
+  background: color-mix(in srgb, var(--themeColor, #409eff) 10%, transparent);
+  color: var(--themeColor, #409eff);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+}
+
+.ms-copy-device-btn:hover {
+  background: color-mix(in srgb, var(--themeColor, #409eff) 18%, transparent);
+  border-color: color-mix(in srgb, var(--themeColor, #409eff) 55%, transparent);
+}
+
+.ms-copy-device-btn.copied {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.14);
+  color: #10b981;
 }
 
 .ms-ip-value {

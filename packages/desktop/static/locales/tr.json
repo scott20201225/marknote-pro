@@ -2251,7 +2251,14 @@
     "hudCompletedReceiveWithDir": "Aktarım tamamlandı. Lütfen \"{dir}\" klasörünü kontrol edin ({label})",
     "myDeviceLanIpLabel": "Cihaz Yerel Ağ IP",
     "copyLocalIp": "Yerel IP Kopyala",
-    "copiedLocalIp": "Yerel ağ IP kopyalandı"
+    "copiedLocalIp": "Yerel ağ IP kopyalandı",
+    "copyDeviceInfo": "Cihaz Bilgisini Kopyala",
+    "copiedDeviceInfo": "Cihaz bilgisi kopyalandı",
+    "copyDeviceInfoDesc": "Gönderenle paylaşmak için MarkShare cihaz adı, uygulama, sistem ve LAN IP'sini kopyalayın",
+    "deviceInfoTitle": "MarkShare Cihaz Bilgisi",
+    "deviceInfoAppLabel": "Uygulama",
+    "deviceInfoSystemLabel": "Sistem",
+    "deviceInfoStatusLabel": "Durum"
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

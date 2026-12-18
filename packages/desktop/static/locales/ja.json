@@ -2251,7 +2251,14 @@
     "hudCompletedReceiveWithDir": "転送が完了しました。「{dir}」を確認してください（{label}）",
     "myDeviceLanIpLabel": "端末 LAN IP",
     "copyLocalIp": "LAN IP をコピー",
-    "copiedLocalIp": "ローカル LAN IP をコピーしました"
+    "copiedLocalIp": "ローカル LAN IP をコピーしました",
+    "copyDeviceInfo": "デバイス情報をコピー",
+    "copiedDeviceInfo": "デバイス情報をコピーしました",
+    "copyDeviceInfoDesc": "送信相手が確認できるよう MarkShare のデバイス名・アプリ・OS・LAN IP をコピーします",
+    "deviceInfoTitle": "MarkShare デバイス情報",
+    "deviceInfoAppLabel": "アプリ",
+    "deviceInfoSystemLabel": "システム",
+    "deviceInfoStatusLabel": "状態"
   },
   "titleBar": {
     "untitledHeading": "無題",
