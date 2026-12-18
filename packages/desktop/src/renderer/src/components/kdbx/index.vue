@@ -317,17 +317,39 @@
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
             <label>{{ t('kdbx.shareTargetDevices') }} ({{ markShareStore.devices.length }})</label>
-            <el-button link type="primary" size="small" @click="refreshShareDevices">{{ t('markShare.refresh') }}</el-button>
+            <button type="button" class="kdbx-share-refresh-link" @click="refreshShareDevices">{{ t('markShare.refresh') }}</button>
           </div>
           <div v-if="markShareStore.devices.length === 0" class="kdbx-share-empty-tip">
             <div>{{ t('markShare.noDevicesTitle') }}</div>
             <div style="margin-top: 4px; opacity: 0.85;">{{ t('markShare.noDevicesDesc') }}</div>
           </div>
-          <el-checkbox-group v-else v-model="shareSelectedPeerKeys" class="kdbx-share-device-list">
-            <el-checkbox v-for="dev in markShareStore.devices" :key="dev.peerKey" :value="dev.peerKey" class="kdbx-share-device-item">
-              {{ dev.deviceName }} ({{ dev.hostIp }} · {{ dev.appType === 'marktextpro' ? 'MarkTextPro' : 'MarkNotePro' }})
-            </el-checkbox>
-          </el-checkbox-group>
+          <div v-else class="kdbx-share-device-list">
+            <div
+              v-for="dev in markShareStore.devices"
+              :key="dev.peerKey"
+              class="kdbx-share-device-card"
+              :class="{ selected: shareSelectedPeerKeys.includes(dev.peerKey) }"
+              @click="toggleSharePeer(dev.peerKey)"
+            >
+              <div class="kdbx-share-device-left">
+                <span class="kdbx-share-device-icon">
+                  <os-device-icon :os-type="dev.osType" />
+                </span>
+                <div class="kdbx-share-device-info">
+                  <div class="kdbx-share-device-name">{{ dev.deviceName }}</div>
+                  <div class="kdbx-share-device-meta">
+                    <span class="kdbx-share-device-tag" :class="dev.appType">
+                      {{ dev.appType === 'marktextpro' ? 'MarkTextPro' : 'MarkNotePro' }}
+                    </span>
+                    <span>{{ dev.hostIp }}</span>
+                  </div>
+                </div>
+              </div>
+              <span class="kdbx-share-check-dot" :class="{ checked: shareSelectedPeerKeys.includes(dev.peerKey) }">
+                <span v-if="shareSelectedPeerKeys.includes(dev.peerKey)">✓</span>
+              </span>
+            </div>
+          </div>
         </div>
       </div>
       <div v-else class="kdbx-share-dialog kdbx-share-confirm-step">
@@ -393,6 +415,7 @@ import { generateTotp, isTotpField, isTotpKey, isTotpValue, parseOtpUri } from '
 import type { TotpGenerationResult } from '@shared/totp'
 import QrScanDialog from './qrScanDialog.vue'
 import BatchImportTotpDialog from './batchImportTotpDialog.vue'
+import OsDeviceIcon from '@/components/markShare/OsDeviceIcon.vue'
 
 interface FlatGroup extends KdbxGroupSummary { depth: number }
 interface CustomField extends KdbxField { id: string }
@@ -1038,6 +1061,14 @@ const openShareImportModal = (): void => {
 const refreshShareDevices = async (): Promise<void> => {
   await markShareStore.refreshDevices()
 }
+const toggleSharePeer = (peerKey: string): void => {
+  const idx = shareSelectedPeerKeys.value.indexOf(peerKey)
+  if (idx >= 0) {
+    shareSelectedPeerKeys.value.splice(idx, 1)
+  } else {
+    shareSelectedPeerKeys.value.push(peerKey)
+  }
+}
 const submitShareViaMarkShare = async (): Promise<void> => {
   if (
     !filePath.value ||
@@ -1207,8 +1238,21 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; } 
 .kdbx-share-confirm-targets { font-size: 12px; color: var(--editorColor50); }
 .kdbx-share-code-row { display: flex; gap: 6px; }
 .kdbx-share-code-row .el-button { margin-left: 0; flex-shrink: 0; }
-.kdbx-share-device-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding: 8px; border: 1px solid var(--floatBorderColor); border-radius: 6px; }
-.kdbx-share-device-item { margin-right: 0; }
+.kdbx-share-device-list { display: flex; flex-direction: column; gap: 8px; max-height: 200px; overflow-y: auto; }
+.kdbx-share-refresh-link { border: 0; background: transparent; color: var(--themeColor); cursor: pointer; padding: 2px 4px; font-size: 12px; font-weight: 500; }
+.kdbx-share-refresh-link:hover { opacity: 0.82; text-decoration: underline; }
+.kdbx-share-device-card { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 11px; border-radius: 8px; border: 1px solid var(--floatBorderColor); background: color-mix(in srgb, var(--inputBgColor) 75%, transparent); cursor: pointer; transition: all 0.15s ease; }
+.kdbx-share-device-card:hover { border-color: var(--themeColor); background: color-mix(in srgb, var(--themeColor) 8%, transparent); }
+.kdbx-share-device-card.selected { border-color: var(--themeColor); background: color-mix(in srgb, var(--themeColor) 14%, transparent); }
+.kdbx-share-device-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.kdbx-share-device-icon { width: 32px; height: 32px; border-radius: 50%; background: var(--floatHoverColor); display: inline-flex; align-items: center; justify-content: center; font-size: 16px; flex-shrink: 0; }
+.kdbx-share-device-info { min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+.kdbx-share-device-name { font-size: 13px; font-weight: 600; color: var(--editorColor); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kdbx-share-device-meta { display: flex; align-items: center; gap: 6px; font-size: 11px; color: var(--editorColor50); }
+.kdbx-share-device-tag { font-size: 10px; padding: 1px 6px; border-radius: 4px; font-weight: 600; background: color-mix(in srgb, var(--themeColor) 18%, transparent); color: var(--themeColor); }
+.kdbx-share-device-tag.marktextpro { background: rgba(168, 85, 247, 0.18); color: #a855f7; }
+.kdbx-share-check-dot { width: 18px; height: 18px; border-radius: 50%; border: 1.5px solid var(--editorColor50); background: transparent; display: inline-flex; align-items: center; justify-content: center; font-size: 11px; font-weight: 700; flex-shrink: 0; transition: all 0.15s ease; }
+.kdbx-share-check-dot.checked { background: var(--themeColor); border-color: var(--themeColor); color: var(--buttonPrimaryFontColor, #fff); }
 .kdbx-share-empty-tip { font-size: 12px; color: var(--editorColor50); padding: 10px; border: 1px dashed var(--floatBorderColor); border-radius: 6px; }
 .kdbx-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; min-height: 43px; border-bottom: 1px solid var(--itemBgColor); }.kdbx-history-row > div { min-width: 0; display: grid; gap: 2px; }.kdbx-history-row strong, .kdbx-history-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.kdbx-history-row span { color: var(--editorColor50); font-size: 11px; }.kdbx-history-row > button { padding: 4px 6px; color: var(--themeColor); font-size: 12px; }.kdbx-history-delete { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0 !important; color: var(--editorColor50) !important; }.kdbx-history-row > button:hover { background: var(--floatHoverColor); }.kdbx-empty { display: grid; place-items: center; min-height: 120px; color: var(--editorColor50); }.kdbx-move-tree { min-height: 220px; max-height: 420px; overflow: auto; padding: 4px 0; border: 1px solid var(--floatBorderColor); border-radius: 8px; background: var(--sideBarBgColor); }.kdbx-move-tree-row { display: flex; align-items: center; gap: 8px; min-width: 0; }.kdbx-move-tree-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.kdbx-move-tree :deep(.el-tree) { background: transparent; color: var(--editorColor); }.kdbx-move-tree :deep(.el-tree-node__content) { height: 30px; }.kdbx-move-tree :deep(.el-tree-node__content:hover), .kdbx-move-tree :deep(.el-tree-node.is-current > .el-tree-node__content) { background: var(--floatHoverColor); }.kdbx-history-preview { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 14px; margin: 0; }.kdbx-history-preview dt { color: var(--editorColor50); }.kdbx-history-preview dd { min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }.kdbx-edit-form { display: grid; gap: 14px; }.kdbx-edit-form > label { display: grid; gap: 6px; color: var(--editorColor50); font-size: 12px; }.kdbx-edit-form :deep(.el-input__wrapper), .kdbx-edit-form :deep(.el-select__wrapper), .kdbx-edit-form :deep(.el-textarea__inner) { background: var(--inputBgColor); box-shadow: 0 0 0 1px var(--floatBorderColor) inset; color: var(--editorColor); }.kdbx-edit-form :deep(.el-input__inner), .kdbx-edit-form :deep(.el-textarea__inner), .kdbx-edit-form :deep(.el-select__selected-item) { color: var(--editorColor80); }.kdbx-password-rule { margin-top: 6px; color: var(--editorColor50); font-size: 12px; line-height: 1.4; }.kdbx-password-rule.error { color: var(--deleteColor, #ff6969) !important; }:global(.kdbx-reset-password-dialog .el-input.is-password-invalid .el-input__wrapper) { box-shadow: 0 0 0 1px var(--deleteColor, #ff6969) inset !important; }.kdbx-password-view { display: flex; align-items: center; gap: 6px; }.kdbx-password-view > span { min-width: 0; flex: 1; }.kdbx-password-view > button { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: var(--editorColor50); }.kdbx-password-view > button:hover { background: var(--floatHoverColor); color: var(--editorColor); }
 .kdbx-totp-view { display: flex; align-items: center; gap: 10px; }
@@ -1235,8 +1279,10 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; } 
 :global(.kdbx-dialog .el-input__wrapper), :global(.kdbx-dialog .el-select__wrapper), :global(.kdbx-dialog .el-textarea__inner), :global(.kdbx-message-box .el-input__wrapper) { background: var(--inputBgColor) !important; box-shadow: 0 0 0 1px var(--floatBorderColor) inset !important; }
 :global(.kdbx-dialog input.el-input__inner), :global(.kdbx-message-box input.el-input__inner) { border: 0 !important; background: transparent !important; box-shadow: none !important; color: var(--editorColor80) !important; padding: 0 !important; }
 :global(.kdbx-dialog .el-input__inner::placeholder), :global(.kdbx-message-box .el-input__inner::placeholder) { color: var(--editorColor50) !important; }
-:global(.kdbx-dialog .el-button--default), :global(.kdbx-message-box .el-button--default) { background: var(--buttonBgColor) !important; border-color: var(--floatBorderColor) !important; color: var(--buttonFontColor) !important; }
-:global(.kdbx-dialog .el-button--primary), :global(.kdbx-message-box .el-button--primary) { background: var(--buttonPrimaryBgColor) !important; border-color: var(--buttonPrimaryBorder) !important; color: var(--buttonPrimaryFontColor) !important; }
+:global(.kdbx-dialog .el-button--default:not(.is-link):not(.is-text)), :global(.kdbx-dialog .el-button:not(.el-button--primary):not(.el-button--success):not(.el-button--danger):not(.el-button--warning):not(.is-link):not(.is-text)), :global(.kdbx-message-box .el-button--default) { background: var(--buttonBgColor) !important; border: 1px solid var(--floatBorderColor) !important; color: var(--buttonFontColor) !important; }
+:global(.kdbx-dialog .el-button--primary:not(.is-link):not(.is-text)), :global(.kdbx-message-box .el-button--primary) { background: var(--buttonPrimaryBgColor) !important; border-color: var(--buttonPrimaryBorder) !important; color: var(--buttonPrimaryFontColor) !important; }
+:global(.kdbx-dialog .el-checkbox__inner) { background-color: var(--inputBgColor) !important; border: 1.5px solid var(--editorColor50) !important; }
+:global(.kdbx-dialog .el-checkbox__input.is-checked .el-checkbox__inner) { background-color: var(--themeColor) !important; border-color: var(--themeColor) !important; }
 :global(.kdbx-dialog .el-tag) { background: var(--floatHoverColor) !important; border-color: var(--floatBorderColor) !important; color: var(--editorColor80) !important; }
 :global(.kdbx-dialog .el-tag .el-tag__close) { background: transparent !important; color: var(--editorColor50) !important; }
 :global(.kdbx-dialog .el-tag .el-tag__close:hover) { background: var(--buttonBgColorHover) !important; color: var(--editorColor) !important; }
