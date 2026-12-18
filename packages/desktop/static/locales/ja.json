@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "ファイル名を入力（不正文字は自動除去）",
     "invalidFileNameRule": "ファイル名に使用できない記号（\\ / : * ? \" < > |）または予約名は使えません",
     "kdbxeClickRequireVaultTitle": "キーデータベースが必要です",
-    "kdbxeClickRequireVaultDesc": "KDBXE ファイルをインポートするには、先にキーデータベース（.kdbx）を新規作成または開いてロック解除してください。"
+    "kdbxeClickRequireVaultDesc": "KDBXE ファイルをインポートするには、先にキーデータベース（.kdbx）を新規作成または開いてロック解除してください。",
+    "kdbxeFileDeletedTitle": "ファイル削除済み",
+    "kdbxeFileDeletedDesc": "この KDBXE キーファイルは削除されたか存在しないため、インポートできません。"
   },
   "dialog": {
     "cancel": "キャンセル",

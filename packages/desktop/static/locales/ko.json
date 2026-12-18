@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "파일명 입력 (잘못된 문자 자동 제거)",
     "invalidFileNameRule": "파일 이름에는 사용할 수 없는 기호(\\ / : * ? \" < > |)나 예약어를 포함할 수 없습니다",
     "kdbxeClickRequireVaultTitle": "키 보관함 필요",
-    "kdbxeClickRequireVaultDesc": "이 KDBXE 파일을 가져오려면 먼저 키 보관함(.kdbx)을 새로 만들거나 열어 잠금을 해제하세요."
+    "kdbxeClickRequireVaultDesc": "이 KDBXE 파일을 가져오려면 먼저 키 보관함(.kdbx)을 새로 만들거나 열어 잠금을 해제하세요.",
+    "kdbxeFileDeletedTitle": "파일 삭제됨",
+    "kdbxeFileDeletedDesc": "이 KDBXE 키 파일이 삭제되었거나 존재하지 않아 가져올 수 없습니다."
   },
   "dialog": {
     "cancel": "취소",

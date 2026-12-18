@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Saisir le nom du fichier",
     "invalidFileNameRule": "Le nom ne peut pas contenir de caractères interdits (\\ / : * ? \" < > |)",
     "kdbxeClickRequireVaultTitle": "Coffre-fort requis",
-    "kdbxeClickRequireVaultDesc": "Veuillez créer ou ouvrir et déverrouiller un coffre-fort (.kdbx) avant d’importer ce fichier KDBXE."
+    "kdbxeClickRequireVaultDesc": "Veuillez créer ou ouvrir et déverrouiller un coffre-fort (.kdbx) avant d’importer ce fichier KDBXE.",
+    "kdbxeFileDeletedTitle": "Fichier supprimé",
+    "kdbxeFileDeletedDesc": "Ce fichier de clés KDBXE a été supprimé ou n'existe plus et ne peut pas être importé."
   },
   "dialog": {
     "cancel": "Annuler",

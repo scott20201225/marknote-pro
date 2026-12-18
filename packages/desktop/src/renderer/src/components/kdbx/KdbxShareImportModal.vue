@@ -252,6 +252,7 @@ const submitImport = async () => {
           }
         )
         await window.electron.ipcRenderer.invoke('mt::kdbx::delete-import-file', importedFilePath)
+        bus.emit('KDBX::kdbxe-deleted', importedFilePath)
         ElMessage.success(t('kdbx.tempKdbxeDeleted'))
       } catch {
         // User kept the .kdbxe file

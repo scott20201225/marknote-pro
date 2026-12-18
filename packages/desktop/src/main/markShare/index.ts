@@ -10,6 +10,7 @@ import type {
   MarkShareSendRequest
 } from '../../shared/types/markShare'
 import { getMarkShareManager, MarkShareManager } from './markShareManager'
+import { resolveKdbxImportTarget } from './kdbxImportResolve'
 import { t } from '../i18n'
 import {
   MarkShareHudOverlay,
@@ -250,6 +251,38 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
   ipcMain.handle('mt::mark-share:clear-history', async () => {
     return manager.clearHistory()
   })
+
+  ipcMain.handle(
+    'mt::mark-share:resolve-kdbx-import',
+    async (_event, req?: { offerId?: string; candidates?: string[] }) => {
+      return resolveKdbxImportTarget({
+        offerId: req?.offerId,
+        candidates: req?.candidates,
+        hasMemoryStream: (id) => Boolean(manager.getKdbxMemoryStream(id))
+      })
+    }
+  )
+
+  ipcMain.handle(
+    'mt::mark-share:check-kdbx-records',
+    async (_event, records?: Array<{ id: string; candidates: string[] }>) => {
+      const result: Record<string, boolean> = {}
+      const list = Array.isArray(records) ? records : []
+      await Promise.all(
+        list.map(async (item) => {
+          const id = String(item?.id || '').trim()
+          if (!id) return
+          const resolved = await resolveKdbxImportTarget({
+            offerId: id,
+            candidates: item?.candidates,
+            hasMemoryStream: (offerId) => Boolean(manager.getKdbxMemoryStream(offerId))
+          })
+          result[id] = resolved.exists
+        })
+      )
+      return result
+    }
+  )
 
   ipcMain.handle(
     'mt::mark-share:open-path',

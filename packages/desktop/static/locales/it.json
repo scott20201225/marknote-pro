@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Inserisci il nome del file",
     "invalidFileNameRule": "Il nome non può contenere caratteri non validi (\\ / : * ? \" < > |)",
     "kdbxeClickRequireVaultTitle": "Archivio chiavi richiesto",
-    "kdbxeClickRequireVaultDesc": "Crea o apri e sblocca prima un archivio (.kdbx) per importare questo file KDBXE."
+    "kdbxeClickRequireVaultDesc": "Crea o apri e sblocca prima un archivio (.kdbx) per importare questo file KDBXE.",
+    "kdbxeFileDeletedTitle": "File eliminato",
+    "kdbxeFileDeletedDesc": "Questo file di chiavi KDBXE è stato eliminato o non esiste più e non può essere importato."
   },
   "dialog": {
     "cancel": "Cancel",

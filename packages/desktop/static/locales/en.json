@@ -1406,7 +1406,9 @@
     "incomingFileNamePlaceholder": "Enter filename (invalid characters stripped; same-name files follow conflict strategy)",
     "invalidFileNameRule": "Filename cannot contain illegal characters (\\ / : * ? \" < > |) or reserved system names",
     "kdbxeClickRequireVaultTitle": "Key Vault Required",
-    "kdbxeClickRequireVaultDesc": "Please create or open and unlock a key vault (.kdbx) first in order to import this KDBXE key file."
+    "kdbxeClickRequireVaultDesc": "Please create or open and unlock a key vault (.kdbx) first in order to import this KDBXE key file.",
+    "kdbxeFileDeletedTitle": "File Deleted",
+    "kdbxeFileDeletedDesc": "This KDBXE key package has been deleted or no longer exists and cannot be imported."
   },
   "dialog": {
     "cancel": "Cancel",

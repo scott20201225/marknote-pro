@@ -404,6 +404,14 @@ export interface IpcInvokeChannels {
   }
   'mt::mark-share:reject': { args: [offerId: string]; ret: boolean }
   'mt::mark-share:clear-history': { args: []; ret: MarkShareHistoryRecord[] }
+  'mt::mark-share:resolve-kdbx-import': {
+    args: [req: { offerId?: string; candidates?: string[] }]
+    ret: { exists: boolean; mode?: 'file' | 'stream'; filePath?: string; streamOfferId?: string }
+  }
+  'mt::mark-share:check-kdbx-records': {
+    args: [records: Array<{ id: string; candidates: string[] }>]
+    ret: Record<string, boolean>
+  }
   'mt::mark-share:open-path': {
     args: [targetPath: string | { paths?: string[] }]
     ret: boolean | { ok: boolean; openedPath?: string; fallbackParent?: boolean; error?: string }

@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Dateinamen eingeben",
     "invalidFileNameRule": "Dateiname darf keine unzulässigen Zeichen (\\ / : * ? \" < > |) enthalten",
     "kdbxeClickRequireVaultTitle": "Schlüsseltresor erforderlich",
-    "kdbxeClickRequireVaultDesc": "Bitte erstellen oder öffnen und entsperren Sie zuerst einen Schlüsseltresor (.kdbx), um diese KDBXE-Datei zu importieren."
+    "kdbxeClickRequireVaultDesc": "Bitte erstellen oder öffnen und entsperren Sie zuerst einen Schlüsseltresor (.kdbx), um diese KDBXE-Datei zu importieren.",
+    "kdbxeFileDeletedTitle": "Datei gelöscht",
+    "kdbxeFileDeletedDesc": "Diese KDBXE-Schlüsseldatei wurde gelöscht oder existiert nicht mehr und kann nicht importiert werden."
   },
   "dialog": {
     "cancel": "Abbrechen",

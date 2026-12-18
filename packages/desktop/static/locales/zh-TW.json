@@ -1213,7 +1213,9 @@
     "incomingFileNamePlaceholder": "輸入儲存檔名（自動過濾非法字元，同名時依下方策略處理）",
     "invalidFileNameRule": "檔名不可包含系統非法字元（\\ / : * ? \" < > |）或系統保留名稱",
     "kdbxeClickRequireVaultTitle": "需要金鑰庫才能匯入",
-    "kdbxeClickRequireVaultDesc": "請先新增金鑰庫或開啟並解鎖一個金鑰庫（.kdbx），再匯入此 KDBXE 加密金鑰檔案。"
+    "kdbxeClickRequireVaultDesc": "請先新增金鑰庫或開啟並解鎖一個金鑰庫（.kdbx），再匯入此 KDBXE 加密金鑰檔案。",
+    "kdbxeFileDeletedTitle": "檔案已刪除",
+    "kdbxeFileDeletedDesc": "該 KDBXE 金鑰檔案已被刪除或不存在，無法匯入。"
   },
   "dialog": {
     "cancel": "取消",

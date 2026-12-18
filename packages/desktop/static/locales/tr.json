@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Dosya adını girin",
     "invalidFileNameRule": "Dosya adı geçersiz karakterler (\\ / : * ? \" < > |) içeremez",
     "kdbxeClickRequireVaultTitle": "Anahtar Kasası Gerekli",
-    "kdbxeClickRequireVaultDesc": "Bu KDBXE dosyasını içe aktarmak için lütfen önce bir anahtar kasası (.kdbx) oluşturun veya açıp kilidini açın."
+    "kdbxeClickRequireVaultDesc": "Bu KDBXE dosyasını içe aktarmak için lütfen önce bir anahtar kasası (.kdbx) oluşturun veya açıp kilidini açın.",
+    "kdbxeFileDeletedTitle": "Dosya Silindi",
+    "kdbxeFileDeletedDesc": "Bu KDBXE anahtar dosyası silinmiş veya artık mevcut değil, içe aktarılamıyor."
   },
   "dialog": {
     "cancel": "İptal",

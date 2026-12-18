@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Digite o nome do arquivo",
     "invalidFileNameRule": "O nome não pode conter caracteres inválidos (\\ / : * ? \" < > |)",
     "kdbxeClickRequireVaultTitle": "Cofre de chaves necessário",
-    "kdbxeClickRequireVaultDesc": "Crie ou abra e desbloqueie um cofre (.kdbx) primeiro para importar este arquivo KDBXE."
+    "kdbxeClickRequireVaultDesc": "Crie ou abra e desbloqueie um cofre (.kdbx) primeiro para importar este arquivo KDBXE.",
+    "kdbxeFileDeletedTitle": "Arquivo excluído",
+    "kdbxeFileDeletedDesc": "Este pacote de chaves KDBXE foi excluído ou não existe mais e não pode ser importado."
   },
   "dialog": {
     "cancel": "Cancelar",

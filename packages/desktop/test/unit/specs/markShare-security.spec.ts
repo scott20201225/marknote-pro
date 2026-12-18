@@ -31,6 +31,7 @@ import {
   generateStrongMarkSharePassword
 } from '../../../src/main/markShare/markShareProtocol'
 import { MarkShareDiscovery } from '../../../src/main/markShare/markShareDiscovery'
+import { resolveKdbxImportTarget } from '../../../src/main/markShare/kdbxImportResolve'
 import { MarkShareManager } from '../../../src/main/markShare/markShareManager'
 import { MarkShareHudOverlay } from '../../../src/main/markShare/markShareHudOverlay'
 import { extractIpcErrorMessage } from '../../../src/renderer/src/util/ipcError'
@@ -464,5 +465,43 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
         isDark: true
       })
     ).toBe(process.platform === 'darwin' ? '#00000000' : '#282828')
+  })
+
+  it('M-10: resolveKdbxImportTarget checks disk .kdbxe file existence and detects deleted files', async () => {
+    const kdbxDir = path.join(tempUserDataDir, 'AREA_Kdbxes')
+    await fsPromises.mkdir(kdbxDir, { recursive: true })
+    const kdbxeFile = path.join(kdbxDir, 'team-secrets.kdbxe')
+    await fsPromises.writeFile(kdbxeFile, Buffer.from('encrypted-kdbxe-data'))
+
+    const found = await resolveKdbxImportTarget({
+      offerId: 'offer-hist-1',
+      candidates: [kdbxeFile, kdbxDir],
+      hasMemoryStream: () => false
+    })
+    expect(found).toEqual({
+      exists: true,
+      mode: 'file',
+      filePath: kdbxeFile
+    })
+
+    // Once deleted on disk, directory candidate must NOT satisfy file import
+    await fsPromises.unlink(kdbxeFile)
+    const missing = await resolveKdbxImportTarget({
+      offerId: 'offer-hist-1',
+      candidates: [kdbxeFile, kdbxDir],
+      hasMemoryStream: () => false
+    })
+    expect(missing).toEqual({ exists: false })
+
+    const fallbackStream = await resolveKdbxImportTarget({
+      offerId: 'offer-hist-1',
+      candidates: [kdbxeFile],
+      hasMemoryStream: (id) => id === 'offer-hist-1'
+    })
+    expect(fallbackStream).toEqual({
+      exists: true,
+      mode: 'stream',
+      streamOfferId: 'offer-hist-1'
+    })
   })
 })

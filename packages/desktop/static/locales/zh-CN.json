@@ -1406,7 +1406,9 @@
     "incomingFileNamePlaceholder": "输入保存文件名（自动过滤非法字符，同名时按下方策略处理）",
     "invalidFileNameRule": "文件名不能包含系统非法字符（\\ / : * ? \" < > |）或系统保留名称",
     "kdbxeClickRequireVaultTitle": "需要密钥库才能导入",
-    "kdbxeClickRequireVaultDesc": "请先新建密钥库或打开并解锁一个密钥库（.kdbx），再导入此 KDBXE 加密密钥文件。"
+    "kdbxeClickRequireVaultDesc": "请先新建密钥库或打开并解锁一个密钥库（.kdbx），再导入此 KDBXE 加密密钥文件。",
+    "kdbxeFileDeletedTitle": "文件已删除",
+    "kdbxeFileDeletedDesc": "该 KDBXE 密钥文件已被删除或不存在，无法导入。"
   },
   "dialog": {
     "cancel": "取消",

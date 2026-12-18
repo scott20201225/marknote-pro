@@ -1178,7 +1178,9 @@
     "incomingFileNamePlaceholder": "Introduce el nombre del archivo",
     "invalidFileNameRule": "El nombre no puede contener caracteres no válidos (\\ / : * ? \" < > |)",
     "kdbxeClickRequireVaultTitle": "Se requiere bóveda de claves",
-    "kdbxeClickRequireVaultDesc": "Crea o abre y desbloquea una bóveda (.kdbx) primero para importar este archivo KDBXE."
+    "kdbxeClickRequireVaultDesc": "Crea o abre y desbloquea una bóveda (.kdbx) primero para importar este archivo KDBXE.",
+    "kdbxeFileDeletedTitle": "Archivo eliminado",
+    "kdbxeFileDeletedDesc": "Este paquete de claves KDBXE ha sido eliminado o ya no existe y no se puede importar."
   },
   "dialog": {
     "cancel": "Cancelar",
