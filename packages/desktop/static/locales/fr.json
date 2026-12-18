@@ -2248,7 +2248,10 @@
     "sasInputInvalidWarn": "Veuillez saisir un code valide à 6 chiffres",
     "errSasMismatch": "Code incorrect. {remaining} tentatives restantes.",
     "errSasLockout": "Transfert refusé après 5 échecs.",
-    "hudCompletedReceiveWithDir": "Transfert terminé. Veuillez vérifier « {dir} » ({label})"
+    "hudCompletedReceiveWithDir": "Transfert terminé. Veuillez vérifier « {dir} » ({label})",
+    "myDeviceLanIpLabel": "IP LAN de l’appareil",
+    "copyLocalIp": "Copier l’IP locale",
+    "copiedLocalIp": "IP locale copiée"
   },
   "titleBar": {
     "untitledHeading": "Sans titre",

@@ -2248,7 +2248,10 @@
     "sasInputInvalidWarn": "Geçerli 6 haneli güvenlik kodu girin",
     "errSasMismatch": "Güvenlik kodu hatalı. {remaining} deneme kaldı.",
     "errSasLockout": "5 hatalı deneme sonrası aktarım reddedildi.",
-    "hudCompletedReceiveWithDir": "Aktarım tamamlandı. Lütfen \"{dir}\" klasörünü kontrol edin ({label})"
+    "hudCompletedReceiveWithDir": "Aktarım tamamlandı. Lütfen \"{dir}\" klasörünü kontrol edin ({label})",
+    "myDeviceLanIpLabel": "Cihaz Yerel Ağ IP",
+    "copyLocalIp": "Yerel IP Kopyala",
+    "copiedLocalIp": "Yerel ağ IP kopyalandı"
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

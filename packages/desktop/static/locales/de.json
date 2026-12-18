@@ -2249,7 +2249,10 @@
     "sasInputInvalidWarn": "Bitte einen gültigen 6-stelligen Code eingeben",
     "errSasMismatch": "Falscher Sicherheitscode. Noch {remaining} Versuche.",
     "errSasLockout": "Übertragung nach 5 Fehlversuchen abgelehnt.",
-    "hudCompletedReceiveWithDir": "Übertragung abgeschlossen. Siehe „{dir}“ ({label})"
+    "hudCompletedReceiveWithDir": "Übertragung abgeschlossen. Siehe „{dir}“ ({label})",
+    "myDeviceLanIpLabel": "Geräte-LAN-IP",
+    "copyLocalIp": "LAN-IP kopieren",
+    "copiedLocalIp": "Lokale LAN-IP kopiert"
   },
   "titleBar": {
     "untitledHeading": "Ohne Titel",

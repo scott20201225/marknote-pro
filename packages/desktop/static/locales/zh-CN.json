@@ -2455,7 +2455,10 @@
     "sasInputInvalidWarn": "请输入有效的 6 位数字安全确认码",
     "errSasMismatch": "安全确认码错误，还剩 {remaining} 次尝试机会",
     "errSasLockout": "安全确认码连续错误 5 次，本次传输已拒绝",
-    "hudCompletedReceiveWithDir": "已传输完成，请到「{dir}」查看（{label}）"
+    "hudCompletedReceiveWithDir": "已传输完成，请到「{dir}」查看（{label}）",
+    "myDeviceLanIpLabel": "设备局域网 IP",
+    "copyLocalIp": "复制局域网 IP",
+    "copiedLocalIp": "已复制设备局域网 IP"
   },
   "titleBar": {
     "untitledHeading": "无标题",

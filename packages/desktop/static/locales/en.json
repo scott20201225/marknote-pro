@@ -1878,7 +1878,10 @@
     "sasInputInvalidWarn": "Please enter a valid 6-digit security code",
     "errSasMismatch": "Incorrect security code. {remaining} attempts remaining.",
     "errSasLockout": "Transfer rejected after 5 failed security code attempts.",
-    "hudCompletedReceiveWithDir": "Transfer completed. Check \"{dir}\" ({label})"
+    "hudCompletedReceiveWithDir": "Transfer completed. Check \"{dir}\" ({label})",
+    "myDeviceLanIpLabel": "Device LAN IP",
+    "copyLocalIp": "Copy LAN IP",
+    "copiedLocalIp": "Device LAN IP copied"
   },
   "titleBar": {
     "untitledHeading": "Untitled",

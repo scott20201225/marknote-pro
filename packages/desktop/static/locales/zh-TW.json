@@ -2285,7 +2285,10 @@
     "sasInputInvalidWarn": "請輸入有效的 6 位數字安全確認碼",
     "errSasMismatch": "安全確認碼錯誤，還剩 {remaining} 次嘗試機會",
     "errSasLockout": "安全確認碼連續錯誤 5 次，本次傳輸已拒絕",
-    "hudCompletedReceiveWithDir": "已傳輸完成，請到「{dir}」查看（{label}）"
+    "hudCompletedReceiveWithDir": "已傳輸完成，請到「{dir}」查看（{label}）",
+    "myDeviceLanIpLabel": "裝置區域網路 IP",
+    "copyLocalIp": "複製區域網路 IP",
+    "copiedLocalIp": "已複製裝置區域網路 IP"
   },
   "titleBar": {
     "untitledHeading": "無標題",

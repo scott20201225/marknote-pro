@@ -2248,7 +2248,10 @@
     "sasInputInvalidWarn": "유효한 6자리 숫자 보안 코드를 입력하세요",
     "errSasMismatch": "보안 코드가 일치하지 않습니다. ({remaining}회 남음)",
     "errSasLockout": "보안 코드 5회 오류로 전송이 거부되었습니다.",
-    "hudCompletedReceiveWithDir": "전송이 완료되었습니다. \"{dir}\"에서 확인하세요 ({label})"
+    "hudCompletedReceiveWithDir": "전송이 완료되었습니다. \"{dir}\"에서 확인하세요 ({label})",
+    "myDeviceLanIpLabel": "기기 LAN IP",
+    "copyLocalIp": "LAN IP 복사",
+    "copiedLocalIp": "로컬 LAN IP를 복사했습니다"
   },
   "titleBar": {
     "untitledHeading": "제목 없음",

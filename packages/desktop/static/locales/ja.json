@@ -2248,7 +2248,10 @@
     "sasInputInvalidWarn": "有効な 6 桁の数字確認コードを入力してください",
     "errSasMismatch": "確認コードが正しくありません（残り {remaining} 回）",
     "errSasLockout": "確認コードの入力に 5 回失敗したため転送を拒否しました",
-    "hudCompletedReceiveWithDir": "転送が完了しました。「{dir}」を確認してください（{label}）"
+    "hudCompletedReceiveWithDir": "転送が完了しました。「{dir}」を確認してください（{label}）",
+    "myDeviceLanIpLabel": "端末 LAN IP",
+    "copyLocalIp": "LAN IP をコピー",
+    "copiedLocalIp": "ローカル LAN IP をコピーしました"
   },
   "titleBar": {
     "untitledHeading": "無題",

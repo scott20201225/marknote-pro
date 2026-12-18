@@ -49,6 +49,21 @@
         </template>
       </div>
 
+      <div v-if="localLanIpText" class="ms-ip-bar">
+        <span class="ms-alias-label">{{ t('markShare.myDeviceLanIpLabel') }}：</span>
+        <span class="ms-ip-value" :title="localLanIpText">
+          {{ localLanIpText }}
+        </span>
+        <button
+          type="button"
+          class="ms-icon-edit-btn"
+          :title="t('markShare.copyLocalIp')"
+          @click="copyLocalLanIp"
+        >
+          {{ localIpCopied ? '✓' : '📋' }}
+        </button>
+      </div>
+
       <div class="ms-switch-row">
         <div class="ms-switch-text">
           <div class="ms-switch-label">{{ t('markShare.enableSwitch') }}</div>
@@ -356,6 +371,15 @@ const editingSelfAlias = ref(false)
 const selfAliasDraft = ref('')
 const editingPeerKey = ref<string | null>(null)
 const peerAliasDraft = ref('')
+const localIpCopied = ref(false)
+
+const localLanIpText = computed(() => {
+  const ips = (markShareStore.config.localIps || []).filter(Boolean)
+  const preferred = ips.filter(
+    (ip) => ip !== '127.0.0.1' && !ip.startsWith('169.254.') && !/^198\.1[89]\./.test(ip)
+  )
+  return preferred[0] || ips[0] || ''
+})
 
 const unrecognizedFolders = computed(() => {
   const rootTree = projectStore.projectTree
@@ -382,7 +406,7 @@ const unrecognizedFolders = computed(() => {
 })
 
 onMounted(() => {
-  void markShareStore.init()
+  void markShareStore.init().then(() => markShareStore.refreshState())
 })
 
 const filteredHistory = computed(() => {
@@ -455,6 +479,16 @@ const startEditSelfAlias = (): void => {
 const saveSelfAlias = async (): Promise<void> => {
   await markShareStore.setDeviceAlias(selfAliasDraft.value)
   editingSelfAlias.value = false
+}
+
+const copyLocalLanIp = (): void => {
+  if (!localLanIpText.value) return
+  window.electron.clipboard.writeText(localLanIpText.value)
+  localIpCopied.value = true
+  markShareStore.showNotice('success', t('markShare.copiedLocalIp'))
+  window.setTimeout(() => {
+    localIpCopied.value = false
+  }, 1800)
 }
 
 const startEditPeerAlias = (device: MarkShareDevice): void => {
@@ -591,8 +625,26 @@ const onDeviceDrop = async (peerKey: string, e: DragEvent): Promise<void> => {
   align-items: center;
   gap: 4px;
   font-size: 11px;
+}
+
+.ms-ip-bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 11px;
   padding-bottom: 4px;
   border-bottom: 1px dashed rgba(128, 128, 128, 0.2);
+}
+
+.ms-ip-value {
+  flex: 1;
+  min-width: 0;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-weight: 600;
+  color: var(--themeColor, #409eff);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .ms-alias-label {

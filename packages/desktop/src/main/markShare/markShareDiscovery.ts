@@ -178,19 +178,47 @@ export function makeMarkSharePeerKey(deviceId: string, appType: MarkShareAppType
   return `${deviceId}:${appType}`
 }
 
+const VIRTUAL_IFACE_NAME_RE =
+  /^(?:utun|tun|tap|ppp|ipsec|wg|tailscale|zt|zero|bridge|docker|br-|veth|virbr|vmnet|vboxnet|lo|awdl|llw)/i
+const VIRTUAL_DESC_NAME_RE = /(?:virtual|vmware|vbox|hyper-v|wsl|vethernet|loopback|tunnel|wireguard|tailscale|zerotier|clash|mihomo|sing-box)/i
+
+function lanIpPriority(ifaceName: string, address: string): number {
+  const isVirtualIface = VIRTUAL_IFACE_NAME_RE.test(ifaceName) || VIRTUAL_DESC_NAME_RE.test(ifaceName)
+  const isLinkLocal = address.startsWith('169.254.')
+  const isBenchmarkTun = /^198\.1[89]\./.test(address)
+  const is192 = address.startsWith('192.168.')
+  const is172 = /^172\.(1[6-9]|2\d|3[01])\./.test(address)
+  const is10 = address.startsWith('10.')
+
+  if (isBenchmarkTun || isLinkLocal) return 90
+  if (!isVirtualIface && is192) return 0
+  if (!isVirtualIface && is172) return 1
+  if (!isVirtualIface && is10) return 2
+  if (!isVirtualIface) return 5
+  if (is192) return 20
+  if (is172) return 21
+  if (is10) return 22
+  return 50
+}
+
 export function getLocalIPv4Addresses(): string[] {
   const interfaces = os.networkInterfaces()
-  const ips: string[] = []
+  const candidates: Array<{ address: string; priority: number }> = []
   for (const name of Object.keys(interfaces)) {
     const entries = interfaces[name]
     if (!entries) continue
     for (const info of entries) {
       if (info.family === 'IPv4' && !info.internal) {
-        ips.push(info.address)
+        candidates.push({
+          address: info.address,
+          priority: lanIpPriority(name, info.address)
+        })
       }
     }
   }
-  return ips.length > 0 ? ips : ['127.0.0.1']
+  if (candidates.length === 0) return ['127.0.0.1']
+  candidates.sort((a, b) => a.priority - b.priority)
+  return [...new Set(candidates.map((c) => c.address))]
 }
 
 function getDirectedBroadcastAddresses(): string[] {

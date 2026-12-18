@@ -65,6 +65,23 @@ export const useMarkShareStore = defineStore('markShare', () => {
   const sendHistory = computed(() => history.value.filter((r) => r.direction === 'send'))
   const receiveHistory = computed(() => history.value.filter((r) => r.direction === 'receive'))
 
+  async function refreshState(): Promise<void> {
+    try {
+      const state = (await window.electron.ipcRenderer.invoke('mt::mark-share:get-state')) as {
+        config: MarkShareConfigState
+        devices: MarkShareDevice[]
+        activeOffers: MarkShareOffer[]
+        history: MarkShareHistoryRecord[]
+      }
+      if (state?.config) config.value = state.config
+      if (Array.isArray(state?.devices)) devices.value = state.devices
+      if (Array.isArray(state?.activeOffers)) activeOffers.value = state.activeOffers
+      if (Array.isArray(state?.history)) history.value = state.history
+    } catch (err) {
+      console.warn('[MarkShareStore] Failed to refresh state:', err)
+    }
+  }
+
   async function init(): Promise<void> {
     if (initialized.value) return
     initialized.value = true
@@ -334,6 +351,7 @@ export const useMarkShareStore = defineStore('markShare', () => {
     dragRadarPaths,
     dragRadarIsExternal,
     init,
+    refreshState,
     setEnabled,
     setAutoStart,
     setDeviceAlias,
