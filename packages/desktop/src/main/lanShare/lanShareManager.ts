@@ -14,16 +14,33 @@ import type {
   LanShareDownloadBatchRequest,
   LanShareDownloadBatchResult,
   CreateLanShareOptions,
+  ResumeLanShareOptions,
   DiscoveredLanShare
 } from '../../shared/types/lanShare'
+import { isSafeFileId } from '../../shared/safePath'
 import { buildTransferPlan } from '../utils/transferConflictResolver'
 import { LanShareServer } from './lanShareServer'
 import { LanDiscovery } from './lanDiscovery'
 import { getCurrentLanguage, t } from '../i18n'
 
+export const MIN_LAN_SHARE_DURATION_MINUTES = 1
+export const MAX_LAN_SHARE_DURATION_MINUTES = 60
+export const DEFAULT_LAN_SHARE_DURATION_MINUTES = 60
+
+export function normalizeLanShareDurationMinutes(input?: number): number {
+  if (typeof input !== 'number' || !Number.isFinite(input)) {
+    return DEFAULT_LAN_SHARE_DURATION_MINUTES
+  }
+  return Math.min(
+    MAX_LAN_SHARE_DURATION_MINUTES,
+    Math.max(MIN_LAN_SHARE_DURATION_MINUTES, Math.round(input))
+  )
+}
+
 export class LanShareManager extends EventEmitter {
   private shares: Map<string, LanShareRecord> = new Map()
   private servers: Map<string, LanShareServer> = new Map()
+  private autoCloseTimers: Map<string, ReturnType<typeof setTimeout>> = new Map()
   private discovery: LanDiscovery
   private storagePath: string
   private appType: 'marknotepro' | 'marktextpro'
@@ -48,12 +65,40 @@ export class LanShareManager extends EventEmitter {
 
   public async cleanup(): Promise<void> {
     this.discovery.stop()
+    for (const timer of this.autoCloseTimers.values()) {
+      clearTimeout(timer)
+    }
+    this.autoCloseTimers.clear()
     for (const server of this.servers.values()) {
       try {
         await server.stop()
       } catch {}
     }
     this.servers.clear()
+  }
+
+  private clearAutoCloseTimer(id: string): void {
+    const existing = this.autoCloseTimers.get(id)
+    if (existing) {
+      clearTimeout(existing)
+      this.autoCloseTimers.delete(id)
+    }
+  }
+
+  private scheduleAutoCloseTimer(record: LanShareRecord, durationMinutes?: number): void {
+    this.clearAutoCloseTimer(record.id)
+    const minutes = normalizeLanShareDurationMinutes(durationMinutes ?? record.durationMinutes)
+    record.durationMinutes = minutes
+    const delayMs = minutes * 60 * 1000
+    record.expiresAt = Date.now() + delayMs
+    const timer = setTimeout(() => {
+      this.autoCloseTimers.delete(record.id)
+      void this.stopShare(record.id).catch((err) => {
+        console.warn('[LanShareManager] Auto-close stopShare failed:', record.id, err)
+      })
+    }, delayMs)
+    timer.unref?.()
+    this.autoCloseTimers.set(record.id, timer)
   }
 
   public getMyShares(): LanShareRecord[] {
@@ -97,6 +142,7 @@ export class LanShareManager extends EventEmitter {
     }
 
     const ip = this.getLocalLanIp()
+    const durationMinutes = normalizeLanShareDurationMinutes(options.durationMinutes)
     const record: LanShareRecord = {
       id,
       title: (options.title || '').trim(),
@@ -109,7 +155,10 @@ export class LanShareManager extends EventEmitter {
       url: `http://${ip}:${this.defaultPort}`,
       status: 'stopped',
       createdAt: Date.now(),
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      durationMinutes,
+      expiresAt: 0,
+      requiresPasswordSetup: false
     }
 
     const server = new LanShareServer(record, this.appType)
@@ -117,6 +166,7 @@ export class LanShareManager extends EventEmitter {
     record.port = boundPort
     record.url = `http://${ip}:${boundPort}`
     record.status = 'running'
+    this.scheduleAutoCloseTimer(record, durationMinutes)
 
     this.shares.set(id, record)
     this.servers.set(id, server)
@@ -129,6 +179,7 @@ export class LanShareManager extends EventEmitter {
   }
 
   public async stopShare(id: string): Promise<void> {
+    this.clearAutoCloseTimer(id)
     const record = this.shares.get(id)
     const server = this.servers.get(id)
     if (server) {
@@ -138,6 +189,7 @@ export class LanShareManager extends EventEmitter {
 
     if (record) {
       record.status = 'stopped'
+      record.expiresAt = 0
       record.updatedAt = Date.now()
       this.discovery.broadcastShareOffline(id)
       await this.persistShares()
@@ -145,11 +197,21 @@ export class LanShareManager extends EventEmitter {
     }
   }
 
-  public async resumeShare(id: string): Promise<LanShareRecord> {
+  public async resumeShare(id: string, options?: ResumeLanShareOptions): Promise<LanShareRecord> {
     const record = this.shares.get(id)
     if (!record) throw new Error(t('lanShare.errShareRecordNotFound'))
 
+    if (record.requiresPasswordSetup && options?.password === undefined) {
+      throw new Error(t('lanShare.errPasswordSetupRequiredOnRestart'))
+    }
+
+    if (options?.password !== undefined) {
+      record.password = options.password.trim()
+      record.requiresPasswordSetup = false
+    }
+
     // Stop existing if any
+    this.clearAutoCloseTimer(id)
     const existingServer = this.servers.get(id)
     if (existingServer) {
       await existingServer.stop()
@@ -181,9 +243,28 @@ export class LanShareManager extends EventEmitter {
     record.url = `http://${ip}:${port}`
     record.status = 'running'
     record.updatedAt = Date.now()
+    this.scheduleAutoCloseTimer(record, options?.durationMinutes ?? record.durationMinutes)
 
     this.servers.set(id, server)
     this.discovery.broadcastShareOnline(record)
+    await this.persistShares()
+    this.emit('my-shares-updated', this.getMyShares())
+
+    return JSON.parse(JSON.stringify(record))
+  }
+
+  public async updateShareDuration(id: string, durationMinutes: number): Promise<LanShareRecord> {
+    const record = this.shares.get(id)
+    if (!record) throw new Error(t('lanShare.errShareRecordNotFound'))
+
+    const minutes = normalizeLanShareDurationMinutes(durationMinutes)
+    record.durationMinutes = minutes
+    record.updatedAt = Date.now()
+
+    if (record.status === 'running') {
+      this.scheduleAutoCloseTimer(record, minutes)
+    }
+
     await this.persistShares()
     this.emit('my-shares-updated', this.getMyShares())
 
@@ -454,14 +535,17 @@ export class LanShareManager extends EventEmitter {
       }
 
       try {
-        const url = new URL(`/api/download/${fileId}`, remoteUrl)
-        if (password) url.searchParams.set('password', password)
-        if (token) url.searchParams.set('token', token)
+        if (!isSafeFileId(fileId)) {
+          throw new Error(t('lanShare.errInvalidFileIdHeading'))
+        }
+        const url = new URL(`/api/download/${encodeURIComponent(fileId)}`, remoteUrl)
+        const headers: Record<string, string> = {
+          'Accept-Language': getCurrentLanguage()
+        }
+        if (password) headers['x-share-password'] = password
+        if (token) headers['x-share-token'] = token
 
-        const req = http.get(
-          url,
-          { headers: { 'Accept-Language': getCurrentLanguage() }, timeout: 30000 },
-          (res) => {
+        const req = http.get(url, { headers, timeout: 30000 }, (res) => {
           if (res.statusCode === 429) {
             fail(new Error(t('lanShare.errIpLockedDownload')))
             return
@@ -535,12 +619,23 @@ export class LanShareManager extends EventEmitter {
       if (fs.existsSync(this.storagePath)) {
         const content = await fsPromises.readFile(this.storagePath, 'utf8')
         const rawList = JSON.parse(content)
+        let hadStalePasswords = false
         if (Array.isArray(rawList)) {
           for (const item of rawList) {
-            // Reset status to 'stopped' on boot
+            if (typeof item?.password === 'string' && item.password.length > 0) {
+              hadStalePasswords = true
+            }
+            // Memory-only passwords: never restore from disk; require re-setup on resume after restart
             item.status = 'stopped'
+            item.password = ''
+            item.expiresAt = 0
+            item.durationMinutes = normalizeLanShareDurationMinutes(item.durationMinutes)
+            item.requiresPasswordSetup = true
             this.shares.set(item.id, item)
           }
+        }
+        if (hadStalePasswords) {
+          await this.persistShares()
         }
       }
     } catch (err) {
@@ -550,9 +645,16 @@ export class LanShareManager extends EventEmitter {
 
   private async persistShares(): Promise<void> {
     try {
-      const list = Array.from(this.shares.values())
+      const list = Array.from(this.shares.values()).map((record) => {
+        const { password: _omittedPassword, requiresPasswordSetup: _omittedReq, ...persisted } = record
+        return persisted
+      })
       await fsPromises.mkdir(path.dirname(this.storagePath), { recursive: true })
-      await fsPromises.writeFile(this.storagePath, JSON.stringify(list, null, 2), 'utf8')
+      await fsPromises.writeFile(this.storagePath, JSON.stringify(list, null, 2), {
+        encoding: 'utf8',
+        mode: 0o600
+      })
+      await fsPromises.chmod(this.storagePath, 0o600).catch(() => {})
     } catch (err) {
       console.warn('[LanShareManager] Failed to persist shares:', err)
     }

@@ -17,7 +17,8 @@ export default defineConfig({
       common: resolve(__dirname, 'src/common'),
       muya: resolve(__dirname, '../muyajs'),
       '@shared': resolve(__dirname, 'src/shared'),
-      main_renderer: resolve(__dirname, 'src/main')
+      main_renderer: resolve(__dirname, 'src/main'),
+      kdbxweb: resolve(__dirname, 'src/kdbxWebApp/kdbxweb/lib/index.ts')
     },
     extensions: ['.mjs', '.ts', '.js', '.json']
   }

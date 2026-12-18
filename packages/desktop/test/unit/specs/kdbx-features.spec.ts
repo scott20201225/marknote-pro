@@ -1,6 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
 import { isKdbxPasswordValid, KDBX_SPECIAL_CHARS } from '../../../src/shared/kdbxPassword'
-import { formatKdbxCountdown } from '../../../src/renderer/src/store/editor'
+import { formatKdbxCountdown, useEditorStore } from '../../../src/renderer/src/store/editor'
+import { usePreferencesStore } from '../../../src/renderer/src/store/preferences'
 
 describe('KDBX Password Complexity with Special Characters', () => {
   it('requires uppercase, lowercase, digit, and supported special character', () => {
@@ -63,5 +65,67 @@ describe('KDBX Countdown Formatter', () => {
     // Even if global preference changes to 60 minutes, the snapshot duration remains 5 minutes
     const unchangedRemaining = computeRemaining(now, initialUnlockMinutes)
     expect(formatKdbxCountdown(unchangedRemaining)).toBe('(3:55)')
+  })
+})
+
+describe('KDBX Auto-Lock Timer Lifecycle', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+    setActivePinia(createPinia())
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  it('restarts auto-lock countdown timer after unlock even if previously stopped when idle', async () => {
+    const invokeMock = vi.fn().mockResolvedValue(undefined)
+    ;(window as any).electron = {
+      ipcRenderer: {
+        invoke: invokeMock,
+        on: vi.fn()
+      }
+    }
+    ;(window as any).fileUtils = {
+      isSamePathSync: (a: string, b: string) => a === b
+    }
+
+    const preferencesStore = usePreferencesStore()
+    preferencesStore.kdbxAutoLockMinutes = 1
+    const editorStore = useEditorStore()
+
+    // Simulate idle startup check when no KDBX vault is unlocked -> stops interval
+    editorStore.START_KDBX_AUTO_LOCK_TIMER()
+    editorStore.CHECK_KDBX_AUTO_LOCK()
+
+    // Now open & unlock a KDBX tab
+    editorStore.tabs.push({
+      id: 'kdbx-tab-1',
+      pathname: '/tmp/test.kdbx',
+      filename: 'test.kdbx',
+      isKdbx: true,
+      isSaved: true
+    } as any)
+    editorStore.kdbxStates['kdbx-tab-1'] = {
+      id: 'kdbx-tab-1',
+      pathname: '/tmp/test.kdbx',
+      filename: 'test.kdbx',
+      locked: true,
+      modified: false,
+      isSaved: true,
+      isSaving: false
+    }
+
+    editorStore.SET_KDBX_UNLOCKED('/tmp/test.kdbx')
+    expect(editorStore.kdbxCountdowns['kdbx-tab-1']).toBe('(1:00)')
+
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(editorStore.kdbxCountdowns['kdbx-tab-1']).toBe('(0:45)')
+
+    await vi.advanceTimersByTimeAsync(46_000)
+    expect(invokeMock).toHaveBeenCalledWith('mt::kdbx::lock', '/tmp/test.kdbx')
+    expect(editorStore.kdbxStates['kdbx-tab-1'].locked).toBe(true)
+    expect(editorStore.kdbxCountdowns['kdbx-tab-1']).toBeUndefined()
   })
 })

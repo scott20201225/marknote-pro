@@ -8,13 +8,18 @@ import type { LanShareRecord, LanShareFileItem } from '../../shared/types/lanSha
 import { createZipBuffer } from './zipUtil'
 import { getTranslation, SUPPORTED_LANGUAGES } from 'common/i18n'
 import { getCurrentLanguage } from '../i18n'
-// @ts-ignore
-import { marked } from 'marked'
+import { escapeHtml, renderSafeMarkdownHtml } from './previewSanitizer'
 
 interface IpLockRecord {
   failedAttempts: number
   lockedUntil: number // timestamp ms
+  lastAttemptAt: number // timestamp ms
 }
+
+const MAX_IP_ATTEMPTS_ENTRIES = 2000
+const IP_ATTEMPT_IDLE_TTL_MS = 30 * 60 * 1000
+const TOKEN_TTL_MS = 2 * 60 * 60 * 1000
+const MAX_VALID_TOKENS = 500
 
 /**
  * 局域网 IP 防暴力破解锁定管理器
@@ -22,6 +27,38 @@ interface IpLockRecord {
  */
 export class IpLockManager {
   private static attempts: Map<string, IpLockRecord> = new Map()
+  private static cleanupTimer: ReturnType<typeof setInterval> | null = null
+
+  private static ensureCleanupTimer(): void {
+    if (this.cleanupTimer) return
+    this.cleanupTimer = setInterval(() => {
+      this.cleanupExpired()
+    }, 5 * 60 * 1000)
+    this.cleanupTimer.unref?.()
+  }
+
+  public static cleanupExpired(now = Date.now()): void {
+    for (const [ip, record] of this.attempts.entries()) {
+      if (record.lockedUntil > 0 && record.lockedUntil <= now) {
+        this.attempts.delete(ip)
+      } else if (record.lockedUntil === 0 && now - record.lastAttemptAt > IP_ATTEMPT_IDLE_TTL_MS) {
+        this.attempts.delete(ip)
+      }
+    }
+    if (this.attempts.size > MAX_IP_ATTEMPTS_ENTRIES) {
+      const sorted = Array.from(this.attempts.entries()).sort(
+        (a, b) => a[1].lastAttemptAt - b[1].lastAttemptAt
+      )
+      const excess = this.attempts.size - MAX_IP_ATTEMPTS_ENTRIES
+      for (let i = 0; i < excess; i++) {
+        this.attempts.delete(sorted[i][0])
+      }
+    }
+  }
+
+  public static reset(): void {
+    this.attempts.clear()
+  }
 
   public static normalizeIp(rawIp?: string): string {
     if (!rawIp) return '127.0.0.1'
@@ -47,12 +84,19 @@ export class IpLockManager {
   }
 
   public static recordFailure(ip: string): { locked: boolean; remainingAttempts: number; remainingMinutes: number } {
+    this.ensureCleanupTimer()
     const now = Date.now()
+    this.cleanupExpired(now)
     let record = this.attempts.get(ip)
     if (!record) {
-      record = { failedAttempts: 0, lockedUntil: 0 }
+      if (this.attempts.size >= MAX_IP_ATTEMPTS_ENTRIES) {
+        const oldestKey = this.attempts.keys().next().value
+        if (oldestKey) this.attempts.delete(oldestKey)
+      }
+      record = { failedAttempts: 0, lockedUntil: 0, lastAttemptAt: now }
       this.attempts.set(ip, record)
     }
+    record.lastAttemptAt = now
     record.failedAttempts += 1
     if (record.failedAttempts >= 5) {
       record.lockedUntil = now + 30 * 60 * 1000 // 锁定 30 分钟
@@ -71,8 +115,8 @@ export class LanShareServer {
   private readonly appType: 'marknotepro' | 'marktextpro'
   private server: http.Server | null = null
   private openSockets: Set<Socket> = new Set()
-  private validTokens: Set<string> = new Set()
-  private serverSecret: string = crypto.randomBytes(16).toString('hex')
+  private validTokens: Map<string, number> = new Map()
+  private serverSecret: string = crypto.randomBytes(32).toString('hex')
 
   constructor(share: LanShareRecord, appType: 'marknotepro' | 'marktextpro' = 'marknotepro') {
     this.share = share
@@ -139,8 +183,11 @@ export class LanShareServer {
       })
 
       this.server.listen(port, '0.0.0.0', () => {
+        const addr = this.server?.address()
+        const boundPort = typeof addr === 'object' && addr ? addr.port : port
+        this.share.port = boundPort
         this.share.status = 'running'
-        resolve(port)
+        resolve(boundPort)
       })
     })
   }
@@ -209,12 +256,55 @@ export class LanShareServer {
     return startPort
   }
 
+  private verifyPassword(input: string): boolean {
+    if (!this.share.password) return true
+    if (typeof input !== 'string' || !input) return false
+    const expectedDigest = crypto.createHash('sha256').update(this.share.password).digest()
+    const inputDigest = crypto.createHash('sha256').update(input).digest()
+    return crypto.timingSafeEqual(expectedDigest, inputDigest)
+  }
+
+  private pruneTokens(now = Date.now()): void {
+    for (const [token, expiresAt] of this.validTokens.entries()) {
+      if (expiresAt <= now) {
+        this.validTokens.delete(token)
+      }
+    }
+    while (this.validTokens.size > MAX_VALID_TOKENS) {
+      const oldest = this.validTokens.keys().next().value
+      if (!oldest) break
+      this.validTokens.delete(oldest)
+    }
+  }
+
+  private issueToken(): string {
+    const now = Date.now()
+    this.pruneTokens(now)
+    const token = crypto
+      .createHmac('sha256', this.serverSecret)
+      .update(`${now}-${crypto.randomBytes(24).toString('hex')}`)
+      .digest('hex')
+    this.validTokens.set(token, now + TOKEN_TTL_MS)
+    return token
+  }
+
+  private isValidToken(token: string | null | undefined): boolean {
+    if (!token) return false
+    const expiresAt = this.validTokens.get(token)
+    if (!expiresAt) return false
+    if (expiresAt <= Date.now()) {
+      this.validTokens.delete(token)
+      return false
+    }
+    return true
+  }
+
   private isAuthenticated(req: http.IncomingMessage, url: URL): boolean {
     if (!this.share.password) return true
 
     // Check token query parameter or header
     const token = url.searchParams.get('token') || (req.headers['x-share-token'] as string)
-    if (token && this.validTokens.has(token)) {
+    if (this.isValidToken(token)) {
       return true
     }
 
@@ -222,14 +312,14 @@ export class LanShareServer {
     const auth = req.headers['authorization']
     if (auth && auth.startsWith('Bearer ')) {
       const bToken = auth.slice(7)
-      if (this.validTokens.has(bToken)) return true
+      if (this.isValidToken(bToken)) return true
     }
 
     // Check cookie
     const cookie = req.headers['cookie']
     if (cookie) {
       const match = cookie.match(/share_token=([a-zA-Z0-9_-]+)/)
-      if (match && this.validTokens.has(match[1])) {
+      if (match && this.isValidToken(match[1])) {
         return true
       }
     }
@@ -238,11 +328,6 @@ export class LanShareServer {
   }
 
   private async handleRequest(req: http.IncomingMessage, res: http.ServerResponse): Promise<void> {
-    // CORS headers for LAN communication
-    res.setHeader('Access-Control-Allow-Origin', '*')
-    res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
-    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Share-Token')
-
     if (req.method === 'OPTIONS') {
       res.writeHead(204)
       res.end()
@@ -256,9 +341,7 @@ export class LanShareServer {
     const lang = this.resolveRequestLanguage(req)
 
     // Client IP extraction & lockout check (连续密码错误5次锁定30分钟)
-    const clientIp = IpLockManager.normalizeIp(
-      (req.headers['x-forwarded-for'] as string) || req.socket.remoteAddress
-    )
+    const clientIp = IpLockManager.normalizeIp(req.socket.remoteAddress)
     const lockStatus = IpLockManager.checkLock(clientIp)
     if (lockStatus.locked) {
       if (
@@ -310,13 +393,9 @@ export class LanShareServer {
         password = (body || '').trim()
       }
 
-      if (!this.share.password || password === this.share.password) {
+      if (this.verifyPassword(password)) {
         IpLockManager.recordSuccess(clientIp)
-        const token = crypto
-          .createHmac('sha256', this.serverSecret)
-          .update(`${Date.now()}-${Math.random()}`)
-          .digest('hex')
-        this.validTokens.add(token)
+        const token = this.issueToken()
 
         res.setHeader('Set-Cookie', `share_token=${token}; Path=/; HttpOnly; SameSite=Lax`)
         res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' })
@@ -413,7 +492,7 @@ export class LanShareServer {
           (req.headers['x-share-password'] as string)
 
         if (reqPassword) {
-          if (reqPassword === this.share.password) {
+          if (this.verifyPassword(reqPassword)) {
             IpLockManager.recordSuccess(clientIp)
             authed = true
           } else {
@@ -478,7 +557,7 @@ export class LanShareServer {
           parsedUrl.searchParams.get('pwd') ||
           (req.headers['x-share-password'] as string)
         if (reqPassword) {
-          if (reqPassword === this.share.password) {
+          if (this.verifyPassword(reqPassword)) {
             IpLockManager.recordSuccess(clientIp)
             authed = true
           } else {
@@ -569,7 +648,12 @@ export class LanShareServer {
       try {
         const content = await fsPromises.readFile(file.absolutePath, 'utf8')
         const html = this.renderMarkdownReaderHtml(file.name, content, file.id, lang)
-        res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8' })
+        res.writeHead(200, {
+          'Content-Type': 'text/html; charset=utf-8',
+          'Content-Security-Policy':
+            "default-src 'none'; img-src 'self' data: https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+          'X-Content-Type-Options': 'nosniff'
+        })
         res.end(html)
       } catch (err) {
         res.writeHead(500, { 'Content-Type': 'text/html; charset=utf-8' })
@@ -924,7 +1008,15 @@ export class LanShareServer {
         });
         const data = await res.json();
         if (data.success) {
-          window.location.reload();
+          const cleanUrl = new URL(window.location.href);
+          cleanUrl.searchParams.delete('pwd');
+          cleanUrl.searchParams.delete('password');
+          cleanUrl.searchParams.delete('token');
+          const nextHref = cleanUrl.pathname + cleanUrl.search + cleanUrl.hash;
+          if (window.history && window.history.replaceState) {
+            window.history.replaceState(null, '', nextHref);
+          }
+          window.location.replace(nextHref);
         } else {
           errMsg.innerText = data.error || I18N.wrongPwd;
           if (data.locked) {
@@ -1200,53 +1292,11 @@ export class LanShareServer {
   }
 
   private convertMarkdownToHtml(md: string): string {
-    try {
-      const renderer = new marked.Renderer()
-      const origText = renderer.text.bind(renderer)
-      renderer.text = function (text: string) {
-        let res = origText(text)
-        // 支持普通文本与多级列表中行内 [ ] 与 [x] 复选框
-        res = res.replace(/\[ \]/g, '<input type="checkbox" disabled class="inline-checkbox">')
-        res = res.replace(/\[[xX]\]/g, '<input type="checkbox" checked disabled class="inline-checkbox">')
-        return res
-      }
-      renderer.table = function (header: string, body: string) {
-        return `<div class="table-wrapper"><table><thead>${header}</thead><tbody>${body}</tbody></table></div>`
-      }
-      renderer.listitem = function (text: string, task: boolean, checked: boolean) {
-        if (task) {
-          const cleanText = text.replace(/^<input[^>]+>/, '').trim()
-          return `<li class="task-list-item"><input type="checkbox" ${checked ? 'checked' : ''} disabled class="task-checkbox"> <span>${cleanText}</span></li>`
-        }
-        return `<li>${text}</li>`
-      }
-      renderer.link = function (href: string, title: string | null | undefined, text: string) {
-        const isExternal = /^https?:\/\//i.test(href || '')
-        const titleAttr = title ? ` title="${title}"` : ''
-        const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''
-        return `<a href="${href || '#'}"${titleAttr}${targetAttr}>${text}</a>`
-      }
-
-      marked.setOptions({
-        gfm: true,
-        breaks: true,
-        renderer
-      })
-
-      return marked.parse ? marked.parse(md) : marked(md)
-    } catch (e) {
-      console.warn('[LanShareServer] Markdown parse error:', e)
-      return `<pre style="white-space: pre-wrap;">${this.escapeHtml(md)}</pre>`
-    }
+    return renderSafeMarkdownHtml(md)
   }
 
   private escapeHtml(str: string): string {
-    return str
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#039;')
+    return escapeHtml(str)
   }
 
   private formatSize(bytes: number): string {

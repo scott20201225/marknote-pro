@@ -51,8 +51,9 @@ export interface MarkShareOffer {
   offerId: string
   direction: 'send' | 'receive'
   peerDevice: MarkShareDevice
-  /** 4-digit handshake verification code derived from X25519 ECDH shared secret */
-  sasCode: string
+  /** 6-digit SAS code (populated for sender; omitted on incoming offers so receiver must enter it). */
+  sasCode?: string
+  payloadKind?: 'files' | 'kdbx-stream'
   rootLabel: string
   rootType: 'file' | 'folder' | 'mixed'
   items: MarkShareManifestItem[]
@@ -82,6 +83,7 @@ export interface MarkShareHistoryRecord {
   peerHostIp: string
   rootLabel: string
   rootType: 'file' | 'folder' | 'mixed'
+  payloadKind?: 'files' | 'kdbx-stream'
   totalFiles: number
   totalBytes: number
   state: Exclude<MarkShareSessionState, 'pending' | 'transferring'>
@@ -119,6 +121,7 @@ export type MarkSharePathMode = 'preserve' | 'flatten'
 
 export interface MarkShareAcceptRequest {
   offerId: string
+  sasCode?: string
   saveDir?: string
   setAsDefaultSaveDir?: boolean
   workspaceRoot?: string

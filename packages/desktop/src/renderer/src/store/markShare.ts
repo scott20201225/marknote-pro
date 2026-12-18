@@ -10,6 +10,7 @@ import type {
   MarkSharePathMode
 } from '@shared/types/markShare'
 import { t } from '../i18n'
+import bus from '@/bus'
 
 export interface MarkShareDragPayload {
   paths: string[]
@@ -87,6 +88,16 @@ export const useMarkShareStore = defineStore('markShare', () => {
     })
     ipc.on('mt::mark-share:force-hide-radar', () => {
       hideDragRadarNow()
+    })
+    ipc.on('mt::mark-share:session-ended', (_event, payload: unknown) => {
+      const rec = payload as MarkShareOffer | null
+      if (rec?.direction === 'receive' && rec.state === 'completed' && rec.payloadKind === 'kdbx-stream') {
+        bus.emit('KDBX::open-share-import', {
+          streamOfferId: rec.offerId,
+          label: rec.rootLabel,
+          peerName: rec.peerDevice?.deviceName
+        })
+      }
     })
 
     try {
@@ -230,10 +241,12 @@ export const useMarkShareStore = defineStore('markShare', () => {
     setAsDefaultSaveDir = false,
     workspaceRoot?: string,
     conflictStrategy: MarkShareConflictStrategy = 'rename',
-    pathMode: MarkSharePathMode = 'preserve'
+    pathMode: MarkSharePathMode = 'preserve',
+    sasCode?: string
   ): Promise<void> {
     await window.electron.ipcRenderer.invoke('mt::mark-share:accept', {
       offerId: String(offerId),
+      sasCode: sasCode ? String(sasCode) : undefined,
       saveDir: saveDir ? String(saveDir) : undefined,
       setAsDefaultSaveDir: Boolean(setAsDefaultSaveDir),
       workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,

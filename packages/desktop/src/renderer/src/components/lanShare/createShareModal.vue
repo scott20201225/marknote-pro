@@ -45,6 +45,36 @@
         </div>
       </div>
 
+      <!-- 自动关闭有效期设置（最长 60 分钟） -->
+      <div class="form-item">
+        <div class="form-label-row">
+          <label class="form-label">{{ t('lanShare.durationLabel') }}</label>
+          <span class="password-tip">{{ t('lanShare.durationTip') }}</span>
+        </div>
+        <div class="duration-input-row">
+          <div class="duration-presets">
+            <el-button
+              v-for="preset in LAN_SHARE_DURATION_PRESETS"
+              :key="preset"
+              size="small"
+              :type="durationMinutes === preset ? 'primary' : 'default'"
+              plain
+              @click="durationMinutes = preset"
+            >
+              {{ t('lanShare.durationMinutesUnit', { minutes: preset }) }}
+            </el-button>
+          </div>
+          <el-input-number
+            v-model="durationMinutes"
+            :min="MIN_LAN_SHARE_DURATION_MINUTES"
+            :max="MAX_LAN_SHARE_DURATION_MINUTES"
+            :step="5"
+            size="small"
+            controls-position="right"
+          />
+        </div>
+      </div>
+
       <!-- 文件夹模式下的文件多选列表（默认全部不勾选） -->
       <div v-if="isFolder" class="folder-selection-area">
         <div class="selection-header">
@@ -120,6 +150,15 @@ import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import type { LanShareFileItem } from '@shared/types/lanShare'
+import {
+  DEFAULT_LAN_SHARE_DURATION_MINUTES,
+  LAN_SHARE_DURATION_PRESETS,
+  MAX_LAN_SHARE_DURATION_MINUTES,
+  MIN_LAN_SHARE_DURATION_MINUTES,
+  clampLanShareDuration,
+  generateLanSharePassword,
+  validateLanSharePassword
+} from '@/utils/lanShareHelpers'
 
 const { t } = useI18n()
 const visible = ref(false)
@@ -127,6 +166,7 @@ const targetPath = ref('')
 const isFolder = ref(false)
 const shareTitle = ref('')
 const password = ref('')
+const durationMinutes = ref(DEFAULT_LAN_SHARE_DURATION_MINUTES)
 const loadingFiles = ref(false)
 const submitting = ref(false)
 const searchFilter = ref('')
@@ -169,33 +209,8 @@ const singleFileSizeText = computed(() => {
   return ''
 })
 
-const generateSecurePassword = (length: number = 12): string => {
-  const uppers = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const lowers = 'abcdefghijkmnopqrstuvwxyz'
-  const digits = '23456789'
-  const all = uppers + lowers + digits
-
-  const len = Math.max(10, Math.min(18, length))
-  const chars = [
-    uppers.charAt(Math.floor(Math.random() * uppers.length)),
-    lowers.charAt(Math.floor(Math.random() * lowers.length)),
-    digits.charAt(Math.floor(Math.random() * digits.length))
-  ]
-
-  for (let i = 3; i < len; i++) {
-    chars.push(all.charAt(Math.floor(Math.random() * all.length)))
-  }
-
-  for (let i = chars.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1))
-    ;[chars[i], chars[j]] = [chars[j], chars[i]]
-  }
-
-  return chars.join('')
-}
-
 const refreshPassword = () => {
-  password.value = generateSecurePassword(12)
+  password.value = generateLanSharePassword(12)
 }
 
 const clearPassword = () => {
@@ -229,7 +244,8 @@ const openModal = async (payload: { pathname: string; isDirectory?: boolean; tit
     rawTitle === 'Workspace' ||
     rawTitle === t('lanShare.tagWorkspaceRoot')
   shareTitle.value = rawTitle && !isGenericWorkspaceTitle ? rawTitle : ''
-  password.value = generateSecurePassword(12)
+  password.value = generateLanSharePassword(12)
+  durationMinutes.value = DEFAULT_LAN_SHARE_DURATION_MINUTES
   searchFilter.value = ''
   selectedFiles.value = []
   allFiles.value = []
@@ -263,16 +279,14 @@ const startShare = async () => {
     return
   }
 
-  const pwd = password.value.trim()
-  if (pwd) {
-    if (pwd.length < 10 || pwd.length > 18) {
-      ElMessage.warning(t('lanShare.passwordLengthWarn'))
-      return
-    }
-    if (!/^[A-Za-z0-9]+$/.test(pwd)) {
-      ElMessage.warning(t('lanShare.passwordFormatWarn'))
-      return
-    }
+  const pwdError = validateLanSharePassword(password.value)
+  if (pwdError === 'length') {
+    ElMessage.warning(t('lanShare.passwordLengthWarn'))
+    return
+  }
+  if (pwdError === 'format') {
+    ElMessage.warning(t('lanShare.passwordFormatWarn'))
+    return
   }
 
   submitting.value = true
@@ -283,7 +297,8 @@ const startShare = async () => {
         rootPath: targetPath.value,
         isFolder: isFolder.value,
         filePaths: [...selectedFiles.value],
-        password: password.value.trim()
+        password: password.value.trim(),
+        durationMinutes: clampLanShareDuration(durationMinutes.value)
       })
     )
     const record = await window.electron.ipcRenderer.invoke('mt::lan-share:create', cleanPayload)
@@ -381,6 +396,23 @@ onBeforeUnmount(() => {
 .password-input-group .el-button {
   margin-left: 0;
   flex-shrink: 0;
+}
+
+.duration-input-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.duration-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.duration-presets .el-button {
+  margin-left: 0;
 }
 
 .folder-selection-area {

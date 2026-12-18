@@ -1131,7 +1131,32 @@
       "serial": "例: COM3 または /dev/ttyUSB0:115200",
       "telnet": "例: 192.168.1.1:23",
       "rawSocket": "例: 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "MarkShare で共有",
+    "shareSelectedViaMarkShare": "選択項目を MarkShare で共有 ({count})",
+    "shareDialogTitle": "MarkShare で暗号化キーを共有",
+    "shareSelectedCount": "{count} 件のエントリーを選択中（抽出コードで暗号化送信）",
+    "generateExtractionCode": "自動生成",
+    "extractionCodePlaceholder": "パスワード規則を満たす抽出コードを入力",
+    "shareTargetDevices": "送信先デバイス",
+    "shareMarkShareDisabledTip": "先にサイドバーで MarkShare を有効にしてください",
+    "shareSendBtn": "暗号化して送信",
+    "shareSentSuccess": "暗号化キーを送信しました。6 桁の確認コード ({sas}) と抽出コードを受信者に伝えてください。",
+    "shareImportTitle": "受信したキーをインポート (.kdbxe)",
+    "shareImportFileLabel": "キーファイル (.kdbxe)",
+    "shareImportFilePlaceholder": "受信した .kdbxe ファイルを選択",
+    "shareImportBrowse": "選択",
+    "shareImportTargetVault": "インポート先ボールト (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "ボールトを選択",
+    "shareImportChooseOtherVault": "別のファイル",
+    "shareImportTargetGroup": "保存先グループ",
+    "shareImportMasterPassword": "対象ボールトのマスターパスワード",
+    "shareImportDeleteTemp": "インポート後に一時 .kdbxe ファイルを削除",
+    "shareImportUnlockedTag": "ロック解除済み",
+    "shareImportLockedTag": "パスワード必要",
+    "shareImportSuccess": "{count} 件のキーをインポートしました",
+    "incomingMemoryStreamTip": "暗号化キーストリーム（メモリ内のみで暗号化送受信され、ローカルに .kdbxe ファイルは保存されません）",
+    "shareStreamImportTitle": "暗号化キーストリームの取り込み"
   },
   "dialog": {
     "cancel": "キャンセル",
@@ -2034,7 +2059,18 @@
     "webLockedWait": "ロック解除までしばらくお待ちください。",
     "webReaderSuffix": "オンライン閲覧",
     "webBackToList": "← ファイル一覧へ戻る",
-    "webDownloadSource": "📥 元ファイルをダウンロード (.md)"
+    "webDownloadSource": "📥 元ファイルをダウンロード (.md)",
+    "durationLabel": "共有有効期限",
+    "durationTip": "最大 60 分、期限切れ後に自動終了します",
+    "durationMinutesUnit": "{minutes} 分",
+    "autoCloseRemaining": "自動終了まで {time}",
+    "passwordNeedsSetup": "再起動後にパスワード再設定が必要",
+    "errPasswordSetupRequiredOnRestart": "再起動により共有パスワードは消去されました。パスワードと有効期限を再設定して再開してください。",
+    "editDurationBtn": "自動終了時間を変更",
+    "editDurationShort": "期限",
+    "resumeSetupTitle": "共有の再開とパスワード設定",
+    "editDurationTitle": "自動終了時間を変更",
+    "durationUpdated": "自動終了時間を更新しました"
   },
   "workspaceMigration": {
     "switchGitTitle": "ワークスペースを切り替え",
@@ -2182,7 +2218,12 @@
     "errSizeMismatch": "{path} のサイズが一致しません（受信 {actual} / 期待 {expected}）",
     "errShaMismatch": "{id} の SHA-256 整合性検証に失敗しました",
     "usageTipTitle": "使い方ヒント",
-    "usageTipDesc": "ワークスペース外（Finder / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。"
+    "usageTipDesc": "ワークスペース外（Finder / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。",
+    "sasVerifyHint": "送信側に表示された 6 桁の確認コードを入力してください",
+    "sasInputPlaceholder": "6 桁の確認コード",
+    "sasInputInvalidWarn": "有効な 6 桁の数字確認コードを入力してください",
+    "errSasMismatch": "確認コードが正しくありません（残り {remaining} 回）",
+    "errSasLockout": "確認コードの入力に 5 回失敗したため転送を拒否しました"
   },
   "titleBar": {
     "untitledHeading": "無題",

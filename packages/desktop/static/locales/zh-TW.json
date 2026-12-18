@@ -1166,7 +1166,32 @@
       "serial": "如 COM3 或 /dev/ttyUSB0:115200",
       "telnet": "如 192.168.1.1:23",
       "rawSocket": "如 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "透過 MarkShare 分享密鑰",
+    "shareSelectedViaMarkShare": "透過 MarkShare 分享所選 ({count})",
+    "shareDialogTitle": "透過 MarkShare 加密分享密鑰",
+    "shareSelectedCount": "已選擇 {count} 條密鑰條目（將使用提取碼加密後點對點傳送）",
+    "generateExtractionCode": "隨機生成",
+    "extractionCodePlaceholder": "請輸入符合密碼規則的提取碼（接收方匯入需輸入）",
+    "shareTargetDevices": "選擇接收裝置",
+    "shareMarkShareDisabledTip": "請先在左側邊欄開啟 MarkShare 服務",
+    "shareSendBtn": "加密傳送",
+    "shareSentSuccess": "加密密鑰包已傳送，請告知接收方 6 位確認碼 ({sas}) 與提取碼",
+    "shareImportTitle": "匯入收到的密鑰 (.kdbxe)",
+    "shareImportFileLabel": "密鑰包檔案 (.kdbxe)",
+    "shareImportFilePlaceholder": "請選擇收到的 .kdbxe 密鑰包檔案",
+    "shareImportBrowse": "選擇檔案",
+    "shareImportTargetVault": "目標密碼庫 (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "請選擇目標密碼庫",
+    "shareImportChooseOtherVault": "選擇其他庫",
+    "shareImportTargetGroup": "匯入到分組",
+    "shareImportMasterPassword": "目標密碼庫主密碼",
+    "shareImportDeleteTemp": "匯入成功後刪除暫存 .kdbxe 檔案",
+    "shareImportUnlockedTag": "已解鎖",
+    "shareImportLockedTag": "需主密碼",
+    "shareImportSuccess": "成功匯入 {count} 條密鑰",
+    "incomingMemoryStreamTip": "加密密鑰資料流（僅在記憶體中加密傳輸與解密，不產生任何 .kdbxe 本地檔案）",
+    "shareStreamImportTitle": "提取加密密鑰資料流"
   },
   "dialog": {
     "cancel": "取消",
@@ -2071,7 +2096,18 @@
     "webLockedWait": "請等待鎖定時間結束後再嘗試存取。",
     "webReaderSuffix": "線上閱讀",
     "webBackToList": "← 返回檔案清單",
-    "webDownloadSource": "📥 下載來源檔案 (.md)"
+    "webDownloadSource": "📥 下載來源檔案 (.md)",
+    "durationLabel": "分享有效期",
+    "durationTip": "最長 60 分鐘，到期後自動關閉分享",
+    "durationMinutesUnit": "{minutes} 分鐘",
+    "autoCloseRemaining": "距離自動關閉剩餘 {time}",
+    "passwordNeedsSetup": "重啟後需重設密碼",
+    "errPasswordSetupRequiredOnRestart": "程式重啟後分享密碼已清除，請重新設定密碼和有效期後再恢復分享",
+    "editDurationBtn": "修改自動關閉時間",
+    "editDurationShort": "時長",
+    "resumeSetupTitle": "恢復分享與設定密碼",
+    "editDurationTitle": "修改自動關閉時間",
+    "durationUpdated": "自動關閉時間已更新"
   },
   "workspaceMigration": {
     "switchGitTitle": "切換工作區",
@@ -2219,7 +2255,12 @@
     "errSizeMismatch": "檔案 {path} 大小驗證失敗（收到 {actual} 位元組，預期 {expected} 位元組）",
     "errShaMismatch": "檔案 {id} 完整性驗證（SHA-256）失敗",
     "usageTipTitle": "使用提示",
-    "usageTipDesc": "支援直接從工作區外部（系統訪達 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。"
+    "usageTipDesc": "支援直接從工作區外部（系統訪達 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。",
+    "sasVerifyHint": "請輸入傳送端顯示的 6 位安全確認碼",
+    "sasInputPlaceholder": "輸入 6 位數字確認碼",
+    "sasInputInvalidWarn": "請輸入有效的 6 位數字安全確認碼",
+    "errSasMismatch": "安全確認碼錯誤，還剩 {remaining} 次嘗試機會",
+    "errSasLockout": "安全確認碼連續錯誤 5 次，本次傳輸已拒絕"
   },
   "titleBar": {
     "untitledHeading": "無標題",

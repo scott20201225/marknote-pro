@@ -2,6 +2,7 @@ import fs from 'fs'
 import fsPromises from 'fs/promises'
 import path from 'path'
 import crypto from 'crypto'
+import { normalizeSafeRelativePosix, normalizeSafeRelativeSegments } from '../../shared/safePath'
 
 export type TransferConflictStrategy = 'rename' | 'skip' | 'overwrite'
 export type TransferPathMode = 'preserve' | 'flatten'
@@ -31,6 +32,19 @@ export interface PlannedBatchResult {
   totalFiles: number
   conflictSamples: string[]
   conflictCount: number
+}
+
+export function resolveSafeDestPath(
+  baseDir: string,
+  relPosix: string
+): { parts: string[]; destAbsPath: string } {
+  const parts = normalizeSafeRelativeSegments(relPosix)
+  const resolvedBase = path.resolve(baseDir)
+  const destAbsPath = path.resolve(resolvedBase, ...parts)
+  if (destAbsPath === resolvedBase || !isSameOrChildDirectory(resolvedBase, destAbsPath)) {
+    throw new Error(`Destination path escapes base directory: ${relPosix}`)
+  }
+  return { parts, destAbsPath }
 }
 
 export function isSameOrChildDirectory(rootDir: string, targetDir: string): boolean {
@@ -94,7 +108,7 @@ export function mapPlainRelPosixToMarkNote(
   relPosix: string,
   rootFallbackAreaRel = 'AREA_Downloads'
 ): string {
-  const parts = relPosix.replace(/\\/g, '/').split('/').filter(Boolean)
+  const parts = normalizeSafeRelativeSegments(relPosix)
   const fileName = parts[parts.length - 1] || 'file'
   const attIdx = getAttachmentsSplitIndex(parts)
 
@@ -169,7 +183,7 @@ export function buildTransferPlan(options: {
 
   const rawTargets: Array<{ item: TransferPlanInputItem; desiredRelPosix: string }> = []
   for (const item of fileItems) {
-    const parts = item.relativePath.replace(/\\/g, '/').split('/').filter(Boolean)
+    const parts = normalizeSafeRelativeSegments(item.relativePath)
     const fileName = parts[parts.length - 1] || item.name || 'file'
     const attIdx = getAttachmentsSplitIndex(parts)
 
@@ -223,8 +237,10 @@ export function buildTransferPlan(options: {
   let singleFileAbsPath: string | null = null
 
   for (const { item, desiredRelPosix } of rawTargets) {
-    const candidateParts = desiredRelPosix.split('/').filter(Boolean)
-    const candidateDiskPath = path.join(chosenDir, ...candidateParts)
+    const { parts: candidateParts, destAbsPath: candidateDiskPath } = resolveSafeDestPath(
+      chosenDir,
+      desiredRelPosix
+    )
     const diskExists = fs.existsSync(candidateDiskPath)
     const inBatchCollision = reservedRelPaths.has(desiredRelPosix)
     const isConflict = diskExists || inBatchCollision
@@ -278,7 +294,7 @@ export function buildTransferPlan(options: {
 
     // conflictStrategy === 'rename' OR in-batch duplicate during 'overwrite'
     const uniqueRel = allocateUniqueRelativeFilePath(chosenDir, desiredRelPosix, reservedRelPaths)
-    const uniqueAbs = path.join(chosenDir, ...uniqueRel.split('/'))
+    const { destAbsPath: uniqueAbs } = resolveSafeDestPath(chosenDir, uniqueRel)
     decisions.set(item.id, {
       id: item.id,
       sourceRelPath: item.relativePath,
@@ -296,7 +312,7 @@ export function buildTransferPlan(options: {
     !isMarkNoteAreaTarget &&
     !(isMarkNoteGroupOrRootTarget && shouldTransformMarkNoteFolders)
   const mkdirRelDirs = preserveEmptyDirs
-    ? dirItems.map((d) => d.relativePath.replace(/\\/g, '/').split('/').filter(Boolean).join('/')).filter(Boolean)
+    ? dirItems.map((d) => normalizeSafeRelativePosix(d.relativePath)).filter(Boolean)
     : []
 
   return {

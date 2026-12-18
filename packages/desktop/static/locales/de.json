@@ -1131,7 +1131,32 @@
       "serial": "e.g. COM3 or /dev/ttyUSB0:115200",
       "telnet": "e.g. 192.168.1.1:23",
       "rawSocket": "e.g. 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "Über MarkShare teilen",
+    "shareSelectedViaMarkShare": "Auswahl über MarkShare teilen ({count})",
+    "shareDialogTitle": "Verschlüsselte Einträge über MarkShare teilen",
+    "shareSelectedCount": "{count} Eintrag/Einträge ausgewählt",
+    "generateExtractionCode": "Generieren",
+    "extractionCodePlaceholder": "Extraktionscode eingeben",
+    "shareTargetDevices": "Zielgeräte",
+    "shareMarkShareDisabledTip": "Bitte MarkShare zuerst in der Seitenleiste aktivieren",
+    "shareSendBtn": "Verschlüsselt senden",
+    "shareSentSuccess": "Gesendet. Code ({sas}) und Extraktionscode an den Empfänger weitergeben.",
+    "shareImportTitle": "Empfangene Schlüssel importieren (.kdbxe)",
+    "shareImportFileLabel": "Schlüsselpaket (.kdbxe)",
+    "shareImportFilePlaceholder": "Empfangene .kdbxe-Datei wählen",
+    "shareImportBrowse": "Durchsuchen",
+    "shareImportTargetVault": "Zieltresor (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "Zieltresor wählen",
+    "shareImportChooseOtherVault": "Andere Datei",
+    "shareImportTargetGroup": "Zielgruppe",
+    "shareImportMasterPassword": "Master-Passwort des Zieltresors",
+    "shareImportDeleteTemp": "Temporäre .kdbxe-Datei nach Import löschen",
+    "shareImportUnlockedTag": "Entsperrt",
+    "shareImportLockedTag": "Passwort nötig",
+    "shareImportSuccess": "{count} Eintrag/Einträge importiert",
+    "incomingMemoryStreamTip": "Verschlüsselter Schlüsseldatenstrom (rein im Arbeitsspeicher übertragen, keine .kdbxe-Datei auf dem Datenträger)",
+    "shareStreamImportTitle": "Verschlüsselten Schlüsselstream importieren"
   },
   "dialog": {
     "cancel": "Abbrechen",
@@ -2035,7 +2060,18 @@
     "webLockedWait": "Bitte warten Sie, bis die Sperre abgelaufen ist.",
     "webReaderSuffix": "Online-Leser",
     "webBackToList": "← Zurück zur Dateiliste",
-    "webDownloadSource": "📥 Quelldatei laden (.md)"
+    "webDownloadSource": "📥 Quelldatei laden (.md)",
+    "durationLabel": "Freigabedauer",
+    "durationTip": "Max. 60 Minuten; endet danach automatisch",
+    "durationMinutesUnit": "{minutes} Min.",
+    "autoCloseRemaining": "Endet in {time}",
+    "passwordNeedsSetup": "Passwort neu festlegen",
+    "errPasswordSetupRequiredOnRestart": "Freigabepasswort wurde beim Neustart gelöscht. Bitte Passwort und Dauer neu festlegen.",
+    "editDurationBtn": "Auto-Schließen-Zeit ändern",
+    "editDurationShort": "Dauer",
+    "resumeSetupTitle": "Freigabe fortsetzen & Passwort festlegen",
+    "editDurationTitle": "Auto-Schließen-Zeit ändern",
+    "durationUpdated": "Auto-Schließen-Zeit aktualisiert"
   },
   "workspaceMigration": {
     "switchGitTitle": "Arbeitsbereich wechseln",
@@ -2183,7 +2219,12 @@
     "errSizeMismatch": "Größenabweichung für {path}: erhalten {actual}, erwartet {expected}",
     "errShaMismatch": "SHA-256-Prüfung fehlgeschlagen für {id}",
     "usageTipTitle": "Bedienungshinweis",
-    "usageTipDesc": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Finder / Explorer / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig."
+    "usageTipDesc": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Finder / Explorer / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig.",
+    "sasVerifyHint": "6-stelligen Sicherheitscode vom Absender eingeben",
+    "sasInputPlaceholder": "6-stelliger Code",
+    "sasInputInvalidWarn": "Bitte einen gültigen 6-stelligen Code eingeben",
+    "errSasMismatch": "Falscher Sicherheitscode. Noch {remaining} Versuche.",
+    "errSasLockout": "Übertragung nach 5 Fehlversuchen abgelehnt."
   },
   "titleBar": {
     "untitledHeading": "Ohne Titel",

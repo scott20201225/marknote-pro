@@ -28,7 +28,8 @@ import type {
   LanShareConflictPreview,
   LanShareConflictPreviewRequest,
   LanShareDownloadBatchRequest,
-  LanShareDownloadBatchResult
+  LanShareDownloadBatchResult,
+  ResumeLanShareOptions
 } from './lanShare'
 import type {
   MarkShareAcceptRequest,
@@ -56,7 +57,15 @@ import type {
   UnsavedMindMapFile
 } from './files'
 import type { MindMapStructure } from './files'
-import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxVaultSnapshot } from './kdbx'
+import type {
+  KdbxEntryDetail,
+  KdbxEntryInput,
+  KdbxEntryRevision,
+  KdbxImportToVaultRequest,
+  KdbxShareViaMarkShareRequest,
+  KdbxUnlockedVaultInfo,
+  KdbxVaultSnapshot
+} from './kdbx'
 import type {
   ITerminalConnectionConfig,
   ITerminalSessionInfo,
@@ -263,6 +272,13 @@ export interface IpcInvokeChannels {
   'mt::kdbx::export-entries': { args: [pathname: string, entryIds: string[], extractionCode: string]; ret: boolean }
   'mt::kdbx::select-import-file': { args: []; ret: string | null }
   'mt::kdbx::import-entries': { args: [pathname: string, groupId: string, importFilePath: string, extractionCode: string]; ret: KdbxVaultSnapshot }
+  'mt::kdbx::share-entries-via-markshare': { args: [req: KdbxShareViaMarkShareRequest]; ret: MarkShareOffer[] }
+  'mt::kdbx::list-unlocked-vaults': { args: []; ret: KdbxUnlockedVaultInfo[] }
+  'mt::kdbx::select-target-vault-file': { args: []; ret: string | null }
+  'mt::kdbx::import-entries-to-vault': {
+    args: [req: KdbxImportToVaultRequest]
+    ret: { targetVaultPath: string; importedCount: number; snapshot: KdbxVaultSnapshot }
+  }
   'mt::fonts::list': { args: []; ret: string[] }
   'mt::github-desktop::capture-snapshot': { args: []; ret: string | null }
   'mt::github-desktop::show': {
@@ -366,6 +382,14 @@ export interface IpcInvokeChannels {
   'mt::lan-share:download-batch': {
     args: [req: LanShareDownloadBatchRequest]
     ret: LanShareDownloadBatchResult
+  }
+  'mt::lan-share:update-duration': {
+    args: [id: string, durationMinutes: number]
+    ret: unknown
+  }
+  'mt::lan-share:resume': {
+    args: [id: string, options?: ResumeLanShareOptions]
+    ret: unknown
   }
   'mt::mark-share:accept': { args: [req: MarkShareAcceptRequest]; ret: MarkShareOffer }
   'mt::mark-share:preview-conflicts': {
@@ -651,6 +675,7 @@ export interface IpcMainEventChannels {
     }
   ]
   'mt::kdbx::opened': [payload: { filePath: string; title: string }]
+  'mt::kdbx::vault-updated': [payload: { filePath: string; snapshot: KdbxVaultSnapshot }]
   'mt::kdbx::state': [
     payload: {
       filePath: string

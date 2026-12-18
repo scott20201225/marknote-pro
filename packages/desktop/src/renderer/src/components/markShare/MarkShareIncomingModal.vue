@@ -35,10 +35,22 @@
           </div>
           <div class="ms-sender-sub">{{ offer.peerDevice.hostIp }}</div>
         </div>
-        <div class="ms-sas-badge" :title="t('markShare.sasCodeTooltip')">
+      </div>
+
+      <!-- 6-digit SAS verification input -->
+      <div class="ms-sas-input-box" :title="t('markShare.sasCodeTooltip')">
+        <div class="ms-sas-input-header">
           <span class="ms-sas-label">{{ t('markShare.sasCode') }}</span>
-          <span class="ms-sas-value">{{ offer.sasCode }}</span>
+          <span class="ms-sas-hint">{{ t('markShare.sasVerifyHint') }}</span>
         </div>
+        <el-input
+          v-model="sasCodeInput"
+          :placeholder="t('markShare.sasInputPlaceholder')"
+          maxlength="6"
+          clearable
+          class="ms-sas-input"
+          @keydown.enter="handleAccept"
+        />
       </div>
 
       <!-- Files / Folder Summary -->
@@ -62,8 +74,13 @@
         </div>
       </div>
 
+      <!-- Pure in-memory encrypted key stream tip (no .kdbxe file written to disk) -->
+      <div v-if="isMemoryStream" class="ms-memory-stream-tip">
+        <span>🔐 {{ t('kdbx.incomingMemoryStreamTip') }}</span>
+      </div>
+
       <!-- Save Location (consistent with LAN Share extraction logic per app & workspace) -->
-      <div class="ms-save-section">
+      <div v-else class="ms-save-section">
         <div class="ms-save-label">
           {{ t('lanShare.saveLocationLabel') }}
           <span v-if="targetHintText" class="ms-save-hint">
@@ -153,7 +170,7 @@
         </el-button>
         <el-button
           type="primary"
-          :disabled="!chosenDir"
+          :disabled="(!isMemoryStream && !chosenDir) || !isSasInputValid"
           :loading="busy"
           @click="handleAccept"
         >
@@ -199,9 +216,13 @@ const chosenDir = ref('')
 const userChangedSavePath = ref(false)
 const pathMode = ref<MarkSharePathMode>('preserve')
 const busy = ref(false)
+const sasCodeInput = ref('')
 const nowTick = ref(Date.now())
 const conflictStrategy = ref<MarkShareConflictStrategy>('rename')
 const conflictPreview = ref<MarkShareConflictPreview | null>(null)
+
+const isMemoryStream = computed(() => offer.value?.payloadKind === 'kdbx-stream')
+const isSasInputValid = computed(() => /^\d{6}$/.test(sasCodeInput.value.trim()))
 
 let tickTimer: ReturnType<typeof setInterval> | null = null
 
@@ -467,6 +488,7 @@ watch(
     if (next) {
       bus.emit('host-overlay:show', 'markshare-incoming-modal')
       userChangedSavePath.value = false
+      sasCodeInput.value = ''
       pathMode.value = 'preserve'
       conflictStrategy.value = 'rename'
       conflictPreview.value = null
@@ -475,6 +497,7 @@ watch(
       void refreshConflictPreview()
     } else {
       bus.emit('host-overlay:hide', 'markshare-incoming-modal')
+      sasCodeInput.value = ''
       conflictPreview.value = null
       stopTick()
     }
@@ -522,16 +545,21 @@ const handleChooseDir = async (): Promise<void> => {
 }
 
 const handleAccept = async (): Promise<void> => {
-  if (!offer.value || !chosenDir.value) return
+  if (!offer.value || (!isMemoryStream.value && !chosenDir.value)) return
+  if (!isSasInputValid.value) {
+    markShareStore.showNotice('warning', t('markShare.sasInputInvalidWarn'))
+    return
+  }
   busy.value = true
   try {
     await markShareStore.acceptOffer(
       offer.value.offerId,
-      chosenDir.value,
+      isMemoryStream.value ? undefined : chosenDir.value,
       false,
       projectStore.projectTree?.pathname || undefined,
       conflictStrategy.value,
-      pathMode.value
+      pathMode.value,
+      sasCodeInput.value.trim()
     )
   } catch (err) {
     markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
@@ -636,26 +664,47 @@ const handleReject = async (): Promise<void> => {
   opacity: 0.68;
 }
 
-.ms-sas-badge {
+.ms-sas-input-box {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  padding: 4px 8px;
-  border-radius: 6px;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 8px;
   border: 1px solid rgba(56, 189, 248, 0.35);
   background: rgba(56, 189, 248, 0.08);
 }
 
-.ms-sas-label {
-  font-size: 9px;
-  opacity: 0.72;
+.ms-sas-input-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
 }
 
-.ms-sas-value {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 1px;
+.ms-sas-label {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.ms-sas-hint {
+  font-size: 11px;
+  opacity: 0.78;
+}
+
+.ms-sas-input :deep(input) {
   font-family: monospace;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 3px;
+}
+
+.ms-memory-stream-tip {
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid rgba(16, 185, 129, 0.35);
+  background: rgba(16, 185, 129, 0.08);
+  font-size: 12px;
+  line-height: 1.5;
 }
 
 .ms-payload-box {

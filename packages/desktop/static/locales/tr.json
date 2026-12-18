@@ -1131,7 +1131,32 @@
       "serial": "e.g. COM3 or /dev/ttyUSB0:115200",
       "telnet": "e.g. 192.168.1.1:23",
       "rawSocket": "e.g. 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "MarkShare ile Paylaş",
+    "shareSelectedViaMarkShare": "Seçileni MarkShare ile Paylaş ({count})",
+    "shareDialogTitle": "MarkShare ile Şifreli Anahtar Paylaş",
+    "shareSelectedCount": "{count} anahtar seçildi",
+    "generateExtractionCode": "Oluştur",
+    "extractionCodePlaceholder": "Çıkarma kodunu girin",
+    "shareTargetDevices": "Hedef Cihazlar",
+    "shareMarkShareDisabledTip": "Önce kenar çubuğundan MarkShare hizmetini açın",
+    "shareSendBtn": "Şifreli Gönder",
+    "shareSentSuccess": "Gönderildi. Alıcıya ({sas}) kodunu ve çıkarma kodunu iletin.",
+    "shareImportTitle": "Alınan Anahtarları İçe Aktar (.kdbxe)",
+    "shareImportFileLabel": "Anahtar Paketi (.kdbxe)",
+    "shareImportFilePlaceholder": "Alınan .kdbxe dosyasını seçin",
+    "shareImportBrowse": "Gözat",
+    "shareImportTargetVault": "Hedef Kasa (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "Hedef kasa seçin",
+    "shareImportChooseOtherVault": "Başka Dosya",
+    "shareImportTargetGroup": "Hedef Grup",
+    "shareImportMasterPassword": "Hedef Kasa Ana Parolası",
+    "shareImportDeleteTemp": "İçe aktardıktan sonra geçici .kdbxe dosyasını sil",
+    "shareImportUnlockedTag": "Kilidi Açık",
+    "shareImportLockedTag": "Parola Gerekli",
+    "shareImportSuccess": "{count} anahtar içe aktarıldı",
+    "incomingMemoryStreamTip": "Şifreli anahtar akışı (yalnızca bellekte şifreli aktarılır ve çözülür; diske .kdbxe dosyası yazılmaz)",
+    "shareStreamImportTitle": "Şifreli Anahtar Akışını İçe Aktar"
   },
   "dialog": {
     "cancel": "İptal",
@@ -2034,7 +2059,18 @@
     "webLockedWait": "Tekrar denemeden önce kilidin açılmasını bekleyin.",
     "webReaderSuffix": "Çevrimiçi Okuyucu",
     "webBackToList": "← Listeye Dön",
-    "webDownloadSource": "📥 Kaynak Dosyayı İndir (.md)"
+    "webDownloadSource": "📥 Kaynak Dosyayı İndir (.md)",
+    "durationLabel": "Paylaşım Süresi",
+    "durationTip": "En fazla 60 dakika; süre dolunca otomatik kapanır",
+    "durationMinutesUnit": "{minutes} dk",
+    "autoCloseRemaining": "{time} sonra kapanır",
+    "passwordNeedsSetup": "Parola yeniden gerekli",
+    "errPasswordSetupRequiredOnRestart": "Yeniden başlatmada parola temizlendi. Sürdürmek için yeni parola ve süre belirleyin.",
+    "editDurationBtn": "Kapanma süresini düzenle",
+    "editDurationShort": "Süre",
+    "resumeSetupTitle": "Paylaşımı Sürdür ve Parola Ayarla",
+    "editDurationTitle": "Otomatik Kapanma Süresini Düzenle",
+    "durationUpdated": "Süre güncellendi"
   },
   "workspaceMigration": {
     "switchGitTitle": "Çalışma alanını değiştir",
@@ -2182,7 +2218,12 @@
     "errSizeMismatch": "{path} için boyut uyuşmazlığı: alınan {actual}, beklenen {expected}",
     "errShaMismatch": "{id} için SHA-256 doğrulaması başarısız",
     "usageTipTitle": "Nasıl Kullanılır",
-    "usageTipDesc": "Çalışma alanı dışından (Finder / Gezgin / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin."
+    "usageTipDesc": "Çalışma alanı dışından (Finder / Gezgin / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin.",
+    "sasVerifyHint": "Gönderende görünen 6 haneli güvenlik kodunu girin",
+    "sasInputPlaceholder": "6 haneli kod",
+    "sasInputInvalidWarn": "Geçerli 6 haneli güvenlik kodu girin",
+    "errSasMismatch": "Güvenlik kodu hatalı. {remaining} deneme kaldı.",
+    "errSasLockout": "5 hatalı deneme sonrası aktarım reddedildi."
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

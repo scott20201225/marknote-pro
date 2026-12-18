@@ -86,3 +86,26 @@ export interface KdbxEntryInput {
   fields?: KdbxField[]
   attachments?: KdbxAttachmentChanges
 }
+
+export interface KdbxUnlockedVaultInfo {
+  pathname: string
+  name: string
+  groups: KdbxGroupSummary[]
+}
+
+export interface KdbxShareViaMarkShareRequest {
+  pathname: string
+  entryIds: string[]
+  extractionCode: string
+  peerKeys: string[]
+}
+
+export interface KdbxImportToVaultRequest {
+  importFilePath?: string
+  streamOfferId?: string
+  extractionCode: string
+  targetVaultPath: string
+  targetGroupId?: string
+  masterPassword?: string
+  deleteSourceAfterImport?: boolean
+}

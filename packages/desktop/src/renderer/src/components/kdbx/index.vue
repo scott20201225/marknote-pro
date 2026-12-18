@@ -71,7 +71,7 @@
       </aside>
 
       <main class="kdbx-entries">
-        <div class="kdbx-toolbar"><el-input v-model="query" :placeholder="t('kdbx.search')" clearable><template #prefix><el-icon><Search /></el-icon></template></el-input><el-tooltip :content="t('kdbx.searchOptions')" :show-after="350"><button :title="t('kdbx.searchOptions')" :class="{ active: showSearchOptions }" type="button" @click.stop="showSearchOptions = !showSearchOptions"><el-icon><Filter /></el-icon></button></el-tooltip><el-tooltip :content="selectedRecycle ? t('kdbx.restoreHistory') : t('kdbx.exportSelected', { count: selectedEntryIds.size })" :show-after="350"><button class="kdbx-export-selected" :title="selectedRecycle ? t('kdbx.restoreHistory') : t('kdbx.exportSelected', { count: selectedEntryIds.size })" :disabled="selectedEntryIds.size === 0 || exportingEntries" type="button" @click.stop="selectedRecycle ? restoreSelectedEntries() : exportSelectedEntries()"><el-icon :class="{ 'is-loading': exportingEntries }"><Loading v-if="exportingEntries" /><RefreshRight v-else-if="selectedRecycle" /><Download v-else /></el-icon><sup v-if="selectedEntryIds.size">{{ selectedEntryIds.size }}</sup></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.moveTo')" :show-after="350"><button :title="t('kdbx.moveTo')" :disabled="selectedEntryIds.size === 0" type="button" @click.stop="openEntryMove([...selectedEntryIds])"><el-icon><FolderOpened /></el-icon></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.newEntry')" :show-after="350"><button :title="t('kdbx.newEntry')" type="button" @click="createEntry"><el-icon><Plus /></el-icon></button></el-tooltip></div>
+        <div class="kdbx-toolbar"><el-input v-model="query" :placeholder="t('kdbx.search')" clearable><template #prefix><el-icon><Search /></el-icon></template></el-input><el-tooltip :content="t('kdbx.searchOptions')" :show-after="350"><button :title="t('kdbx.searchOptions')" :class="{ active: showSearchOptions }" type="button" @click.stop="showSearchOptions = !showSearchOptions"><el-icon><Filter /></el-icon></button></el-tooltip><el-tooltip :content="selectedRecycle ? t('kdbx.restoreHistory') : t('kdbx.exportSelected', { count: selectedEntryIds.size })" :show-after="350"><button class="kdbx-export-selected" :title="selectedRecycle ? t('kdbx.restoreHistory') : t('kdbx.exportSelected', { count: selectedEntryIds.size })" :disabled="selectedEntryIds.size === 0 || exportingEntries" type="button" @click.stop="selectedRecycle ? restoreSelectedEntries() : exportSelectedEntries()"><el-icon :class="{ 'is-loading': exportingEntries }"><Loading v-if="exportingEntries" /><RefreshRight v-else-if="selectedRecycle" /><Download v-else /></el-icon><sup v-if="selectedEntryIds.size">{{ selectedEntryIds.size }}</sup></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.shareSelectedViaMarkShare', { count: selectedEntryIds.size })" :show-after="350"><button class="kdbx-export-selected" :title="t('kdbx.shareSelectedViaMarkShare', { count: selectedEntryIds.size })" :disabled="selectedEntryIds.size === 0 || sharingEntries" type="button" @click.stop="openShareDialog([...selectedEntryIds])"><el-icon><Share /></el-icon><sup v-if="selectedEntryIds.size">{{ selectedEntryIds.size }}</sup></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.shareImportTitle')" :show-after="350"><button :title="t('kdbx.shareImportTitle')" type="button" @click.stop="openShareImportModal"><el-icon><Upload /></el-icon></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.moveTo')" :show-after="350"><button :title="t('kdbx.moveTo')" :disabled="selectedEntryIds.size === 0" type="button" @click.stop="openEntryMove([...selectedEntryIds])"><el-icon><FolderOpened /></el-icon></button></el-tooltip><el-tooltip v-if="!selectedRecycle" :content="t('kdbx.newEntry')" :show-after="350"><button :title="t('kdbx.newEntry')" type="button" @click="createEntry"><el-icon><Plus /></el-icon></button></el-tooltip></div>
         <div v-if="showSearchOptions" class="kdbx-search-options"><span>{{ t('kdbx.searchFields') }}</span><el-checkbox-group v-model="searchFields"><el-checkbox value="title">{{ t('kdbx.title') }}</el-checkbox><el-checkbox value="username">{{ t('kdbx.username') }}</el-checkbox><el-checkbox value="url">{{ t('kdbx.url') }}</el-checkbox><el-checkbox value="notes">{{ t('kdbx.notes') }}</el-checkbox></el-checkbox-group></div>
         <div v-for="entry in filteredEntries" :key="entry.id" class="kdbx-entry-row" :class="{ active: selectedEntryId === entry.id }" @contextmenu.prevent.stop="openEntryMenu(entry, $event)">
           <el-checkbox :model-value="selectedEntryIds.has(entry.id)" :aria-label="t('kdbx.selectEntry')" @click.stop @change="toggleEntrySelection(entry.id)" />
@@ -118,6 +118,7 @@
                 <el-tooltip :content="t('kdbx.edit')" :show-after="350"><button :title="t('kdbx.edit')" type="button" @click.stop="beginEdit"><el-icon><Edit /></el-icon></button></el-tooltip>
                 <el-tooltip :content="t('kdbx.copy')" :show-after="350"><button :title="t('kdbx.copy')" type="button" @click.stop="copyEntry"><el-icon><DocumentCopy /></el-icon></button></el-tooltip>
                 <el-tooltip :content="t('kdbx.export')" :show-after="350"><button :title="t('kdbx.export')" :disabled="exportingEntries" type="button" @click.stop="exportEntries([draft.id])"><el-icon><Download /></el-icon></button></el-tooltip>
+                <el-tooltip :content="t('kdbx.shareViaMarkShare')" :show-after="350"><button :title="t('kdbx.shareViaMarkShare')" :disabled="sharingEntries" type="button" @click.stop="openShareDialog([draft.id])"><el-icon><Share /></el-icon></button></el-tooltip>
                 <el-tooltip :content="t('kdbx.moveTo')" :show-after="350"><button :title="t('kdbx.moveTo')" type="button" @click.stop="openEntryMove([draft.id])"><el-icon><FolderOpened /></el-icon></button></el-tooltip>
                 <el-tooltip :content="t('kdbx.delete')" :show-after="350"><button :title="t('kdbx.delete')" type="button" @click="deleteEntry"><el-icon><Delete /></el-icon></button></el-tooltip>
               </template>
@@ -274,6 +275,39 @@
     </el-dialog>
     <QrScanDialog ref="qrScanDialogRef" @select="onQrCodeSelected" />
     <BatchImportTotpDialog ref="batchImportDialogRef" @import="onBatchImport" />
+    <el-dialog v-model="shareDialogVisible" :title="t('kdbx.shareDialogTitle')" width="460px" append-to-body destroy-on-close>
+      <div class="kdbx-share-dialog">
+        <div class="kdbx-share-summary">{{ t('kdbx.shareSelectedCount', { count: shareEntryIds.length }) }}</div>
+        <div class="kdbx-share-field">
+          <div class="kdbx-share-label-row">
+            <label>{{ t('kdbx.extractionCode') }}</label>
+            <span class="kdbx-share-rule">{{ t('kdbx.passwordRule') }}</span>
+          </div>
+          <div class="kdbx-share-code-row">
+            <el-input v-model="shareExtractionCode" type="password" show-password :placeholder="t('kdbx.extractionCodePlaceholder')" maxlength="16" autocomplete="off" />
+            <el-button type="info" plain @click="shareExtractionCode = generateKdbxeExtractionCode()">{{ t('kdbx.generateExtractionCode') }}</el-button>
+            <el-button type="primary" plain :disabled="!shareExtractionCode" @click="copyShareExtractionCode">{{ t('kdbx.copy') }}</el-button>
+          </div>
+        </div>
+        <div class="kdbx-share-field">
+          <div class="kdbx-share-label-row">
+            <label>{{ t('kdbx.shareTargetDevices') }}</label>
+            <el-button link type="primary" size="small" @click="refreshShareDevices">{{ t('markShare.refreshDevices') }}</el-button>
+          </div>
+          <div v-if="!markShareStore.config.enabled" class="kdbx-share-empty-tip">{{ t('kdbx.shareMarkShareDisabledTip') }}</div>
+          <div v-else-if="markShareStore.devices.length === 0" class="kdbx-share-empty-tip">{{ t('markShare.noDevicesTitle') }}</div>
+          <el-checkbox-group v-else v-model="shareSelectedPeerKeys" class="kdbx-share-device-list">
+            <el-checkbox v-for="dev in markShareStore.devices" :key="dev.peerKey" :value="dev.peerKey" class="kdbx-share-device-item">
+              {{ dev.deviceName }} ({{ dev.hostIp }} · {{ dev.appType === 'marktextpro' ? 'MarkTextPro' : 'MarkNotePro' }})
+            </el-checkbox>
+          </el-checkbox-group>
+        </div>
+      </div>
+      <template #footer>
+        <el-button :disabled="sharingEntries" @click="shareDialogVisible = false">{{ t('common.cancel') }}</el-button>
+        <el-button type="primary" :loading="sharingEntries" :disabled="shareSelectedPeerKeys.length === 0 || !isKdbxPasswordValid(shareExtractionCode)" @click="submitShareViaMarkShare">{{ t('kdbx.shareSendBtn') }}</el-button>
+      </template>
+    </el-dialog>
   </section>
 </template>
 
@@ -281,10 +315,12 @@
 import { computed, onBeforeUnmount, onMounted, ref, toRaw, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { ElMessage, ElMessageBox } from 'element-plus'
-import { ArrowDown, ArrowRight, Delete, DeleteFilled, Document, DocumentAdd, DocumentCopy, Download, Edit, Filter, Folder, FolderAdd, FolderOpened, FullScreen, Hide, Key, Loading, Lock, Monitor, MoreFilled, Paperclip, Plus, PriceTag, RefreshRight, Search, Setting, Tickets, View } from '@element-plus/icons-vue'
+import { ArrowDown, ArrowRight, Delete, DeleteFilled, Document, DocumentAdd, DocumentCopy, Download, Edit, Filter, Folder, FolderAdd, FolderOpened, FullScreen, Hide, Key, Loading, Lock, Monitor, MoreFilled, Paperclip, Plus, PriceTag, RefreshRight, Search, Setting, Share, Tickets, Upload, View } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
+import bus from '@/bus'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { useEditorStore } from '@/store/editor'
+import { useMarkShareStore } from '@/store/markShare'
 import { usePreferencesStore } from '@/store/preferences'
 import { useTerminalStore } from '@/store/terminal'
 import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxEntrySummary, KdbxField, KdbxGroupSummary, KdbxVaultSnapshot } from '@shared/types/kdbx'
@@ -327,12 +363,18 @@ const handleAutoLockMinutesChange = (value: number | undefined): void => {
   })
 }
 const terminalStore = useTerminalStore()
+const markShareStore = useMarkShareStore()
 const vault = ref<KdbxVaultSnapshot | null>(null)
 const locked = ref(true); const password = ref(''); const error = ref(''); const unlocking = ref(false); const unlockPasswordVisible = ref(false)
 const query = ref(''); const searchFields = ref(['title', 'username', 'url', 'notes']); const showSearchOptions = ref(false)
 const selectedGroup = ref(''); const selectedTag = ref(''); const selectedUntagged = ref(false); const selectedRecycle = ref(false); const selectedEntryId = ref(''); const selectedEntryIds = ref(new Set<string>()); const draft = ref<KdbxEntryDetail | null>(null); const editDraft = ref<KdbxEntryDetail | null>(null); const passwordField = ref(''); const totpField = ref(''); const savingEntry = ref(false); const exportingEntries = ref(false); const editing = ref(false); const newEntry = ref(false); const showPassword = ref(false)
 const editEntryType = ref<'Normal' | 'SSH' | 'Telnet' | 'Serial' | 'RawSocket'>('Normal')
 const expandedGroups = ref(new Set<string>()); const allItemsExpanded = ref(true); const attachmentInput = ref<HTMLInputElement | null>(null); const qrScanDialogRef = ref<InstanceType<typeof QrScanDialog> | null>(null); const batchImportDialogRef = ref<InstanceType<typeof BatchImportTotpDialog> | null>(null); const historyDialogVisible = ref(false); const historyPreview = ref<KdbxEntryRevision | null>(null); const attachmentPreviewVisible = ref(false); const attachmentPreviewUrl = ref(''); const attachmentPreviewName = ref('')
+const shareDialogVisible = ref(false)
+const shareEntryIds = ref<string[]>([])
+const shareExtractionCode = ref('')
+const shareSelectedPeerKeys = ref<string[]>([])
+const sharingEntries = ref(false)
 const moveDialogVisible = ref(false); const moveTargetGroupId = ref(''); const moveGroupSourceId = ref(''); const moveEntryIds = ref<string[]>([]); const moving = ref(false)
 const resetPasswordVisible = ref(false); const resettingPassword = ref(false); const resetAttempted = ref(false); const currentPasswordIncorrect = ref(false); const resetCurrentPassword = ref(''); const resetNewPassword = ref(''); const resetConfirmPassword = ref('')
 const customFields = ref<CustomField[]>([])
@@ -484,7 +526,24 @@ const loadAttachments = (detail: KdbxEntryDetail): void => { attachmentDrafts.va
 const clearAttachmentPreview = (): void => { if (attachmentPreviewUrl.value.startsWith('blob:')) URL.revokeObjectURL(attachmentPreviewUrl.value); attachmentPreviewUrl.value = ''; attachmentPreviewName.value = '' }
 const clearEditDraft = (): void => { editDraft.value = null; passwordField.value = ''; totpField.value = ''; editEntryType.value = 'Normal'; editing.value = false; newEntry.value = false; clearCustomFields(); attachmentDrafts.value = []; clearAttachmentPreview() }
 const clearDraft = (): void => { draft.value = null; selectedEntryId.value = ''; showPassword.value = false; revealedCustomFields.value = new Set(); clearEditDraft() }
-const lock = async(): Promise<void> => { const pathname = filePath.value; if (!pathname) return; await window.electron.ipcRenderer.invoke('mt::kdbx::lock', pathname); if (pathname !== filePath.value) return; vault.value = null; clearDraft(); password.value = ''; unlockPasswordVisible.value = false; error.value = ''; locked.value = true; editorStore.SET_KDBX_LOCKED(pathname) }
+const lock = async(): Promise<void> => {
+  const pathname = filePath.value
+  if (!pathname) return
+  try {
+    await window.electron.ipcRenderer.invoke('mt::kdbx::lock', pathname)
+  } catch (err) {
+    ElMessage.error(errorMessage(err, t('kdbx.saveFailed')))
+    return
+  }
+  if (pathname !== filePath.value) return
+  vault.value = null
+  clearDraft()
+  password.value = ''
+  unlockPasswordVisible.value = false
+  error.value = ''
+  locked.value = true
+  editorStore.SET_KDBX_LOCKED(pathname)
+}
 const clearResetPassword = (): void => { resetAttempted.value = false; currentPasswordIncorrect.value = false; resetCurrentPassword.value = ''; resetNewPassword.value = ''; resetConfirmPassword.value = '' }
 const openResetPassword = (): void => { clearResetPassword(); resetPasswordVisible.value = true }
 const resetVaultPassword = async(): Promise<void> => { if (!filePath.value || resettingPassword.value) return; resetAttempted.value = true; currentPasswordIncorrect.value = false; if (!resetCurrentPassword.value) { ElMessage.error(t('kdbx.passwordRequired')); return } if (!isKdbxPasswordValid(resetNewPassword.value)) { ElMessage.error(t('kdbx.passwordRule')); return } if (resetNewPassword.value !== resetConfirmPassword.value) { ElMessage.error(t('kdbx.passwordMismatch')); return } resettingPassword.value = true; try { await window.electron.ipcRenderer.invoke('mt::kdbx::reset-password', filePath.value, resetCurrentPassword.value, resetNewPassword.value); resetPasswordVisible.value = false; ElMessage.success(t('kdbx.passwordReset')) } catch (error) { const message = errorMessage(error, t('kdbx.resetPasswordFailed')); currentPasswordIncorrect.value = message.includes('当前主密码不正确') || message === t('kdbx.currentPasswordInvalid'); ElMessage.error(currentPasswordIncorrect.value ? t('kdbx.currentPasswordInvalid') : message) } finally { resettingPassword.value = false } }
@@ -527,6 +586,7 @@ const openEntryMenu = (entry: KdbxVaultSnapshot['entries'][number], event: Mouse
         { label: t('kdbx.edit'), click: () => { void runEntryMenuAction(entry, 'edit') } },
         { label: t('kdbx.copy'), click: () => { void runEntryMenuAction(entry, 'copy') } },
         { label: t('kdbx.export'), click: () => { void runEntryMenuAction(entry, 'export') } },
+        { label: t('kdbx.shareViaMarkShare'), click: () => { void runEntryMenuAction(entry, 'share') } },
         { label: t('kdbx.moveTo'), click: () => { void runEntryMenuAction(entry, 'move') } },
         { type: 'separator' },
         { label: t('kdbx.delete'), click: () => { void runEntryMenuAction(entry, 'delete') } }
@@ -687,13 +747,14 @@ const connectTerminalFromDraft = async(): Promise<void> => {
   }
 }
 
-const runEntryMenuAction = async(entry: KdbxVaultSnapshot['entries'][number], action: 'edit' | 'copy' | 'export' | 'move' | 'delete' | 'restore' | 'connect-terminal'): Promise<void> => {
+const runEntryMenuAction = async(entry: KdbxVaultSnapshot['entries'][number], action: 'edit' | 'copy' | 'export' | 'share' | 'move' | 'delete' | 'restore' | 'connect-terminal'): Promise<void> => {
   if (!entry) return
   if (action === 'connect-terminal') {
     await connectTerminalFromEntry(entry)
     return
   }
   if (action === 'move') { openEntryMove([entry.id]); return }
+  if (action === 'share') { openShareDialog([entry.id]); return }
   await selectEntry(entry.id)
   if (draft.value?.id !== entry.id) return
   if (action === 'edit') beginEdit()
@@ -836,7 +897,71 @@ const copyEntry = (): void => {
 }
 const exportEntries = async(entryIds: string[]): Promise<void> => { if (!filePath.value || entryIds.length === 0 || exportingEntries.value) return; try { const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.exportEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.export'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: KDBX_PASSWORD_PATTERN, inputErrorMessage: t('kdbx.passwordRule') }); exportingEntries.value = true; const exported = await window.electron.ipcRenderer.invoke('mt::kdbx::export-entries', filePath.value, entryIds, value); if (exported) { clearEntrySelection(); ElMessage.success(t('kdbx.exported')) } } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.exportFailed'))) } finally { exportingEntries.value = false } }
 const exportSelectedEntries = (): Promise<void> => exportEntries([...selectedEntryIds.value])
-const importEntries = async(groupId: string): Promise<void> => { if (!filePath.value) return; try { const importFilePath = await window.electron.ipcRenderer.invoke('mt::kdbx::select-import-file'); if (!importFilePath) return; const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.importEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.import'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: /\S/, inputErrorMessage: t('kdbx.extractionCodeRequired') }); vault.value = await window.electron.ipcRenderer.invoke('mt::kdbx::import-entries', filePath.value, groupId, importFilePath, value); clearEntrySelection(); expandAllGroups(); ElMessage.success(t('kdbx.imported')) } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.importFailed'))) } }
+const generateKdbxeExtractionCode = (): string => {
+  const uppers = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
+  const lowers = 'abcdefghijkmnopqrstuvwxyz'
+  const digits = '23456789'
+  const specials = '!@#$%^&*_-+=?'
+  const all = uppers + lowers + digits + specials
+  const pick = (pool: string): string => {
+    const arr = new Uint32Array(1)
+    crypto.getRandomValues(arr)
+    return pool.charAt(arr[0] % pool.length)
+  }
+  const chars = [pick(uppers), pick(lowers), pick(digits), pick(specials)]
+  while (chars.length < 12) chars.push(pick(all))
+  for (let i = chars.length - 1; i > 0; i--) {
+    const arr = new Uint32Array(1)
+    crypto.getRandomValues(arr)
+    const j = arr[0] % (i + 1)
+    ;[chars[i], chars[j]] = [chars[j], chars[i]]
+  }
+  return chars.join('')
+}
+const openShareDialog = (entryIds: string[]): void => {
+  if (!filePath.value || entryIds.length === 0) return
+  shareEntryIds.value = [...new Set(entryIds)]
+  shareExtractionCode.value = generateKdbxeExtractionCode()
+  shareSelectedPeerKeys.value = []
+  shareDialogVisible.value = true
+  void markShareStore.init().then(() => markShareStore.refreshDevices())
+}
+const openShareImportModal = (): void => {
+  bus.emit('KDBX::open-share-import', {})
+}
+const refreshShareDevices = async (): Promise<void> => {
+  await markShareStore.refreshDevices()
+}
+const copyShareExtractionCode = (): void => {
+  if (!shareExtractionCode.value) return
+  window.electron.clipboard.writeText(shareExtractionCode.value)
+  ElMessage.success(t('kdbx.copied'))
+}
+const submitShareViaMarkShare = async (): Promise<void> => {
+  if (!filePath.value || shareEntryIds.value.length === 0 || shareSelectedPeerKeys.value.length === 0) return
+  if (!isKdbxPasswordValid(shareExtractionCode.value)) {
+    ElMessage.error(t('kdbx.passwordRule'))
+    return
+  }
+  sharingEntries.value = true
+  try {
+    const offers = await window.electron.ipcRenderer.invoke('mt::kdbx::share-entries-via-markshare', {
+      pathname: filePath.value,
+      entryIds: [...shareEntryIds.value],
+      extractionCode: shareExtractionCode.value,
+      peerKeys: [...shareSelectedPeerKeys.value]
+    })
+    shareDialogVisible.value = false
+    clearEntrySelection()
+    const sasCodes = Array.isArray(offers) ? offers.map((o) => o.sasCode).filter(Boolean).join(', ') : ''
+    ElMessage.success(t('kdbx.shareSentSuccess', { sas: sasCodes }))
+  } catch (err) {
+    ElMessage.error(errorMessage(err, t('kdbx.exportFailed')))
+  } finally {
+    sharingEntries.value = false
+  }
+}
+const importEntries = async(groupId: string): Promise<void> => { if (!filePath.value) return; try { const importFilePath = await window.electron.ipcRenderer.invoke('mt::kdbx::select-import-file'); if (!importFilePath) return; const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.importEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.import'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: KDBX_PASSWORD_PATTERN, inputErrorMessage: t('kdbx.passwordRule') }); vault.value = await window.electron.ipcRenderer.invoke('mt::kdbx::import-entries', filePath.value, groupId, importFilePath, value); clearEntrySelection(); expandAllGroups(); ElMessage.success(t('kdbx.imported')) } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.importFailed'))) } }
 const formatSize = (size: number): string => size < 1024 ? `${size} B` : size < 1024 * 1024 ? `${(size / 1024).toFixed(1)} KB` : `${(size / (1024 * 1024)).toFixed(1)} MB`
 const viewHistory = async(historyIndex: number): Promise<void> => { if (!filePath.value || !draft.value) return; try { historyPreview.value = await window.electron.ipcRenderer.invoke('mt::kdbx::history-entry', filePath.value, draft.value.id, historyIndex); historyDialogVisible.value = true } catch (err) { ElMessage.error(errorMessage(err, t('kdbx.historyFailed'))) } }
 const restoreHistory = async(historyIndex: number): Promise<void> => { if (!filePath.value || !draft.value) return; try { await ElMessageBox.confirm(t('kdbx.restoreHistoryConfirm'), t('kdbx.restoreHistory'), { ...messageBoxTheme, confirmButtonText: t('common.ok'), cancelButtonText: t('common.cancel'), type: 'warning' }); const detail = await window.electron.ipcRenderer.invoke('mt::kdbx::restore-history', filePath.value, draft.value.id, historyIndex); draft.value = detail; showPassword.value = false; clearEntrySelection(); await refresh(); ElMessage.success(t('kdbx.restored')) } catch { /* cancelled */ } }
@@ -856,16 +981,28 @@ const onKdbxState = (_: unknown, payload: { filePath?: string; locked?: boolean 
     }
   }
 }
+const onKdbxVaultUpdated = (_: unknown, payload: { filePath?: string; snapshot?: KdbxVaultSnapshot }): void => {
+  if (payload?.filePath && payload.snapshot && filePath.value && window.fileUtils.isSamePathSync(filePath.value, payload.filePath)) {
+    vault.value = payload.snapshot
+    locked.value = false
+    expandAllGroups()
+  }
+}
+let unlistenKdbxLock: (() => void) | null = null
+let unlistenKdbxState: (() => void) | null = null
+let unlistenKdbxVaultUpdated: (() => void) | null = null
 onMounted(() => {
-  window.electron.ipcRenderer.on('mt::kdbx-lock', lock)
-  window.electron.ipcRenderer.on('mt::kdbx::state', onKdbxState)
+  unlistenKdbxLock = window.electron.ipcRenderer.on('mt::kdbx-lock', lock)
+  unlistenKdbxState = window.electron.ipcRenderer.on('mt::kdbx::state', onKdbxState)
+  unlistenKdbxVaultUpdated = window.electron.ipcRenderer.on('mt::kdbx::vault-updated', onKdbxVaultUpdated)
   totpTimer = window.setInterval(() => {
     now.value = Date.now()
   }, 1000)
 })
 onBeforeUnmount(() => {
-  window.electron.ipcRenderer.removeAllListeners('mt::kdbx-lock')
-  window.electron.ipcRenderer.removeListener('mt::kdbx::state', onKdbxState)
+  unlistenKdbxLock?.()
+  unlistenKdbxState?.()
+  unlistenKdbxVaultUpdated?.()
   if (totpTimer !== null) {
     clearInterval(totpTimer)
     totpTimer = null
@@ -896,6 +1033,16 @@ button { border: 0; background: transparent; color: inherit; cursor: pointer; } 
 
 .kdbx-detail { min-width: 0; overflow: auto; padding: 0 16px 24px; }.kdbx-detail label { display: grid; gap: 6px; margin-top: 14px; font-size: 12px; color: var(--editorColor50); }.kdbx-detail :deep(.el-input__wrapper), .kdbx-detail :deep(.el-select__wrapper), .kdbx-detail :deep(.el-textarea__inner) { background: var(--inputBgColor); box-shadow: 0 0 0 1px var(--floatBorderColor) inset; color: var(--editorColor); }.kdbx-detail :deep(.el-input__inner), .kdbx-detail :deep(.el-textarea__inner), .kdbx-detail :deep(.el-select__selected-item) { color: var(--editorColor80); }.kdbx-detail-title { position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 0 16px; background: color-mix(in srgb, var(--editorBgColor) 45%, transparent); backdrop-filter: blur(10px); }.kdbx-breadcrumb { min-width: 0; display: flex; overflow: hidden; color: var(--editorColor50); font-size: 12px; white-space: nowrap; }.kdbx-breadcrumb span { overflow: hidden; text-overflow: ellipsis; }.kdbx-breadcrumb span + span::before { content: '/'; padding: 0 5px; color: var(--editorColor50); }
 .kdbx-section { margin-top: 18px; border-top: 1px solid var(--itemBgColor); padding-top: 10px; }.kdbx-section-title { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }.kdbx-custom-field { display: grid; grid-template-columns: minmax(110px, .6fr) minmax(150px, 1fr) 28px 28px; gap: 6px; align-items: center; margin-top: 7px; }.kdbx-custom-field :deep(.el-checkbox) { display: inline-flex; justify-self: center; width: 28px; height: 28px; margin: 0; }.kdbx-custom-field :deep(.el-checkbox__label) { display: inline-flex; padding-left: 4px; color: var(--editorColor50); }.kdbx-file-input { display: none; }.kdbx-section-empty { padding: 8px 0; color: var(--editorColor50); font-size: 12px; }.kdbx-entry-view { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: 10px 14px; margin: 16px 0 0; }.kdbx-entry-view dt { color: var(--editorColor50); font-size: 12px; }.kdbx-entry-view dd { min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }.kdbx-custom-field-view { margin-top: 10px; }.kdbx-tag-chip { display: inline-flex; margin: 0 5px 4px 0; padding: 2px 7px; border: 1px solid var(--floatBorderColor); border-radius: 3px; background: var(--floatHoverColor); color: var(--editorColor); font-size: 12px; }.kdbx-attachment { display: flex; align-items: center; gap: 4px; min-height: 32px; }.kdbx-attachment > div { min-width: 0; flex: 1; display: grid; grid-template-columns: 17px minmax(0, 1fr) auto; gap: 6px; align-items: center; text-align: left; }.kdbx-attachment span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.kdbx-attachment em { color: var(--editorColor50); font-size: 12px; font-style: normal; }.kdbx-attachment > button { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; }.kdbx-attachment:hover { background: var(--floatHoverColor); }.kdbx-attachment-preview { display: block; width: auto; max-width: 100%; height: auto; max-height: calc(100vh - 180px); margin: 0 auto; object-fit: contain; }
+.kdbx-share-dialog { display: flex; flex-direction: column; gap: 14px; }
+.kdbx-share-summary { font-size: 13px; font-weight: 600; color: var(--editorColor); }
+.kdbx-share-field { display: flex; flex-direction: column; gap: 6px; }
+.kdbx-share-label-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 13px; }
+.kdbx-share-rule { font-size: 11px; color: var(--editorColor50); }
+.kdbx-share-code-row { display: flex; gap: 6px; }
+.kdbx-share-code-row .el-button { margin-left: 0; flex-shrink: 0; }
+.kdbx-share-device-list { display: flex; flex-direction: column; gap: 6px; max-height: 180px; overflow-y: auto; padding: 8px; border: 1px solid var(--floatBorderColor); border-radius: 6px; }
+.kdbx-share-device-item { margin-right: 0; }
+.kdbx-share-empty-tip { font-size: 12px; color: var(--editorColor50); padding: 10px; border: 1px dashed var(--floatBorderColor); border-radius: 6px; }
 .kdbx-history-row { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; gap: 8px; align-items: center; min-height: 43px; border-bottom: 1px solid var(--itemBgColor); }.kdbx-history-row > div { min-width: 0; display: grid; gap: 2px; }.kdbx-history-row strong, .kdbx-history-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.kdbx-history-row span { color: var(--editorColor50); font-size: 11px; }.kdbx-history-row > button { padding: 4px 6px; color: var(--themeColor); font-size: 12px; }.kdbx-history-delete { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; padding: 0 !important; color: var(--editorColor50) !important; }.kdbx-history-row > button:hover { background: var(--floatHoverColor); }.kdbx-empty { display: grid; place-items: center; min-height: 120px; color: var(--editorColor50); }.kdbx-move-tree { min-height: 220px; max-height: 420px; overflow: auto; padding: 4px 0; border: 1px solid var(--floatBorderColor); border-radius: 8px; background: var(--sideBarBgColor); }.kdbx-move-tree-row { display: flex; align-items: center; gap: 8px; min-width: 0; }.kdbx-move-tree-row span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }.kdbx-move-tree :deep(.el-tree) { background: transparent; color: var(--editorColor); }.kdbx-move-tree :deep(.el-tree-node__content) { height: 30px; }.kdbx-move-tree :deep(.el-tree-node__content:hover), .kdbx-move-tree :deep(.el-tree-node.is-current > .el-tree-node__content) { background: var(--floatHoverColor); }.kdbx-history-preview { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 10px 14px; margin: 0; }.kdbx-history-preview dt { color: var(--editorColor50); }.kdbx-history-preview dd { min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }.kdbx-edit-form { display: grid; gap: 14px; }.kdbx-edit-form > label { display: grid; gap: 6px; color: var(--editorColor50); font-size: 12px; }.kdbx-edit-form :deep(.el-input__wrapper), .kdbx-edit-form :deep(.el-select__wrapper), .kdbx-edit-form :deep(.el-textarea__inner) { background: var(--inputBgColor); box-shadow: 0 0 0 1px var(--floatBorderColor) inset; color: var(--editorColor); }.kdbx-edit-form :deep(.el-input__inner), .kdbx-edit-form :deep(.el-textarea__inner), .kdbx-edit-form :deep(.el-select__selected-item) { color: var(--editorColor80); }.kdbx-password-rule { margin-top: 6px; color: var(--editorColor50); font-size: 12px; line-height: 1.4; }.kdbx-password-rule.error { color: var(--deleteColor, #ff6969) !important; }:global(.kdbx-reset-password-dialog .el-input.is-password-invalid .el-input__wrapper) { box-shadow: 0 0 0 1px var(--deleteColor, #ff6969) inset !important; }.kdbx-password-view { display: flex; align-items: center; gap: 6px; }.kdbx-password-view > span { min-width: 0; flex: 1; }.kdbx-password-view > button { display: inline-flex; width: 28px; height: 28px; align-items: center; justify-content: center; color: var(--editorColor50); }.kdbx-password-view > button:hover { background: var(--floatHoverColor); color: var(--editorColor); }
 .kdbx-totp-view { display: flex; align-items: center; gap: 10px; }
 .kdbx-totp-code { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size: 18px; font-weight: 700; letter-spacing: 2px; color: var(--themeColor); }

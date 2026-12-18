@@ -98,6 +98,9 @@
         </el-button>
       </div>
 
+      <div v-if="share.expiresAt && share.expiresAt > 0" class="qr-tip">
+        {{ t('lanShare.autoCloseRemaining', { time: countdownText }) }}
+      </div>
       <div class="qr-tip">
         {{ t('lanShare.qrTip') }}
       </div>
@@ -119,10 +122,17 @@ import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import type { LanShareRecord } from '@shared/types/lanShare'
 import { generateQrSvg } from '@/util/qrCode'
+import { formatRemainingCountdown } from '@/utils/lanShareHelpers'
 
 const { t } = useI18n()
 const visible = ref(false)
 const share = ref<LanShareRecord | null>(null)
+const nowTs = ref(Date.now())
+let countdownTimer: ReturnType<typeof setInterval> | null = null
+
+const countdownText = computed(() => {
+  return formatRemainingCountdown(share.value?.expiresAt, nowTs.value)
+})
 
 const displayTitle = computed(() => {
   if (share.value?.title && share.value.title.trim()) {
@@ -143,11 +153,7 @@ const allFileNames = computed(() => {
 
 const qrSvg = computed(() => {
   if (!share.value?.url) return ''
-  // 二维码包含直达参数（若有密码则附加 ?pwd=... 方便扫码直达）
-  const targetUrl = share.value.password
-    ? `${share.value.url}?pwd=${encodeURIComponent(share.value.password)}`
-    : share.value.url
-  return generateQrSvg(targetUrl, 190)
+  return generateQrSvg(share.value.url, 190)
 })
 
 const copyText = (text: string, msg: string) => {
@@ -179,24 +185,31 @@ const copyShareInfo = () => {
 
 const openInBrowser = () => {
   if (share.value?.url) {
-    const url = share.value.password
-      ? `${share.value.url}?pwd=${encodeURIComponent(share.value.password)}`
-      : share.value.url
-    window.electron.shell.openExternal(url)
+    window.electron.shell.openExternal(share.value.url)
   }
 }
 
 const openModal = (record: LanShareRecord) => {
   share.value = record
+  nowTs.value = Date.now()
   visible.value = true
 }
 
 onMounted(() => {
   bus.on('LAN_SHARE::open-qr-modal', openModal)
+  countdownTimer = setInterval(() => {
+    if (visible.value && share.value?.expiresAt) {
+      nowTs.value = Date.now()
+    }
+  }, 1000)
 })
 
 onBeforeUnmount(() => {
   bus.off('LAN_SHARE::open-qr-modal', openModal)
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
 })
 </script>
 

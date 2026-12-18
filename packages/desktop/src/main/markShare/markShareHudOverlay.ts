@@ -45,6 +45,7 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'; img-src 'none'; connect-src 'none';" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
@@ -234,7 +235,9 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
       const statusText = isPending ? formatTemplate(labels.waitingConfirmSec, sec) : (pct + '%');
       const barWidth = isPending ? Math.min(100, (sec / 60) * 100) : pct;
       const bottomLeft = isPending
-        ? (esc(labels.sasCode || 'Security Code') + ': <b>' + esc(item.sasCode) + '</b>')
+        ? (item.sasCode
+            ? esc(labels.sasCode || 'Security Code') + ': <b>' + esc(item.sasCode) + '</b>'
+            : esc(labels.sasCode || 'Security Code') + ': <b>******</b>')
         : (formatSize(item.transferredBytes) + ' / ' + formatSize(item.totalBytes));
       const actionType = isPending ? 'cancel' : 'stop';
       const btnText = isPending ? (labels.cancelSend || 'Cancel') : (labels.stopTransfer || 'Stop');
@@ -255,7 +258,7 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
           '<div class="track"><div class="fill ' + esc(item.state) + '" style="width:' + barWidth + '%"></div></div>' +
           '<div class="bottom">' +
             '<span class="bytes">' + bottomLeft + '</span>' +
-            '<button type="button" class="stop-btn" onclick="triggerAction(\\'' + actionType + '\\', \\'' + esc(item.offerId) + '\\')">' + esc(btnText) + '</button>' +
+            '<button type="button" class="stop-btn" data-action="' + esc(actionType) + '" data-offer-id="' + esc(item.offerId) + '">' + esc(btnText) + '</button>' +
           '</div>' +
         '</div>'
       );
@@ -270,9 +273,15 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
     }
   }
 
-  window.triggerAction = function (actionType, offerId) {
+  document.getElementById('stack').addEventListener('click', function (ev) {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('button[data-action]') : null;
+    if (!btn) return;
+    const actionType = btn.getAttribute('data-action');
+    const offerId = btn.getAttribute('data-offer-id');
+    if (!actionType || !offerId) return;
+    if (actionType !== 'cancel' && actionType !== 'stop') return;
     window.location.href = 'markshare-hud://' + actionType + '/' + encodeURIComponent(offerId);
-  };
+  });
 
   window.updateHud = function (next) {
     state = Object.assign({}, state, next || {});
@@ -286,6 +295,7 @@ const NOTICE_HUD_HTML = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8" />
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'; img-src 'none'; connect-src 'none';" />
 <style>
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {

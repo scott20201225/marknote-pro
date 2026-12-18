@@ -22,6 +22,12 @@ export interface LanShareRecord {
   status: 'running' | 'stopped'
   createdAt: number
   updatedAt: number
+  /** Auto-close duration in minutes (1..60, default 60). */
+  durationMinutes?: number
+  /** Epoch ms when this share automatically closes; 0 when stopped. */
+  expiresAt?: number
+  /** True when restored after restart because passwords live only in memory. */
+  requiresPasswordSetup?: boolean
 }
 
 export interface DiscoveredLanShare {
@@ -99,4 +105,11 @@ export interface CreateLanShareOptions {
   isFolder: boolean
   filePaths: string[] // selected absolute file paths
   password?: string
+  /** Auto-close duration in minutes (1..60, default 60). */
+  durationMinutes?: number
+}
+
+export interface ResumeLanShareOptions {
+  password?: string
+  durationMinutes?: number
 }

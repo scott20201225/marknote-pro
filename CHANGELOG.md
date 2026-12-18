@@ -2,6 +2,15 @@
 
 ## [1.4.3] - 2026-12-18
 
+### 🔒 安全加固与隐私增强 / Security & Privacy Hardening
+
+- **LAN Share 局域网分享安全与自动关闭 / LAN Share Security & Timed Auto-Close**:
+  - 修复局域网分享路径穿越、Markdown/HTML 预览 XSS 净化与多端路径冲突处理校验，新增同 IP 暴力破解限流锁定；
+  - LAN Share 访问密码改为仅内存驻留（重启后需重新设置），强制启用最长 60 分钟自动关闭限制（支持随时调整关闭倒计时）。
+- **KDBX 密钥条目加密内存流分享 / KDBX Encrypted Memory-Stream MarkShare**:
+  - 支持通过 MarkShare 将单条或多条 KDBX 密钥（含可选附件）端到端加密传输给同事，需输入 6 位提取码与导入密码合并至本地 KDBX 库；
+  - 全程采用纯内存加密数据流（`.kdbxe` 格式不落地临时文件），仅主动导出时写入磁盘；并修复 KDBX 解锁后自动锁定倒计时定时器未重启的问题。
+
 ### 🐛 修复与性能优化 / Fixes & Performance Improvements
 
 - **工作区文件/文件夹操作与刷新完善 / Workspace File Lifecycle & Manual Refresh**:

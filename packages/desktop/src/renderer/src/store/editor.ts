@@ -1015,9 +1015,7 @@ export const useEditorStore = defineStore('editor', {
         }
         this.kdbxStates[tab.id] = state
         tab.isSaved = state.isSaved && !state.modified
-        if (!isLocked) {
-          this.CHECK_KDBX_AUTO_LOCK()
-        }
+        this.CHECK_KDBX_AUTO_LOCK()
         if (payload.saveError) {
           notice.notify({ title: t('dialog.saveFailure'), message: payload.saveError, type: 'error', time: 20000, showConfirm: false })
         }
@@ -1067,12 +1065,25 @@ export const useEditorStore = defineStore('editor', {
         const remainingSec = Math.ceil(timeoutSec - elapsedSec)
 
         if (remainingSec <= 0) {
+          const prevAutoLockMinutes = state.autoLockMinutes
           delete this.kdbxCountdowns[tab.id]
           state.unlockedAt = undefined
           state.autoLockMinutes = undefined
           state.locked = true
           if (tab.pathname) {
-            void window.electron.ipcRenderer.invoke('mt::kdbx::lock', tab.pathname)
+            void window.electron.ipcRenderer.invoke('mt::kdbx::lock', tab.pathname).catch((err) => {
+              state.locked = false
+              state.unlockedAt = Date.now()
+              state.autoLockMinutes = prevAutoLockMinutes
+              this.CHECK_KDBX_AUTO_LOCK()
+              notice.notify({
+                title: t('dialog.saveFailure'),
+                message: err instanceof Error ? err.message : String(err),
+                type: 'error',
+                time: 10000,
+                showConfirm: false
+              })
+            })
           }
         } else {
           hasUnlockedKdbx = true
@@ -1080,7 +1091,9 @@ export const useEditorStore = defineStore('editor', {
         }
       }
 
-      if (!hasUnlockedKdbx) {
+      if (hasUnlockedKdbx) {
+        this.START_KDBX_AUTO_LOCK_TIMER()
+      } else {
         this.STOP_KDBX_AUTO_LOCK_TIMER()
       }
     },

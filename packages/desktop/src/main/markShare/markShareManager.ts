@@ -5,6 +5,7 @@ import os from 'os'
 import path from 'path'
 import crypto from 'crypto'
 import { EventEmitter } from 'events'
+import { Readable } from 'stream'
 import { app } from 'electron'
 import type {
   MarkShareAcceptRequest,
@@ -19,6 +20,7 @@ import type {
   MarkShareSessionState
 } from '../../shared/types/markShare'
 import { buildTransferPlan } from '../utils/transferConflictResolver'
+import { isSafeFileId } from '../../shared/safePath'
 import {
   MARKSHARE_CHUNK_BYTES,
   MARKSHARE_CONFIRM_TTL_MS,
@@ -51,6 +53,20 @@ const MAX_JSON_BODY_BYTES = 16 * 1024 * 1024
 const MAX_FRAME_CIPHER_BYTES = 2 * 1024 * 1024
 const HANDSHAKE_IDLE_TTL_MS = 20_000
 const PROGRESS_THROTTLE_MS = 150
+const RATE_WINDOW_MS = 60_000
+const MAX_HELLO_PER_IP_PER_MIN = 20
+const MAX_OFFER_PER_IP_PER_MIN = 10
+const MAX_RATE_BUCKETS = 1000
+const MAX_TOTAL_HANDSHAKES = 100
+const MAX_HANDSHAKES_PER_IP = 5
+const MAX_TOTAL_INCOMING_SESSIONS = 20
+const MAX_INCOMING_SESSIONS_PER_IP = 3
+const MAX_OFFER_ITEMS = 10000
+const MAX_SAS_ATTEMPTS = 5
+const MAX_MEMORY_KDBX_BYTES = 50 * 1024 * 1024
+const MAX_MEMORY_KDBX_STREAMS = 20
+const MEMORY_KDBX_TTL_MS = 30 * 60 * 1000
+const SAFE_PROTOCOL_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
 
 interface PersistedConfigFile {
   deviceId: string
@@ -92,6 +108,10 @@ interface ReceiverOfferSession {
   activePartFiles: Set<string>
   activeWriteStreams: Set<fs.WriteStream>
   receivedFileShas: Map<string, string>
+  isMemoryStream: boolean
+  memoryChunksByFileId: Map<string, Buffer[]>
+  receivedMemoryBuffer: Buffer | null
+  sasFailedAttempts: number
   aborted: boolean
 }
 
@@ -104,8 +124,34 @@ interface SenderOfferSession {
   sseReq: http.ClientRequest | null
   abortController: AbortController
   filePathById: Map<string, string>
+  memoryBufferById: Map<string, Buffer>
   skippedFileIds: Set<string>
   aborted: boolean
+}
+
+interface ReceivedKdbxMemoryStream {
+  offerId: string
+  label: string
+  buffer: Buffer
+  peerDeviceName: string
+  receivedAt: number
+  timer: NodeJS.Timeout
+}
+
+function createBufferChunkStream(buf: Buffer, chunkSize: number): Readable {
+  let offset = 0
+  return new Readable({
+    read() {
+      if (offset >= buf.length) {
+        this.push(null)
+        return
+      }
+      const end = Math.min(buf.length, offset + chunkSize)
+      const slice = buf.subarray(offset, end)
+      offset = end
+      this.push(slice)
+    }
+  })
 }
 
 interface HelloRequestPayload {
@@ -133,6 +179,7 @@ interface HelloResponsePayload {
 
 interface OfferDecryptedPayload {
   offerId: string
+  payloadKind?: 'files' | 'kdbx-stream'
   rootLabel: string
   rootType: 'file' | 'folder' | 'mixed'
   items: MarkShareManifestItem[]
@@ -380,6 +427,9 @@ export class MarkShareManager extends EventEmitter {
   private handshakes = new Map<string, ReceiverHandshakeContext>()
   private incomingSessions = new Map<string, ReceiverOfferSession>()
   private outgoingSessions = new Map<string, SenderOfferSession>()
+  private receivedKdbxStreams = new Map<string, ReceivedKdbxMemoryStream>()
+  private helloRateBuckets = new Map<string, number[]>()
+  private offerRateBuckets = new Map<string, number[]>()
   /** Short-lived buffer so GET /events arriving milliseconds after REJECT/EXPIRED/STOP still receives the terminal SSE event */
   private recentTerminalEvents = new Map<
     string,
@@ -445,6 +495,9 @@ export class MarkShareManager extends EventEmitter {
     }
     for (const offerId of Array.from(this.incomingSessions.keys())) {
       await this.stopTransfer(offerId).catch(() => {})
+    }
+    for (const offerId of Array.from(this.receivedKdbxStreams.keys())) {
+      this.consumeKdbxMemoryStream(offerId)
     }
     this.discovery.stop()
     await this.stopServer()
@@ -529,10 +582,52 @@ export class MarkShareManager extends EventEmitter {
     })
   }
 
+  private sanitizeIncomingOfferForUi(offer: MarkShareOffer): MarkShareOffer {
+    return {
+      ...offer,
+      sasCode: undefined
+    }
+  }
+
+  private consumeRateLimit(buckets: Map<string, number[]>, ip: string, maxRequests: number): boolean {
+    const now = Date.now()
+    const cutoff = now - RATE_WINDOW_MS
+    const existing = (buckets.get(ip) || []).filter((ts) => ts > cutoff)
+    if (existing.length >= maxRequests) {
+      buckets.set(ip, existing)
+      return false
+    }
+    if (!buckets.has(ip) && buckets.size >= MAX_RATE_BUCKETS) {
+      for (const [k, list] of buckets.entries()) {
+        if (!list.some((ts) => ts > cutoff)) {
+          buckets.delete(k)
+        }
+      }
+      if (buckets.size >= MAX_RATE_BUCKETS) {
+        const oldestKey = buckets.keys().next().value
+        if (oldestKey) buckets.delete(oldestKey)
+      }
+    }
+    existing.push(now)
+    buckets.set(ip, existing)
+    return true
+  }
+
+  private verifySasCode(expectedSas: string | undefined, providedSas: string | undefined): boolean {
+    const expected = String(expectedSas || '').trim()
+    const provided = String(providedSas || '').trim()
+    if (!/^\d{6}$/.test(expected) || !/^\d{6}$/.test(provided)) {
+      return false
+    }
+    return crypto.timingSafeEqual(Buffer.from(expected, 'utf8'), Buffer.from(provided, 'utf8'))
+  }
+
   public getActiveOffers(): MarkShareOffer[] {
     const list: MarkShareOffer[] = []
     for (const s of this.outgoingSessions.values()) list.push({ ...s.offer })
-    for (const s of this.incomingSessions.values()) list.push({ ...s.offer })
+    for (const s of this.incomingSessions.values()) {
+      list.push(this.sanitizeIncomingOfferForUi(s.offer))
+    }
     return list.sort((a, b) => b.createdAt - a.createdAt)
   }
 
@@ -601,8 +696,54 @@ export class MarkShareManager extends EventEmitter {
     return list
   }
 
+  public getKdbxMemoryStream(offerId: string): Buffer | null {
+    const entry = this.receivedKdbxStreams.get(offerId)
+    return entry ? entry.buffer : null
+  }
+
+  public consumeKdbxMemoryStream(offerId: string): void {
+    const entry = this.receivedKdbxStreams.get(offerId)
+    if (!entry) return
+    clearTimeout(entry.timer)
+    entry.buffer.fill(0)
+    this.receivedKdbxStreams.delete(offerId)
+  }
+
+  private storeReceivedKdbxStream(session: ReceiverOfferSession): void {
+    const buf = session.receivedMemoryBuffer
+    if (!buf) return
+    session.receivedMemoryBuffer = null
+    const existing = this.receivedKdbxStreams.get(session.offer.offerId)
+    if (existing) {
+      clearTimeout(existing.timer)
+      existing.buffer.fill(0)
+      this.receivedKdbxStreams.delete(session.offer.offerId)
+    }
+    while (this.receivedKdbxStreams.size >= MAX_MEMORY_KDBX_STREAMS) {
+      const oldestKey = this.receivedKdbxStreams.keys().next().value
+      if (!oldestKey) break
+      this.consumeKdbxMemoryStream(oldestKey)
+    }
+    const offerId = session.offer.offerId
+    const timer = setTimeout(() => {
+      this.consumeKdbxMemoryStream(offerId)
+    }, MEMORY_KDBX_TTL_MS)
+    timer.unref?.()
+    this.receivedKdbxStreams.set(offerId, {
+      offerId,
+      label: session.offer.rootLabel,
+      buffer: buf,
+      peerDeviceName: session.offer.peerDevice.deviceName,
+      receivedAt: Date.now(),
+      timer
+    })
+  }
+
   public async clearHistory(): Promise<MarkShareHistoryRecord[]> {
     this.history = []
+    for (const offerId of Array.from(this.receivedKdbxStreams.keys())) {
+      this.consumeKdbxMemoryStream(offerId)
+    }
     await this.saveHistory()
     this.emit('history-updated', this.getHistory())
     return []
@@ -612,15 +753,84 @@ export class MarkShareManager extends EventEmitter {
    * Sender: initiate 4-phase X25519 encrypted handshake and send OFFER to target device.
    */
   public async sendToDevice(targetPeerKey: string, rawPaths: string[]): Promise<MarkShareOffer> {
+    if (!rawPaths || rawPaths.length === 0) {
+      throw new Error(t('markShare.errSelectAtLeastOne'))
+    }
+    const scan = await scanPathsToManifest(rawPaths)
+    return this.initiateOutgoingOffer(targetPeerKey, {
+      payloadKind: 'files',
+      rootLabel: scan.rootLabel,
+      rootType: scan.rootType,
+      items: scan.items,
+      totalFiles: scan.totalFiles,
+      totalBytes: scan.totalBytes,
+      sourcePaths: rawPaths.map((p) => path.resolve(p)),
+      filePathById: scan.filePathById,
+      memoryBufferById: new Map()
+    })
+  }
+
+  /**
+   * Sender: stream encrypted KDBX entries directly from an in-memory Buffer without creating temp files on disk.
+   */
+  public async sendMemoryStreamToDevice(
+    targetPeerKey: string,
+    options: { label: string; streamName: string; buffer: Buffer }
+  ): Promise<MarkShareOffer> {
+    if (!Buffer.isBuffer(options.buffer) || options.buffer.length === 0) {
+      throw new Error('密钥数据流为空')
+    }
+    if (options.buffer.length > MAX_MEMORY_KDBX_BYTES) {
+      throw new Error('密钥数据流超过 50 MB 大小限制')
+    }
+    const fileId = crypto.randomUUID().replace(/-/g, '')
+    const streamCopy = Buffer.from(options.buffer)
+    const cleanName = options.streamName.replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_') || 'kdbx-stream'
+    const memoryBufferById = new Map<string, Buffer>([[fileId, streamCopy]])
+
+    try {
+      return await this.initiateOutgoingOffer(targetPeerKey, {
+        payloadKind: 'kdbx-stream',
+        rootLabel: options.label,
+        rootType: 'file',
+        items: [
+          {
+            fileId,
+            name: cleanName,
+            relativePath: cleanName,
+            size: streamCopy.length,
+            isDirectory: false
+          }
+        ],
+        totalFiles: 1,
+        totalBytes: streamCopy.length,
+        filePathById: new Map(),
+        memoryBufferById
+      })
+    } catch (err) {
+      streamCopy.fill(0)
+      throw err
+    }
+  }
+
+  private async initiateOutgoingOffer(
+    targetPeerKey: string,
+    params: {
+      payloadKind: 'files' | 'kdbx-stream'
+      rootLabel: string
+      rootType: 'file' | 'folder' | 'mixed'
+      items: MarkShareManifestItem[]
+      totalFiles: number
+      totalBytes: number
+      sourcePaths?: string[]
+      filePathById: Map<string, string>
+      memoryBufferById: Map<string, Buffer>
+    }
+  ): Promise<MarkShareOffer> {
     const peer = this.getDevices().find((d) => d.peerKey === targetPeerKey)
     if (!peer) {
       throw new Error(t('markShare.errPeerOffline'))
     }
-    if (!rawPaths || rawPaths.length === 0) {
-      throw new Error(t('markShare.errSelectAtLeastOne'))
-    }
-
-    const scan = await scanPathsToManifest(rawPaths)
 
     // Phase 1: X25519 Ephemeral Key Exchange (HELLO)
     const keyPair: EphemeralKeyPair = generateEphemeralX25519KeyPair()
@@ -657,11 +867,12 @@ export class MarkShareManager extends EventEmitter {
     const createdAt = Date.now()
     const offerPayload: OfferDecryptedPayload = {
       offerId,
-      rootLabel: scan.rootLabel,
-      rootType: scan.rootType,
-      items: scan.items,
-      totalFiles: scan.totalFiles,
-      totalBytes: scan.totalBytes
+      payloadKind: params.payloadKind,
+      rootLabel: params.rootLabel,
+      rootType: params.rootType,
+      items: params.items,
+      totalFiles: params.totalFiles,
+      totalBytes: params.totalBytes
     }
     const encOffer = encryptJson(sessionKey, offerPayload, `offer:${helloRes.handshakeId}`)
 
@@ -686,17 +897,18 @@ export class MarkShareManager extends EventEmitter {
       direction: 'send',
       peerDevice: peer,
       sasCode,
-      rootLabel: scan.rootLabel,
-      rootType: scan.rootType,
-      items: scan.items,
-      totalFiles: scan.totalFiles,
-      totalBytes: scan.totalBytes,
+      payloadKind: params.payloadKind,
+      rootLabel: params.rootLabel,
+      rootType: params.rootType,
+      items: params.items,
+      totalFiles: params.totalFiles,
+      totalBytes: params.totalBytes,
       state: 'pending',
       createdAt,
       expiresAt: offerAck.expiresAt || createdAt + MARKSHARE_CONFIRM_TTL_MS,
       transferredBytes: 0,
       transferredFiles: 0,
-      sourcePaths: rawPaths.map((p) => path.resolve(p))
+      sourcePaths: params.sourcePaths
     }
 
     const session: SenderOfferSession = {
@@ -707,7 +919,8 @@ export class MarkShareManager extends EventEmitter {
       confirmTimer: null,
       sseReq: null,
       abortController: new AbortController(),
-      filePathById: scan.filePathById,
+      filePathById: params.filePathById,
+      memoryBufferById: params.memoryBufferById,
       skippedFileIds: new Set(),
       aborted: false
     }
@@ -719,6 +932,7 @@ export class MarkShareManager extends EventEmitter {
     session.confirmTimer = setTimeout(() => {
       void this.handleSenderConfirmExpired(offerId)
     }, remainingMs)
+    session.confirmTimer.unref?.()
 
     this.emit('sessions-updated', this.getActiveOffers())
 
@@ -861,6 +1075,47 @@ export class MarkShareManager extends EventEmitter {
       throw new Error(t('markShare.errOfferAlreadyHandled'))
     }
 
+    if (!this.verifySasCode(session.offer.sasCode, request.sasCode)) {
+      session.sasFailedAttempts += 1
+      if (session.sasFailedAttempts >= MAX_SAS_ATTEMPTS) {
+        session.aborted = true
+        this.pushSseEvent(session, 'reject', { reason: 'sas_failed' })
+        await this.finalizeIncomingSession(session, 'failed', t('markShare.errSasLockout'))
+        throw new Error(t('markShare.errSasLockout'))
+      }
+      throw new Error(
+        t('markShare.errSasMismatch', {
+          remaining: MAX_SAS_ATTEMPTS - session.sasFailedAttempts
+        })
+      )
+    }
+
+    if (session.isMemoryStream) {
+      this.clearConfirmTimer(session)
+      session.targetRelPathByFileId.clear()
+      session.skippedFileIds.clear()
+      session.skipMkdir = true
+      for (const item of session.offer.items) {
+        if (!item.isDirectory) {
+          session.targetRelPathByFileId.set(item.fileId, item.name)
+        }
+      }
+      const token = crypto.randomBytes(32).toString('hex')
+      session.sessionToken = token
+      session.offer.saveDir = undefined
+      session.offer.savedRootPath = undefined
+      session.offer.state = 'transferring'
+      session.offer.expiresAt = 0
+
+      this.pushSseEvent(session, 'accept', {
+        sessionToken: token,
+        skippedFileIds: [],
+        skipMkdir: true
+      })
+      this.emit('sessions-updated', this.getActiveOffers())
+      return this.sanitizeIncomingOfferForUi(session.offer)
+    }
+
     const chosenDir = request.saveDir?.trim()
       ? path.resolve(request.saveDir.trim())
       : this.config.defaultSaveDir
@@ -930,7 +1185,7 @@ export class MarkShareManager extends EventEmitter {
     })
     this.emit('sessions-updated', this.getActiveOffers())
 
-    return { ...session.offer }
+    return this.sanitizeIncomingOfferForUi(session.offer)
   }
 
   /**
@@ -1090,14 +1345,15 @@ export class MarkShareManager extends EventEmitter {
         }
 
         const absPath = session.filePathById.get(item.fileId)
-        if (!absPath) {
+        const memBuf = session.memoryBufferById.get(item.fileId)
+        if (!absPath && !memBuf) {
           throw new Error(t('markShare.errLocalFileNotFound', { path: item.relativePath }))
         }
 
         session.offer.currentFileName = item.name
         this.emitThrottledProgress()
 
-        const actualSha = await this.streamSingleFile(session, item, absPath)
+        const actualSha = await this.streamSingleFile(session, item, absPath, memBuf)
         if (session.aborted) return
 
         const commitEnv = encryptJson(
@@ -1149,7 +1405,8 @@ export class MarkShareManager extends EventEmitter {
   private async streamSingleFile(
     session: SenderOfferSession,
     item: MarkShareManifestItem,
-    absPath: string
+    absPath?: string,
+    memoryBuffer?: Buffer
   ): Promise<string> {
     const peer = session.offer.peerDevice
     const query = new URLSearchParams({
@@ -1160,7 +1417,9 @@ export class MarkShareManager extends EventEmitter {
 
     return new Promise((resolve, reject) => {
       const hash = crypto.createHash('sha256')
-      const rs = fs.createReadStream(absPath, { highWaterMark: MARKSHARE_CHUNK_BYTES })
+      const rs = memoryBuffer
+        ? createBufferChunkStream(memoryBuffer, MARKSHARE_CHUNK_BYTES)
+        : fs.createReadStream(absPath!, { highWaterMark: MARKSHARE_CHUNK_BYTES })
       let settled = false
 
       const finishErr = (err: Error) => {
@@ -1272,6 +1531,10 @@ export class MarkShareManager extends EventEmitter {
     session.offer.errorMessage = errorMessage
     session.sessionKey.fill(0)
     session.filePathById.clear()
+    for (const buf of session.memoryBufferById.values()) {
+      buf.fill(0)
+    }
+    session.memoryBufferById.clear()
 
     await this.appendHistory({
       id: session.offer.offerId,
@@ -1283,6 +1546,7 @@ export class MarkShareManager extends EventEmitter {
       peerHostIp: session.offer.peerDevice.hostIp,
       rootLabel: session.offer.rootLabel,
       rootType: session.offer.rootType,
+      payloadKind: session.offer.payloadKind,
       totalFiles: session.offer.totalFiles,
       totalBytes: session.offer.totalBytes,
       state,
@@ -1335,6 +1599,8 @@ export class MarkShareManager extends EventEmitter {
       hs.sessionKey.fill(0)
     }
     this.handshakes.clear()
+    this.helloRateBuckets.clear()
+    this.offerRateBuckets.clear()
     for (const ev of this.recentTerminalEvents.values()) {
       clearTimeout(ev.timer)
       ev.sessionKey.fill(0)
@@ -1409,9 +1675,46 @@ export class MarkShareManager extends EventEmitter {
   }
 
   private async handleHello(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const remoteAddr = (req.socket.remoteAddress || '').replace(/^::ffff:/, '') || '127.0.0.1'
+    if (!this.consumeRateLimit(this.helloRateBuckets, remoteAddr, MAX_HELLO_PER_IP_PER_MIN)) {
+      this.sendJson(res, 429, { error: 'Too many hello requests' })
+      return
+    }
+
+    if (this.handshakes.size >= MAX_TOTAL_HANDSHAKES) {
+      this.sendJson(res, 429, { error: 'Too many pending handshakes' })
+      return
+    }
+    let ipHandshakes = 0
+    for (const h of this.handshakes.values()) {
+      if (h.senderHostIp === remoteAddr) ipHandshakes++
+    }
+    if (ipHandshakes >= MAX_HANDSHAKES_PER_IP) {
+      this.sendJson(res, 429, { error: 'Too many pending handshakes from this IP' })
+      return
+    }
+
     const body = await readJsonBody<HelloRequestPayload>(req)
-    if (body.protocolVersion !== MARKSHARE_PROTOCOL_VERSION || !body.ephemeralPubKeyB64 || !body.nonceB64) {
-      this.sendJson(res, 400, { error: 'Incompatible MarkShare protocol version' })
+    if (
+      !body ||
+      body.protocolVersion !== MARKSHARE_PROTOCOL_VERSION ||
+      typeof body.senderId !== 'string' ||
+      !body.senderId.trim() ||
+      body.senderId.length > 128 ||
+      typeof body.ephemeralPubKeyB64 !== 'string' ||
+      body.ephemeralPubKeyB64.length === 0 ||
+      body.ephemeralPubKeyB64.length > 512 ||
+      typeof body.nonceB64 !== 'string' ||
+      body.nonceB64.length > 64 ||
+      (body.senderName !== undefined &&
+        (typeof body.senderName !== 'string' || body.senderName.length > 128))
+    ) {
+      this.sendJson(res, 400, { error: 'Invalid or incompatible MarkShare hello payload' })
+      return
+    }
+    const nonceBuf = Buffer.from(body.nonceB64, 'base64')
+    if (nonceBuf.length !== 16) {
+      this.sendJson(res, 400, { error: 'Invalid handshake nonce length' })
       return
     }
 
@@ -1428,10 +1731,18 @@ export class MarkShareManager extends EventEmitter {
       isInitiator: false
     })
 
-    const remoteAddr = (req.socket.remoteAddress || '').replace(/^::ffff:/, '') || '127.0.0.1'
     const senderPeerKey =
       body.senderPeerKey || makeMarkSharePeerKey(body.senderId, body.appType || 'marknotepro')
     const localOverrideName = this.config.peerAliases[senderPeerKey]?.trim()
+    const idleTimer = setTimeout(() => {
+      const existing = this.handshakes.get(handshakeId)
+      if (existing && !existing.consumed) {
+        this.handshakes.delete(handshakeId)
+        existing.sessionKey.fill(0)
+      }
+    }, HANDSHAKE_IDLE_TTL_MS)
+    idleTimer.unref?.()
+
     const ctx: ReceiverHandshakeContext = {
       handshakeId,
       senderId: body.senderId,
@@ -1442,13 +1753,7 @@ export class MarkShareManager extends EventEmitter {
       senderHostIp: remoteAddr,
       sessionKey,
       sasCode,
-      idleTimer: setTimeout(() => {
-        const existing = this.handshakes.get(handshakeId)
-        if (existing && !existing.consumed) {
-          this.handshakes.delete(handshakeId)
-          existing.sessionKey.fill(0)
-        }
-      }, HANDSHAKE_IDLE_TTL_MS),
+      idleTimer,
       consumed: false
     }
 
@@ -1469,7 +1774,39 @@ export class MarkShareManager extends EventEmitter {
   }
 
   private async handleOffer(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const remoteAddr = (req.socket.remoteAddress || '').replace(/^::ffff:/, '') || '127.0.0.1'
+    if (!this.consumeRateLimit(this.offerRateBuckets, remoteAddr, MAX_OFFER_PER_IP_PER_MIN)) {
+      this.sendJson(res, 429, { error: 'Too many offer requests' })
+      return
+    }
+
+    if (this.incomingSessions.size >= MAX_TOTAL_INCOMING_SESSIONS) {
+      this.sendJson(res, 429, { error: 'Too many active incoming transfers' })
+      return
+    }
+    let ipSessions = 0
+    for (const s of this.incomingSessions.values()) {
+      if (s.offer.peerDevice.hostIp === remoteAddr) ipSessions++
+    }
+    if (ipSessions >= MAX_INCOMING_SESSIONS_PER_IP) {
+      this.sendJson(res, 429, { error: 'Too many active incoming transfers from this IP' })
+      return
+    }
+
     const body = await readJsonBody<{ handshakeId: string; envelope: EncryptedEnvelope }>(req)
+    if (
+      !body ||
+      typeof body.handshakeId !== 'string' ||
+      !SAFE_PROTOCOL_ID_RE.test(body.handshakeId) ||
+      !body.envelope ||
+      typeof body.envelope.iv !== 'string' ||
+      typeof body.envelope.tag !== 'string' ||
+      typeof body.envelope.ciphertext !== 'string'
+    ) {
+      this.sendJson(res, 400, { error: 'Invalid offer request payload' })
+      return
+    }
+
     const hs = this.handshakes.get(body.handshakeId)
     if (!hs || hs.consumed) {
       this.sendJson(res, 403, { error: 'Invalid or expired handshakeId' })
@@ -1488,10 +1825,66 @@ export class MarkShareManager extends EventEmitter {
       `offer:${hs.handshakeId}`
     )
 
-    // Strictly validate every path before displaying offer to user
+    if (
+      !payload ||
+      typeof payload.offerId !== 'string' ||
+      !SAFE_PROTOCOL_ID_RE.test(payload.offerId) ||
+      typeof payload.rootLabel !== 'string' ||
+      payload.rootLabel.length > 512 ||
+      !Array.isArray(payload.items) ||
+      payload.items.length === 0 ||
+      payload.items.length > MAX_OFFER_ITEMS ||
+      typeof payload.totalFiles !== 'number' ||
+      !Number.isInteger(payload.totalFiles) ||
+      payload.totalFiles < 0 ||
+      payload.totalFiles > MAX_OFFER_ITEMS ||
+      typeof payload.totalBytes !== 'number' ||
+      !Number.isFinite(payload.totalBytes) ||
+      payload.totalBytes < 0
+    ) {
+      hs.sessionKey.fill(0)
+      this.sendJson(res, 400, { error: 'Invalid offer manifest payload' })
+      return
+    }
+
+    if (this.incomingSessions.has(payload.offerId)) {
+      hs.sessionKey.fill(0)
+      this.sendJson(res, 409, { error: 'Duplicate offerId' })
+      return
+    }
+
+    // Strictly validate every path and item before displaying offer to user
     const checkBase = this.config.defaultSaveDir
     for (const item of payload.items) {
+      if (
+        !item ||
+        !isSafeFileId(item.fileId) ||
+        typeof item.name !== 'string' ||
+        !item.name ||
+        item.name.length > 512 ||
+        typeof item.size !== 'number' ||
+        !Number.isFinite(item.size) ||
+        item.size < 0
+      ) {
+        hs.sessionKey.fill(0)
+        this.sendJson(res, 400, { error: 'Invalid manifest item' })
+        return
+      }
       resolveSafeRelativePath(checkBase, item.relativePath)
+    }
+
+    const payloadKind = payload.payloadKind === 'kdbx-stream' ? 'kdbx-stream' : 'files'
+    if (
+      payloadKind === 'kdbx-stream' &&
+      (payload.items.length !== 1 ||
+        payload.items[0]?.isDirectory ||
+        payload.totalFiles !== 1 ||
+        payload.totalBytes <= 0 ||
+        payload.totalBytes > MAX_MEMORY_KDBX_BYTES)
+    ) {
+      hs.sessionKey.fill(0)
+      this.sendJson(res, 400, { error: 'Invalid memory key stream payload' })
+      return
     }
 
     const createdAt = Date.now()
@@ -1511,6 +1904,7 @@ export class MarkShareManager extends EventEmitter {
         lastSeen: createdAt
       },
       sasCode: hs.sasCode,
+      payloadKind,
       rootLabel: payload.rootLabel,
       rootType: payload.rootType,
       items: payload.items,
@@ -1521,7 +1915,7 @@ export class MarkShareManager extends EventEmitter {
       expiresAt,
       transferredBytes: 0,
       transferredFiles: 0,
-      saveDir: this.config.defaultSaveDir
+      saveDir: payloadKind === 'kdbx-stream' ? undefined : this.config.defaultSaveDir
     }
 
     const session: ReceiverOfferSession = {
@@ -1534,19 +1928,24 @@ export class MarkShareManager extends EventEmitter {
       sseKeepaliveTimer: null,
       targetRelPathByFileId: new Map(),
       skippedFileIds: new Set(),
-      skipMkdir: false,
+      skipMkdir: payloadKind === 'kdbx-stream',
       activePartFiles: new Set(),
       activeWriteStreams: new Set(),
       receivedFileShas: new Map(),
+      isMemoryStream: payloadKind === 'kdbx-stream',
+      memoryChunksByFileId: new Map(),
+      receivedMemoryBuffer: null,
+      sasFailedAttempts: 0,
       aborted: false
     }
 
     session.confirmTimer = setTimeout(() => {
       void this.handleReceiverConfirmExpired(offer.offerId)
     }, MARKSHARE_CONFIRM_TTL_MS)
+    session.confirmTimer.unref?.()
 
     this.incomingSessions.set(offer.offerId, session)
-    this.emit('incoming-offer', { ...offer })
+    this.emit('incoming-offer', this.sanitizeIncomingOfferForUi(offer))
     this.emit('sessions-updated', this.getActiveOffers())
 
     const ackEnv = encryptJson(
@@ -1586,10 +1985,15 @@ export class MarkShareManager extends EventEmitter {
     })
     res.write(':connected\n\n')
 
-    if (cached && !session) {
+    if (cached) {
       res.write(`event: ${cached.eventName}\ndata: ${cached.dataLine}\n\n`)
-      res.end()
-      return
+      clearTimeout(cached.timer)
+      cached.sessionKey.fill(0)
+      this.recentTerminalEvents.delete(offerId)
+      if (!session) {
+        res.end()
+        return
+      }
     }
     if (!session) {
       res.end()
@@ -1713,6 +2117,77 @@ export class MarkShareManager extends EventEmitter {
       this.emitThrottledProgress()
       this.sendJson(res, 200, { ok: true, skipped: true })
       return
+    }
+
+    if (session.isMemoryStream) {
+      const memChunks: Buffer[] = []
+      const hash = crypto.createHash('sha256')
+      let pendingBuf = Buffer.alloc(0)
+      let chunkIndex = 0
+      let writtenBytes = 0
+
+      try {
+        session.offer.currentFileName = item.name
+        this.emitThrottledProgress()
+
+        for await (const raw of req) {
+          if (session.aborted || session.offer.state !== 'transferring') {
+            throw new Error(t('markShare.errTransferStopped'))
+          }
+          const chunk = Buffer.isBuffer(raw) ? raw : Buffer.from(raw)
+          pendingBuf = pendingBuf.length > 0 ? Buffer.concat([pendingBuf, chunk]) : chunk
+
+          while (pendingBuf.length >= 4) {
+            const encLen = pendingBuf.readUInt32BE(0)
+            if (encLen > MAX_FRAME_CIPHER_BYTES) {
+              throw new Error('Encrypted frame exceeds safety limit')
+            }
+            const totalFrameLen = 4 + 12 + 16 + encLen
+            if (pendingBuf.length < totalFrameLen) break
+
+            const iv = pendingBuf.subarray(4, 16)
+            const tag = pendingBuf.subarray(16, 32)
+            const ciphertext = pendingBuf.subarray(32, totalFrameLen)
+            pendingBuf = pendingBuf.subarray(totalFrameLen)
+
+            const aad = `${offerId}:${fileId}:${chunkIndex}`
+            chunkIndex++
+            const plain = decryptBinaryFrame(session.sessionKey, iv, tag, ciphertext, aad)
+            writtenBytes += plain.length
+            if (writtenBytes > MAX_MEMORY_KDBX_BYTES) {
+              throw new Error('Memory key stream exceeds 50 MB safety limit')
+            }
+            hash.update(plain)
+            memChunks.push(Buffer.from(plain))
+            session.offer.transferredBytes += plain.length
+            this.emitThrottledProgress()
+          }
+        }
+
+        if (pendingBuf.length !== 0) {
+          throw new Error('Truncated encrypted frame at stream end')
+        }
+        if (writtenBytes !== item.size) {
+          throw new Error(
+            t('markShare.errSizeMismatch', {
+              path: item.relativePath,
+              actual: writtenBytes,
+              expected: item.size
+            })
+          )
+        }
+
+        const fullBuf = Buffer.concat(memChunks)
+        for (const c of memChunks) c.fill(0)
+        session.memoryChunksByFileId.set(fileId, [fullBuf])
+        session.receivedFileShas.set(fileId, `MEMORY:::MEMORY:::${hash.digest('hex')}`)
+
+        this.sendJson(res, 200, { ok: true })
+        return
+      } catch (err) {
+        for (const c of memChunks) c.fill(0)
+        throw err
+      }
     }
 
     const mappedRel = session.targetRelPathByFileId.get(fileId) || item.relativePath
@@ -1840,7 +2315,11 @@ export class MarkShareManager extends EventEmitter {
       return
     }
 
-    if (matched.partPath !== 'SKIPPED') {
+    if (matched.partPath === 'MEMORY') {
+      const chunks = session.memoryChunksByFileId.get(matched.fileId) || []
+      session.receivedMemoryBuffer = chunks.length === 1 ? chunks[0]! : Buffer.concat(chunks)
+      session.memoryChunksByFileId.delete(matched.fileId)
+    } else if (matched.partPath !== 'SKIPPED') {
       await fsPromises.rename(matched.partPath, matched.finalPath)
       session.activePartFiles.delete(matched.partPath)
       if (!session.offer.savedPaths) session.offer.savedPaths = []
@@ -1871,6 +2350,9 @@ export class MarkShareManager extends EventEmitter {
       { ok: true },
       `complete-ack:${session.handshakeId}:${session.offer.offerId}`
     )
+    if (session.isMemoryStream && session.receivedMemoryBuffer) {
+      this.storeReceivedKdbxStream(session)
+    }
     this.sendJson(res, 200, ackEnv)
     await this.finalizeIncomingSession(session, 'completed')
   }
@@ -1967,6 +2449,14 @@ export class MarkShareManager extends EventEmitter {
     }
     session.activePartFiles.clear()
     session.receivedFileShas.clear()
+    for (const chunks of session.memoryChunksByFileId.values()) {
+      for (const c of chunks) c.fill(0)
+    }
+    session.memoryChunksByFileId.clear()
+    if (session.receivedMemoryBuffer) {
+      session.receivedMemoryBuffer.fill(0)
+      session.receivedMemoryBuffer = null
+    }
   }
 
   private async finalizeIncomingSession(
@@ -2004,6 +2494,7 @@ export class MarkShareManager extends EventEmitter {
       peerHostIp: session.offer.peerDevice.hostIp,
       rootLabel: session.offer.rootLabel,
       rootType: session.offer.rootType,
+      payloadKind: session.offer.payloadKind,
       totalFiles: session.offer.totalFiles,
       totalBytes: session.offer.totalBytes,
       state,
@@ -2020,7 +2511,7 @@ export class MarkShareManager extends EventEmitter {
       session.sessionKey.fill(0)
     }, 200)
 
-    this.emit('session-ended', { ...session.offer })
+    this.emit('session-ended', this.sanitizeIncomingOfferForUi(session.offer))
     this.emit('sessions-updated', this.getActiveOffers())
   }
 

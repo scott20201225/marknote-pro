@@ -185,6 +185,7 @@ import type {
   LanShareConflictStrategy,
   LanSharePathMode
 } from '@shared/types/lanShare'
+import { isSafeFileId, normalizeSafeRelativePosix } from '@shared/safePath'
 
 const { t } = useI18n()
 const visible = ref(false)
@@ -569,16 +570,20 @@ const fetchFiles = async () => {
 }
 
 const buildBatchFileItem = (f: any) => {
-  const rawRel = String(f.relativePath || f.name || 'shared-file').replace(/^[/\\]+/, '')
-  const rootName = remoteRootFolderName.value.replace(/^[/\\]+|[/\\]+$/g, '')
+  if (!isSafeFileId(f?.id)) {
+    throw new Error(t('lanShare.errInvalidFileIdHeading'))
+  }
+  const safeRel = normalizeSafeRelativePosix(String(f.relativePath || f.name || 'shared-file'))
+  const rawRoot = remoteRootFolderName.value.trim()
+  const safeRoot = rawRoot ? normalizeSafeRelativePosix(rawRoot) : ''
   const withRoot =
-    isFolderShare.value && rootName && !rawRel.startsWith(`${rootName}/`)
-      ? `${rootName}/${rawRel}`
-      : rawRel
+    isFolderShare.value && safeRoot && safeRel !== safeRoot && !safeRel.startsWith(`${safeRoot}/`)
+      ? `${safeRoot}/${safeRel}`
+      : safeRel
   return {
     id: f.id,
-    name: f.name,
-    relativePath: withRoot
+    name: String(f.name || safeRel.split('/').pop() || 'file'),
+    relativePath: normalizeSafeRelativePosix(withRoot)
   }
 }
 

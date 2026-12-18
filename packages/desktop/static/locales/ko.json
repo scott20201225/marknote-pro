@@ -1131,7 +1131,32 @@
       "serial": "예: COM3 또는 /dev/ttyUSB0:115200",
       "telnet": "예: 192.168.1.1:23",
       "rawSocket": "예: 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "MarkShare로 공유",
+    "shareSelectedViaMarkShare": "선택 항목 MarkShare 공유 ({count})",
+    "shareDialogTitle": "MarkShare로 암호화된 키 공유",
+    "shareSelectedCount": "{count}개 항목 선택됨 (추출 코드로 암호화 전송)",
+    "generateExtractionCode": "자동 생성",
+    "extractionCodePlaceholder": "비밀번호 규칙에 맞는 추출 코드 입력",
+    "shareTargetDevices": "수신 기기 선택",
+    "shareMarkShareDisabledTip": "먼저 사이드바에서 MarkShare를 활성화하세요",
+    "shareSendBtn": "암호화 전송",
+    "shareSentSuccess": "암호화된 키를 전송했습니다. 수신자에게 확인 코드 ({sas})와 추출 코드를 전달하세요.",
+    "shareImportTitle": "수신한 키 가져오기 (.kdbxe)",
+    "shareImportFileLabel": "키 패키지 (.kdbxe)",
+    "shareImportFilePlaceholder": "수신한 .kdbxe 파일 선택",
+    "shareImportBrowse": "찾아보기",
+    "shareImportTargetVault": "대상 보관함 (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "대상 보관함 선택",
+    "shareImportChooseOtherVault": "다른 파일",
+    "shareImportTargetGroup": "대상 그룹",
+    "shareImportMasterPassword": "대상 보관함 마스터 비밀번호",
+    "shareImportDeleteTemp": "가져오기 후 임시 .kdbxe 파일 삭제",
+    "shareImportUnlockedTag": "잠금 해제됨",
+    "shareImportLockedTag": "비밀번호 필요",
+    "shareImportSuccess": "{count}개 키 항목을 가져왔습니다",
+    "incomingMemoryStreamTip": "암호화된 키 스트림 (메모리 내에서만 암호화 전송 및 복호화되며 로컬에 .kdbxe 파일을 생성하지 않습니다)",
+    "shareStreamImportTitle": "암호화된 키 스트림 가져오기"
   },
   "dialog": {
     "cancel": "취소",
@@ -2034,7 +2059,18 @@
     "webLockedWait": "잠금이 해제될 때까지 기다린 후 다시 시도하세요.",
     "webReaderSuffix": "온라인 읽기",
     "webBackToList": "← 파일 목록으로",
-    "webDownloadSource": "📥 원본 파일 다운로드 (.md)"
+    "webDownloadSource": "📥 원본 파일 다운로드 (.md)",
+    "durationLabel": "공유 유효 시간",
+    "durationTip": "최대 60분, 만료 시 자동으로 공유가 종료됩니다",
+    "durationMinutesUnit": "{minutes}분",
+    "autoCloseRemaining": "자동 종료까지 {time}",
+    "passwordNeedsSetup": "재시작 후 비밀번호 재설정 필요",
+    "errPasswordSetupRequiredOnRestart": "재시작 후 공유 비밀번호가 삭제되었습니다. 새 비밀번호와 시간을 설정한 후 다시 시작하세요.",
+    "editDurationBtn": "자동 종료 시간 수정",
+    "editDurationShort": "시간",
+    "resumeSetupTitle": "공유 재개 및 비밀번호 설정",
+    "editDurationTitle": "자동 종료 시간 수정",
+    "durationUpdated": "자동 종료 시간이 업데이트되었습니다"
   },
   "workspaceMigration": {
     "switchGitTitle": "작업 공간 전환",
@@ -2182,7 +2218,12 @@
     "errSizeMismatch": "{path} 크기 불일치 (수신 {actual}, 예상 {expected})",
     "errShaMismatch": "{id} SHA-256 무결성 검증 실패",
     "usageTipTitle": "사용 팁",
-    "usageTipDesc": "작업 공간 외부(Finder / 탐색기 / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다."
+    "usageTipDesc": "작업 공간 외부(Finder / 탐색기 / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다.",
+    "sasVerifyHint": "발신 측에 표시된 6자리 보안 코드를 입력하세요",
+    "sasInputPlaceholder": "6자리 코드 입력",
+    "sasInputInvalidWarn": "유효한 6자리 숫자 보안 코드를 입력하세요",
+    "errSasMismatch": "보안 코드가 일치하지 않습니다. ({remaining}회 남음)",
+    "errSasLockout": "보안 코드 5회 오류로 전송이 거부되었습니다."
   },
   "titleBar": {
     "untitledHeading": "제목 없음",

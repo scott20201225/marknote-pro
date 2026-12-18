@@ -301,13 +301,22 @@
             <span>{{ formatTime(rec.finishedAt) }}</span>
           </div>
           <div
-            v-if="getRecordOpenCandidates(rec).length > 0 && (rec.direction === 'send' || rec.state === 'completed')"
+            v-if="(rec.direction === 'receive' && rec.state === 'completed' && rec.payloadKind === 'kdbx-stream') || (getRecordOpenCandidates(rec).length > 0 && (rec.direction === 'send' || rec.state === 'completed'))"
             class="ms-rec-actions"
           >
-            <span class="ms-rec-path" :title="getRecordDisplayPath(rec)">
-              {{ getRecordDisplayPath(rec) }}
+            <span class="ms-rec-path" :title="rec.payloadKind === 'kdbx-stream' ? rec.rootLabel : getRecordDisplayPath(rec)">
+              {{ rec.payloadKind === 'kdbx-stream' ? `🔐 ${rec.rootLabel}` : getRecordDisplayPath(rec) }}
             </span>
             <button
+              v-if="rec.direction === 'receive' && rec.state === 'completed' && rec.payloadKind === 'kdbx-stream'"
+              type="button"
+              class="ms-rec-btn"
+              @click="importKdbxStreamRecord(rec)"
+            >
+              {{ t('kdbx.import') }}
+            </button>
+            <button
+              v-if="getRecordOpenCandidates(rec).length > 0"
               type="button"
               class="ms-rec-btn"
               @click="openRecordFolder(rec)"
@@ -324,6 +333,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
 import { useProjectStore } from '@/store/project'
 import { getNoteNodeKind } from '@/util/noteWorkspace'
@@ -413,6 +423,14 @@ const openRecordFolder = (rec: MarkShareHistoryRecord): void => {
   const candidates = getRecordOpenCandidates(rec)
   if (candidates.length === 0) return
   void markShareStore.openPath(candidates)
+}
+
+const importKdbxStreamRecord = (rec: MarkShareHistoryRecord): void => {
+  bus.emit('KDBX::open-share-import', {
+    streamOfferId: rec.id,
+    label: rec.rootLabel,
+    peerName: rec.peerDeviceName
+  })
 }
 
 const formatSize = (bytes: number): string => {

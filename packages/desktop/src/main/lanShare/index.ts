@@ -1,6 +1,7 @@
 import { ipcMain, BrowserWindow, dialog, app } from 'electron'
 import type {
   CreateLanShareOptions,
+  ResumeLanShareOptions,
   LanShareConflictPreviewRequest,
   LanShareDownloadBatchRequest
 } from '../../shared/types/lanShare'
@@ -53,9 +54,19 @@ export const registerLanShareHandlers = (appType: 'marknotepro' | 'marktextpro' 
     return manager.stopShare(id)
   })
 
-  ipcMain.handle('mt::lan-share:resume', async (_event, id: string) => {
-    return manager.resumeShare(id)
-  })
+  ipcMain.handle(
+    'mt::lan-share:resume',
+    async (_event, id: string, options?: ResumeLanShareOptions) => {
+      return manager.resumeShare(id, options)
+    }
+  )
+
+  ipcMain.handle(
+    'mt::lan-share:update-duration',
+    async (_event, id: string, durationMinutes: number) => {
+      return manager.updateShareDuration(id, durationMinutes)
+    }
+  )
 
   ipcMain.handle('mt::lan-share:delete', async (_event, id: string) => {
     return manager.deleteShare(id)

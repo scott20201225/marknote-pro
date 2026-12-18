@@ -13,15 +13,27 @@ import type {
   KdbxEntrySummary,
   KdbxField,
   KdbxGroupSummary,
+  KdbxImportToVaultRequest,
+  KdbxShareViaMarkShareRequest,
+  KdbxUnlockedVaultInfo,
   KdbxVaultSnapshot
 } from '../../shared/types/kdbx'
+import type { MarkShareOffer } from '../../shared/types/markShare'
 import { isKdbxPasswordValid } from '../../shared/kdbxPassword'
+import { getMarkShareManager } from '../markShare/markShareManager'
+import {
+  KDBXE_EXTENSION,
+  KDBX_PASSWORD_ERROR,
+  MAX_KDBXE_IMPORT_ENTRIES,
+  allKdbxEntries,
+  asArrayBuffer,
+  createEncryptedKdbxeBuffer,
+  loadEncryptedKdbxeBuffer,
+  loadEncryptedKdbxeVault
+} from './kdbxeUtils'
 
 const KDBX_EXTENSION = '.kdbx'
-const KDBXE_EXTENSION = '.kdbxe'
 const MAX_ENTRY_HISTORY = 10
-const KDBX_PASSWORD_ERROR =
-  '密码必须为 8-16 位，且同时包含大写字母、小写字母、数字和特殊符号（支持：!@#$%^&*()_+-=[]{}|;:,.<>?~）'
 // Kept only while an entry is in the recycle bin so it can return to its original group.
 const ORIGINAL_GROUP_ID_FIELD = 'MarkNotePro.OriginalGroupId'
 const ORIGINAL_GROUP_PATH_FIELD = 'MarkNotePro.OriginalGroupPath'
@@ -46,10 +58,6 @@ interface VaultSession {
 }
 
 const sessions = new Map<number, Map<string, VaultSession>>()
-
-const asArrayBuffer = (buffer: Buffer): ArrayBuffer =>
-  buffer.buffer.slice(buffer.byteOffset, buffer.byteOffset + buffer.byteLength) as ArrayBuffer
-
 
 const getId = (value: { toString: () => string }): string => value.toString()
 
@@ -207,8 +215,7 @@ const toGroupSummary = (group: KdbxGroup, recycleBinId = '', isRoot = false): Kd
   }
 }
 
-const allEntries = (groups: KdbxGroup[]): KdbxEntry[] =>
-  groups.flatMap((group) => [...group.entries, ...allEntries(group.groups)])
+const allEntries = allKdbxEntries
 
 const snapshot = (vault: Kdbx, filePath?: string): KdbxVaultSnapshot => {
   const entries = allEntries(vault.groups)
@@ -503,11 +510,7 @@ export const registerKdbxHandlers = (): void => {
     if (!win) return
     const session = getWindowSessions(win).get(filePath)
     if (session) {
-      try {
-        await saveSession(win, session)
-      } catch (err) {
-        console.warn(`[kdbx] Failed to save session before lock for ${filePath}:`, err)
-      }
+      await saveSession(win, session)
     }
     getWindowSessions(win).delete(filePath)
     win.webContents.send('mt::kdbx::state', {
@@ -791,30 +794,29 @@ export const registerKdbxHandlers = (): void => {
     return `data:${mimeType};base64,${Buffer.from(data).toString('base64')}`
   })
 
+  const collectExportableEntries = (vault: Kdbx, entryIds: string[]): KdbxEntry[] => {
+    const binId = recycleBinId(vault)
+    const ids = [...new Set(entryIds)]
+    const entries = ids
+      .map((entryId) => findEntry(vault, entryId))
+      .filter((entry): entry is KdbxEntry => !!entry && !isInRecycleBin(entry, binId))
+    if (entries.length === 0) throw new Error('请选择至少一个非回收站密钥条目')
+    return entries
+  }
+
   ipcMain.handle('mt::kdbx::export-entries', async(event, filePath: string, entryIds: string[], extractionCode: string) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win) throw new Error('找不到编辑窗口')
-    if (!isKdbxPasswordValid(extractionCode)) throw new Error(KDBX_PASSWORD_ERROR)
     const session = getSession(win, filePath)
-    const binId = recycleBinId(session.vault)
-    const ids = [...new Set(entryIds)]
-    const entries = ids
-      .map((entryId) => findEntry(session.vault, entryId))
-      .filter((entry): entry is KdbxEntry => !!entry && !isInRecycleBin(entry, binId))
-    if (entries.length === 0) throw new Error('请选择至少一个非回收站密钥条目')
+    const entries = collectExportableEntries(session.vault, entryIds)
+    const buffer = await createEncryptedKdbxeBuffer(entries, extractionCode, copyEntryToGroup)
     const result = await dialog.showSaveDialog(win, {
       title: '导出密钥',
       defaultPath: path.join(path.dirname(filePath), `${path.basename(filePath, KDBX_EXTENSION)}-keys${KDBXE_EXTENSION}`),
       filters: [{ name: 'MarkNotePro 密钥导出', extensions: [KDBXE_EXTENSION.slice(1)] }]
     })
     if (result.canceled || !result.filePath) return false
-    const credentials = new KdbxCredentials(ProtectedValue.fromString(extractionCode))
-    await credentials.ready
-    const exportedVault = Kdbx.create(credentials, 'MarkNotePro 导出')
-    exportedVault.setKdf(Consts.KdfId.Aes)
-    const rootGroup = exportedVault.getDefaultGroup()
-    for (const entry of entries) await copyEntryToGroup(entry, exportedVault, rootGroup)
-    await writeFile(result.filePath, Buffer.from(await exportedVault.save()), KDBXE_EXTENSION, undefined)
+    await writeFile(result.filePath, buffer, KDBXE_EXTENSION, undefined)
     return true
   })
 
@@ -832,24 +834,157 @@ export const registerKdbxHandlers = (): void => {
   ipcMain.handle('mt::kdbx::import-entries', async(event, filePath: string, groupId: string, importFilePath: string, extractionCode: string) => {
     const win = BrowserWindow.fromWebContents(event.sender)
     if (!win) throw new Error('找不到编辑窗口')
-    if (!importFilePath.toLowerCase().endsWith(KDBXE_EXTENSION)) throw new Error('请选择 .kdbxe 密钥导出文件')
-    if (!extractionCode.trim()) throw new Error('请输入提取码')
     const session = getSession(win, filePath)
     const group = findGroup(session.vault, groupId) || session.vault.getDefaultGroup()
     if (isInRecycleBin({ parentGroup: group } as KdbxEntry, recycleBinId(session.vault))) throw new Error('不能导入到回收站')
-    let importedVault: Kdbx
-    try {
-      const credentials = new KdbxCredentials(ProtectedValue.fromString(extractionCode))
-      await credentials.ready
-      importedVault = await Kdbx.load(asArrayBuffer(await fs.readFile(importFilePath)), credentials)
-    } catch {
-      throw new Error('提取码错误或密钥导出文件已损坏')
+    const { entries: importedEntries } = await loadEncryptedKdbxeVault(importFilePath, extractionCode)
+    if (allEntries(session.vault.groups).length + importedEntries.length > MAX_KDBXE_IMPORT_ENTRIES * 4) {
+      throw new Error('目标密码库条目数量过多')
     }
-    const importedEntries = allEntries(importedVault.groups)
-    if (importedEntries.length === 0) throw new Error('密钥导出文件没有可导入的条目')
     for (const entry of importedEntries) await copyEntryToGroup(entry, session.vault, group)
     await saveMutation(win, session)
     return snapshot(session.vault, session.filePath)
+  })
+
+  ipcMain.handle('mt::kdbx::share-entries-via-markshare', async (event, req: KdbxShareViaMarkShareRequest) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) throw new Error('找不到编辑窗口')
+    const peerKeys = Array.isArray(req?.peerKeys)
+      ? [...new Set(req.peerKeys.map((k) => String(k || '').trim()).filter(Boolean))]
+      : []
+    if (peerKeys.length === 0) throw new Error('请至少选择一个 MarkShare 接收设备')
+
+    const session = getSession(win, req.pathname)
+    const entries = collectExportableEntries(session.vault, req.entryIds)
+    const encryptedBuffer = await createEncryptedKdbxeBuffer(entries, req.extractionCode, copyEntryToGroup)
+
+    const manager = getMarkShareManager()
+    if (!manager.getConfigState().enabled) {
+      encryptedBuffer.fill(0)
+      throw new Error('请先开启 MarkShare 服务后再分享密钥')
+    }
+
+    const baseStem =
+      path
+        .basename(req.pathname, KDBX_EXTENSION)
+        .replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_') || 'vault'
+
+    const offers: MarkShareOffer[] = []
+    try {
+      for (const peerKey of peerKeys) {
+        const offer = await manager.sendMemoryStreamToDevice(peerKey, {
+          label: `${baseStem} (${entries.length})`,
+          streamName: `${baseStem}-keys-stream`,
+          buffer: encryptedBuffer
+        })
+        offers.push(offer)
+      }
+      return offers
+    } finally {
+      encryptedBuffer.fill(0)
+    }
+  })
+
+  ipcMain.handle('mt::kdbx::list-unlocked-vaults', async (event): Promise<KdbxUnlockedVaultInfo[]> => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) return []
+    const list: KdbxUnlockedVaultInfo[] = []
+    for (const session of getWindowSessions(win).values()) {
+      const snap = snapshot(session.vault, session.filePath)
+      list.push({
+        pathname: session.filePath,
+        name: snap.name,
+        groups: snap.groups
+      })
+    }
+    return list
+  })
+
+  ipcMain.handle('mt::kdbx::select-target-vault-file', async (event) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) throw new Error('找不到编辑窗口')
+    const result = await dialog.showOpenDialog(win, {
+      title: '选择目标密码库',
+      properties: ['openFile'],
+      filters: [{ name: 'KeePass Database', extensions: [KDBX_EXTENSION.slice(1)] }]
+    })
+    return result.canceled || result.filePaths.length === 0 ? null : result.filePaths[0]
+  })
+
+  ipcMain.handle('mt::kdbx::import-entries-to-vault', async (event, req: KdbxImportToVaultRequest) => {
+    const win = BrowserWindow.fromWebContents(event.sender)
+    if (!win) throw new Error('找不到编辑窗口')
+    if (!req?.targetVaultPath || !isKdbxFile(req.targetVaultPath)) {
+      throw new Error('请选择有效的 .kdbx 目标密码库文件')
+    }
+
+    let importedEntries: KdbxEntry[]
+    if (req.streamOfferId) {
+      const streamBuf = getMarkShareManager().getKdbxMemoryStream(req.streamOfferId)
+      if (!streamBuf) {
+        throw new Error('接收的密钥数据流已过期或已被清理，请让发送方重新分享')
+      }
+      importedEntries = (await loadEncryptedKdbxeBuffer(streamBuf, req.extractionCode)).entries
+    } else if (req.importFilePath) {
+      importedEntries = (await loadEncryptedKdbxeVault(req.importFilePath, req.extractionCode)).entries
+    } else {
+      throw new Error('请提供密钥数据流或选择 .kdbxe 密钥导出文件')
+    }
+
+    const existingSession = getWindowSessions(win).get(req.targetVaultPath)
+    let nextSnapshot: KdbxVaultSnapshot
+
+    if (existingSession) {
+      const targetGroup =
+        (req.targetGroupId ? findGroup(existingSession.vault, req.targetGroupId) : undefined) ||
+        existingSession.vault.getDefaultGroup()
+      if (isInRecycleBin({ parentGroup: targetGroup } as KdbxEntry, recycleBinId(existingSession.vault))) {
+        throw new Error('不能导入到回收站')
+      }
+      for (const entry of importedEntries) {
+        await copyEntryToGroup(entry, existingSession.vault, targetGroup)
+      }
+      await saveMutation(win, existingSession)
+      nextSnapshot = snapshot(existingSession.vault, existingSession.filePath)
+      win.webContents.send('mt::kdbx::vault-updated', {
+        filePath: req.targetVaultPath,
+        snapshot: nextSnapshot
+      })
+    } else {
+      if (!req.masterPassword) {
+        throw new Error('目标密码库尚未解锁，请输入主密码')
+      }
+      let targetVault: Kdbx
+      try {
+        const credentials = new KdbxCredentials(ProtectedValue.fromString(req.masterPassword))
+        await credentials.ready
+        const vaultData = await fs.readFile(req.targetVaultPath)
+        targetVault = await Kdbx.load(asArrayBuffer(vaultData), credentials)
+      } catch {
+        throw new Error('目标密码库主密码错误或文件已损坏')
+      }
+      const targetGroup =
+        (req.targetGroupId ? findGroup(targetVault, req.targetGroupId) : undefined) ||
+        targetVault.getDefaultGroup()
+      if (isInRecycleBin({ parentGroup: targetGroup } as KdbxEntry, recycleBinId(targetVault))) {
+        throw new Error('不能导入到回收站')
+      }
+      for (const entry of importedEntries) {
+        await copyEntryToGroup(entry, targetVault, targetGroup)
+      }
+      await writeFile(req.targetVaultPath, Buffer.from(await targetVault.save()), KDBX_EXTENSION, undefined)
+      nextSnapshot = snapshot(targetVault, req.targetVaultPath)
+    }
+
+    if (req.streamOfferId) {
+      getMarkShareManager().consumeKdbxMemoryStream(req.streamOfferId)
+    }
+
+    return {
+      targetVaultPath: req.targetVaultPath,
+      importedCount: importedEntries.length,
+      snapshot: nextSnapshot
+    }
   })
 
   ipcMain.on('mt::sidebar-path-renamed', (event, payload: { src?: string; dest?: string }) => {

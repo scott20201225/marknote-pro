@@ -103,7 +103,7 @@
             </el-tooltip>
           </div>
 
-          <!-- 元数据：文件数、提取码 -->
+          <!-- 元数据：文件数、提取码、自动关闭倒计时 -->
           <div class="card-meta">
             <span class="meta-count">{{ t('lanShare.filesCount', { count: share.files?.length || 0 }) }}</span>
             <span
@@ -114,7 +114,23 @@
             >
               {{ t('lanShare.passwordLabel') }}<b>{{ share.password }}</b>
             </span>
+            <span v-else-if="share.requiresPasswordSetup" class="meta-need-pwd">
+              {{ t('lanShare.passwordNeedsSetup') }}
+            </span>
             <span v-else class="meta-no-pwd">{{ t('lanShare.noPassword') }}</span>
+            <span
+              class="meta-duration"
+              :title="t('lanShare.editDurationBtn')"
+              @click="openDurationDialog(share)"
+            >
+              ⏱
+              <template v-if="share.status === 'running' && share.expiresAt">
+                {{ formatRemainingCountdown(share.expiresAt, nowTs) }}
+              </template>
+              <template v-else>
+                {{ t('lanShare.durationMinutesUnit', { minutes: share.durationMinutes || DEFAULT_LAN_SHARE_DURATION_MINUTES }) }}
+              </template>
+            </span>
           </div>
 
           <!-- 访问链接与百度网盘式一键复制链接及提取码 -->
@@ -172,6 +188,15 @@
 
             <el-button
               size="small"
+              type="info"
+              plain
+              @click="openDurationDialog(share)"
+            >
+              {{ t('lanShare.editDurationShort') }}
+            </el-button>
+
+            <el-button
+              size="small"
               type="danger"
               link
               @click="deleteShare(share.id)"
@@ -180,6 +205,73 @@
             </el-button>
           </div>
         </div>
+
+        <!-- 恢复或修改自动关闭时长弹窗 -->
+        <el-dialog
+          v-model="shareConfigDialogVisible"
+          :title="shareConfigMode === 'resume' ? t('lanShare.resumeSetupTitle') : t('lanShare.editDurationTitle')"
+          width="420px"
+          append-to-body
+          destroy-on-close
+        >
+          <div class="share-config-body">
+            <div v-if="shareConfigMode === 'resume'" class="config-row">
+              <div class="config-label-row">
+                <label class="config-label">{{ t('lanShare.passwordInputLabel') }}</label>
+                <span class="config-hint">{{ t('lanShare.passwordTip') }}</span>
+              </div>
+              <div class="config-pwd-group">
+                <el-input
+                  v-model="configPassword"
+                  :placeholder="t('lanShare.passwordPlaceholder')"
+                  maxlength="18"
+                  clearable
+                />
+                <el-button type="info" plain @click="configPassword = generateLanSharePassword(12)">
+                  {{ t('lanShare.refreshPassword') }}
+                </el-button>
+                <el-button :type="!configPassword ? 'success' : 'info'" plain @click="configPassword = ''">
+                  {{ t('lanShare.noPasswordBtn') }}
+                </el-button>
+              </div>
+            </div>
+
+            <div class="config-row">
+              <div class="config-label-row">
+                <label class="config-label">{{ t('lanShare.durationLabel') }}</label>
+                <span class="config-hint">{{ t('lanShare.durationTip') }}</span>
+              </div>
+              <div class="config-duration-group">
+                <div class="config-duration-presets">
+                  <el-button
+                    v-for="preset in LAN_SHARE_DURATION_PRESETS"
+                    :key="preset"
+                    size="small"
+                    :type="configDurationMinutes === preset ? 'primary' : 'default'"
+                    plain
+                    @click="configDurationMinutes = preset"
+                  >
+                    {{ t('lanShare.durationMinutesUnit', { minutes: preset }) }}
+                  </el-button>
+                </div>
+                <el-input-number
+                  v-model="configDurationMinutes"
+                  :min="MIN_LAN_SHARE_DURATION_MINUTES"
+                  :max="MAX_LAN_SHARE_DURATION_MINUTES"
+                  :step="5"
+                  size="small"
+                  controls-position="right"
+                />
+              </div>
+            </div>
+          </div>
+          <template #footer>
+            <el-button @click="shareConfigDialogVisible = false">{{ t('lanShare.cancel') }}</el-button>
+            <el-button type="primary" :loading="configSubmitting" @click="submitShareConfig">
+              {{ t('common.ok') }}
+            </el-button>
+          </template>
+        </el-dialog>
       </div>
 
       <!-- 2. 局域网他人分享 -->
@@ -237,16 +329,35 @@ import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useProjectStore } from '@/store/project'
 import type { LanShareRecord, DiscoveredLanShare, LanShareFileItem } from '@shared/types/lanShare'
+import {
+  DEFAULT_LAN_SHARE_DURATION_MINUTES,
+  LAN_SHARE_DURATION_PRESETS,
+  MAX_LAN_SHARE_DURATION_MINUTES,
+  MIN_LAN_SHARE_DURATION_MINUTES,
+  clampLanShareDuration,
+  formatRemainingCountdown,
+  generateLanSharePassword,
+  validateLanSharePassword
+} from '@/utils/lanShareHelpers'
 
 const { t } = useI18n()
 const activeTab = ref<'mine' | 'discovered'>('mine')
 const myShares = ref<LanShareRecord[]>([])
 const discoveredShares = ref<DiscoveredLanShare[]>([])
+const nowTs = ref(Date.now())
+
+const shareConfigDialogVisible = ref(false)
+const shareConfigMode = ref<'resume' | 'duration'>('duration')
+const editingShareId = ref('')
+const configPassword = ref('')
+const configDurationMinutes = ref(DEFAULT_LAN_SHARE_DURATION_MINUTES)
+const configSubmitting = ref(false)
 
 const projectStore = useProjectStore()
 
 let unlistenMyShares: (() => void) | null = null
 let unlistenDiscovered: (() => void) | null = null
+let countdownTimer: ReturnType<typeof setInterval> | null = null
 
 const getShareMainTitle = (share: LanShareRecord): string => {
   if (share.title && share.title.trim()) {
@@ -322,13 +433,78 @@ const stopShare = async (id: string) => {
   }
 }
 
+const openDurationDialog = (share: LanShareRecord) => {
+  editingShareId.value = share.id
+  shareConfigMode.value = 'duration'
+  configDurationMinutes.value = clampLanShareDuration(share.durationMinutes)
+  shareConfigDialogVisible.value = true
+}
+
+const openResumeSetupDialog = (share: LanShareRecord) => {
+  editingShareId.value = share.id
+  shareConfigMode.value = 'resume'
+  configPassword.value = generateLanSharePassword(12)
+  configDurationMinutes.value = clampLanShareDuration(share.durationMinutes)
+  shareConfigDialogVisible.value = true
+}
+
 const resumeShare = async (id: string) => {
+  const target = myShares.value.find((item) => item.id === id)
+  if (target?.requiresPasswordSetup) {
+    openResumeSetupDialog(target)
+    return
+  }
   try {
     await window.electron.ipcRenderer.invoke('mt::lan-share:resume', id)
     ElMessage.success(t('lanShare.shareResumed'))
     await loadMyShares()
   } catch (e: any) {
+    if (target && e?.message === t('lanShare.errPasswordSetupRequiredOnRestart')) {
+      openResumeSetupDialog(target)
+      return
+    }
     ElMessage.error(e.message)
+  }
+}
+
+const submitShareConfig = async () => {
+  if (!editingShareId.value) return
+  const minutes = clampLanShareDuration(configDurationMinutes.value)
+
+  if (shareConfigMode.value === 'resume') {
+    const pwdError = validateLanSharePassword(configPassword.value)
+    if (pwdError === 'length') {
+      ElMessage.warning(t('lanShare.passwordLengthWarn'))
+      return
+    }
+    if (pwdError === 'format') {
+      ElMessage.warning(t('lanShare.passwordFormatWarn'))
+      return
+    }
+  }
+
+  configSubmitting.value = true
+  try {
+    if (shareConfigMode.value === 'resume') {
+      await window.electron.ipcRenderer.invoke('mt::lan-share:resume', editingShareId.value, {
+        password: configPassword.value.trim(),
+        durationMinutes: minutes
+      })
+      ElMessage.success(t('lanShare.shareResumed'))
+    } else {
+      await window.electron.ipcRenderer.invoke(
+        'mt::lan-share:update-duration',
+        editingShareId.value,
+        minutes
+      )
+      ElMessage.success(t('lanShare.durationUpdated'))
+    }
+    shareConfigDialogVisible.value = false
+    await loadMyShares()
+  } catch (e: any) {
+    ElMessage.error(e.message)
+  } finally {
+    configSubmitting.value = false
   }
 }
 
@@ -392,11 +568,21 @@ onMounted(() => {
       discoveredShares.value = list || []
     }
   )
+
+  countdownTimer = setInterval(() => {
+    if (myShares.value.some((s) => s.status === 'running' && s.expiresAt)) {
+      nowTs.value = Date.now()
+    }
+  }, 1000)
 })
 
 onBeforeUnmount(() => {
   if (unlistenMyShares) unlistenMyShares()
   if (unlistenDiscovered) unlistenDiscovered()
+  if (countdownTimer) {
+    clearInterval(countdownTimer)
+    countdownTimer = null
+  }
 })
 </script>
 
@@ -632,6 +818,77 @@ onBeforeUnmount(() => {
 
 .meta-no-pwd {
   color: #34d399;
+}
+
+.meta-need-pwd {
+  color: #f59e0b;
+}
+
+.meta-duration {
+  margin-left: auto;
+  color: var(--themeColor, #409eff);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+}
+
+.meta-duration:hover {
+  text-decoration: underline;
+}
+
+.share-config-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.config-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.config-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.config-label {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.config-hint {
+  font-size: 12px;
+  color: var(--el-text-color-secondary);
+}
+
+.config-pwd-group {
+  display: flex;
+  gap: 6px;
+}
+
+.config-pwd-group .el-button {
+  margin-left: 0;
+  flex-shrink: 0;
+}
+
+.config-duration-group {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.config-duration-presets {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.config-duration-presets .el-button {
+  margin-left: 0;
 }
 
 .url-share-bar {

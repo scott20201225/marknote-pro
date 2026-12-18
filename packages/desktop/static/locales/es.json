@@ -1131,7 +1131,32 @@
       "serial": "e.g. COM3 or /dev/ttyUSB0:115200",
       "telnet": "e.g. 192.168.1.1:23",
       "rawSocket": "e.g. 192.168.1.1:9000"
-    }
+    },
+    "shareViaMarkShare": "Compartir por MarkShare",
+    "shareSelectedViaMarkShare": "Compartir selección por MarkShare ({count})",
+    "shareDialogTitle": "Compartir claves cifradas por MarkShare",
+    "shareSelectedCount": "{count} entrada(s) seleccionada(s)",
+    "generateExtractionCode": "Generar",
+    "extractionCodePlaceholder": "Introduce el código de extracción",
+    "shareTargetDevices": "Dispositivos destino",
+    "shareMarkShareDisabledTip": "Activa MarkShare primero en la barra lateral",
+    "shareSendBtn": "Enviar cifrado",
+    "shareSentSuccess": "Enviado. Comparte el código ({sas}) y el código de extracción con el receptor.",
+    "shareImportTitle": "Importar claves recibidas (.kdbxe)",
+    "shareImportFileLabel": "Archivo (.kdbxe)",
+    "shareImportFilePlaceholder": "Selecciona el archivo .kdbxe recibido",
+    "shareImportBrowse": "Examinar",
+    "shareImportTargetVault": "Bóveda destino (.kdbx)",
+    "shareImportSelectVaultPlaceholder": "Selecciona bóveda destino",
+    "shareImportChooseOtherVault": "Otro archivo",
+    "shareImportTargetGroup": "Grupo destino",
+    "shareImportMasterPassword": "Contraseña maestra de la bóveda destino",
+    "shareImportDeleteTemp": "Eliminar archivo .kdbxe temporal tras importar",
+    "shareImportUnlockedTag": "Desbloqueada",
+    "shareImportLockedTag": "Requiere contraseña",
+    "shareImportSuccess": "{count} entrada(s) importada(s)",
+    "incomingMemoryStreamTip": "Flujo de claves cifrado (transferido y descifrado solo en memoria, sin crear archivos .kdbxe en disco)",
+    "shareStreamImportTitle": "Importar flujo de claves cifrado"
   },
   "dialog": {
     "cancel": "Cancelar",
@@ -2034,7 +2059,18 @@
     "webLockedWait": "Espera a que finalice el bloqueo para volver a intentarlo.",
     "webReaderSuffix": "Lector en línea",
     "webBackToList": "← Volver a la lista",
-    "webDownloadSource": "📥 Descargar fuente (.md)"
+    "webDownloadSource": "📥 Descargar fuente (.md)",
+    "durationLabel": "Duración del compartido",
+    "durationTip": "Máx. 60 min; se cierra automáticamente al expirar",
+    "durationMinutesUnit": "{minutes} min",
+    "autoCloseRemaining": "Se cierra en {time}",
+    "passwordNeedsSetup": "Restablecer contraseña",
+    "errPasswordSetupRequiredOnRestart": "La contraseña se borró al reiniciar. Establece una nueva contraseña y duración.",
+    "editDurationBtn": "Editar tiempo de cierre",
+    "editDurationShort": "Tiempo",
+    "resumeSetupTitle": "Reanudar y configurar contraseña",
+    "editDurationTitle": "Editar tiempo de cierre automático",
+    "durationUpdated": "Tiempo de cierre actualizado"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambiar espacio de trabajo",
@@ -2182,7 +2218,12 @@
     "errSizeMismatch": "Tamaño distinto en {path}: recibido {actual}, esperado {expected}",
     "errShaMismatch": "Error de verificación SHA-256 para {id}",
     "usageTipTitle": "Cómo usar",
-    "usageTipDesc": "Arrastra archivos o carpetas desde fuera del espacio (Finder / Explorador / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez."
+    "usageTipDesc": "Arrastra archivos o carpetas desde fuera del espacio (Finder / Explorador / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez.",
+    "sasVerifyHint": "Introduce el código de 6 dígitos del remitente",
+    "sasInputPlaceholder": "Código de 6 dígitos",
+    "sasInputInvalidWarn": "Introduce un código válido de 6 dígitos",
+    "errSasMismatch": "Código incorrecto. Quedan {remaining} intentos.",
+    "errSasLockout": "Transferencia rechazada tras 5 intentos fallidos."
   },
   "titleBar": {
     "untitledHeading": "Sin título",

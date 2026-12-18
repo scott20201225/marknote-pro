@@ -1,5 +1,6 @@
 import crypto from 'crypto'
 import path from 'path'
+import { normalizeSafeRelativeSegments } from '../../shared/safePath'
 
 export const MARKSHARE_PROTOCOL_VERSION = '1.0'
 export const MARKSHARE_CONFIRM_TTL_MS = 60_000
@@ -55,10 +56,32 @@ export function deriveSessionSecrets(params: {
   const salt = crypto.createHash('sha256').update(nonceA).update(nonceB).digest()
   const info = Buffer.from(`markshare-v1:${params.handshakeId}`, 'utf8')
 
-  const okm = Buffer.from(crypto.hkdfSync('sha256', sharedSecret, salt, info, 36))
+  const okm = Buffer.from(crypto.hkdfSync('sha256', sharedSecret, salt, info, 64))
   const sessionKey = okm.subarray(0, 32)
-  const sasRaw = okm.readUInt32BE(32) % 10000
-  const sasCode = String(sasRaw).padStart(4, '0')
+
+  // Rejection sampling in [0, REJECT_LIMIT) avoids modulo bias for 6-digit SAS codes.
+  const sasMod = 1_000_000
+  const rejectLimit = Math.floor(0x100000000 / sasMod) * sasMod
+  let sasVal: number | null = null
+  for (let offset = 32; offset + 4 <= okm.length; offset += 4) {
+    const candidate = okm.readUInt32BE(offset)
+    if (candidate < rejectLimit) {
+      sasVal = candidate % sasMod
+      break
+    }
+  }
+  if (sasVal === null) {
+    let digest = crypto.createHash('sha256').update(okm).digest()
+    while (sasVal === null) {
+      const candidate = digest.readUInt32BE(0)
+      if (candidate < rejectLimit) {
+        sasVal = candidate % sasMod
+      } else {
+        digest = crypto.createHash('sha256').update(digest).digest()
+      }
+    }
+  }
+  const sasCode = String(sasVal).padStart(6, '0')
 
   return { sessionKey, sasCode }
 }
@@ -155,18 +178,7 @@ export function safeEqualHex(a: string, b: string): boolean {
  * Prevents path traversal (`..`), absolute paths, drive letters, and null bytes.
  */
 export function resolveSafeRelativePath(baseDir: string, relativePath: string): string {
-  if (!relativePath || relativePath.includes('\0')) {
-    throw new Error('Invalid empty or null-byte relative path')
-  }
-  const normalizedPosix = relativePath.replace(/\\/g, '/')
-  if (normalizedPosix.startsWith('/') || /^[a-zA-Z]:/.test(normalizedPosix)) {
-    throw new Error(`Absolute path is not allowed: ${relativePath}`)
-  }
-
-  const segments = normalizedPosix.split('/').filter((seg) => seg.length > 0 && seg !== '.')
-  if (segments.length === 0 || segments.some((seg) => seg === '..')) {
-    throw new Error(`Path traversal rejected: ${relativePath}`)
-  }
+  const segments = normalizeSafeRelativeSegments(relativePath)
 
   const resolvedBase = path.resolve(baseDir)
   const resolvedTarget = path.resolve(resolvedBase, ...segments)
