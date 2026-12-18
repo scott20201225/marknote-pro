@@ -280,17 +280,6 @@
         <div class="kdbx-share-summary">{{ t('kdbx.shareSelectedCount', { count: shareEntryIds.length }) }}</div>
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
-            <label>{{ t('kdbx.extractionCode') }}</label>
-            <span class="kdbx-share-rule">{{ t('kdbx.passwordRule') }}</span>
-          </div>
-          <div class="kdbx-share-code-row">
-            <el-input v-model="shareExtractionCode" type="password" show-password :placeholder="t('kdbx.extractionCodePlaceholder')" maxlength="16" autocomplete="off" />
-            <el-button type="info" plain @click="shareExtractionCode = generateKdbxeExtractionCode()">{{ t('kdbx.generateExtractionCode') }}</el-button>
-            <el-button type="primary" plain :disabled="!shareExtractionCode" @click="copyShareExtractionCode">{{ t('kdbx.copy') }}</el-button>
-          </div>
-        </div>
-        <div class="kdbx-share-field">
-          <div class="kdbx-share-label-row">
             <label>{{ t('kdbx.shareTargetDevices') }} ({{ markShareStore.devices.length }})</label>
             <el-button link type="primary" size="small" @click="refreshShareDevices">{{ t('markShare.refresh') }}</el-button>
           </div>
@@ -307,7 +296,7 @@
       </div>
       <template #footer>
         <el-button :disabled="sharingEntries" @click="shareDialogVisible = false">{{ t('common.cancel') }}</el-button>
-        <el-button type="primary" :loading="sharingEntries" :disabled="shareSelectedPeerKeys.length === 0 || !isKdbxPasswordValid(shareExtractionCode)" @click="submitShareViaMarkShare">{{ t('kdbx.shareSendBtn') }}</el-button>
+        <el-button type="primary" :loading="sharingEntries" :disabled="shareSelectedPeerKeys.length === 0" @click="submitShareViaMarkShare">{{ t('kdbx.shareSendBtn') }}</el-button>
       </template>
     </el-dialog>
   </section>
@@ -374,7 +363,6 @@ const editEntryType = ref<'Normal' | 'SSH' | 'Telnet' | 'Serial' | 'RawSocket'>(
 const expandedGroups = ref(new Set<string>()); const allItemsExpanded = ref(true); const attachmentInput = ref<HTMLInputElement | null>(null); const qrScanDialogRef = ref<InstanceType<typeof QrScanDialog> | null>(null); const batchImportDialogRef = ref<InstanceType<typeof BatchImportTotpDialog> | null>(null); const historyDialogVisible = ref(false); const historyPreview = ref<KdbxEntryRevision | null>(null); const attachmentPreviewVisible = ref(false); const attachmentPreviewUrl = ref(''); const attachmentPreviewName = ref('')
 const shareDialogVisible = ref(false)
 const shareEntryIds = ref<string[]>([])
-const shareExtractionCode = ref('')
 const shareSelectedPeerKeys = ref<string[]>([])
 const sharingEntries = ref(false)
 const moveDialogVisible = ref(false); const moveTargetGroupId = ref(''); const moveGroupSourceId = ref(''); const moveEntryIds = ref<string[]>([]); const moving = ref(false)
@@ -899,31 +887,9 @@ const copyEntry = (): void => {
 }
 const exportEntries = async(entryIds: string[]): Promise<void> => { if (!filePath.value || entryIds.length === 0 || exportingEntries.value) return; try { const { value } = await ElMessageBox.prompt(t('kdbx.extractionCode'), t('kdbx.exportEntries'), { ...messageBoxTheme, confirmButtonText: t('kdbx.export'), cancelButtonText: t('common.cancel'), inputType: 'password', inputPattern: KDBX_PASSWORD_PATTERN, inputErrorMessage: t('kdbx.passwordRule') }); exportingEntries.value = true; const exported = await window.electron.ipcRenderer.invoke('mt::kdbx::export-entries', filePath.value, entryIds, value); if (exported) { clearEntrySelection(); ElMessage.success(t('kdbx.exported')) } } catch (error) { if (error !== 'cancel' && error !== 'close') ElMessage.error(errorMessage(error, t('kdbx.exportFailed'))) } finally { exportingEntries.value = false } }
 const exportSelectedEntries = (): Promise<void> => exportEntries([...selectedEntryIds.value])
-const generateKdbxeExtractionCode = (): string => {
-  const uppers = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
-  const lowers = 'abcdefghijkmnopqrstuvwxyz'
-  const digits = '23456789'
-  const specials = '!@#$%^&*_-+=?'
-  const all = uppers + lowers + digits + specials
-  const pick = (pool: string): string => {
-    const arr = new Uint32Array(1)
-    crypto.getRandomValues(arr)
-    return pool.charAt(arr[0] % pool.length)
-  }
-  const chars = [pick(uppers), pick(lowers), pick(digits), pick(specials)]
-  while (chars.length < 12) chars.push(pick(all))
-  for (let i = chars.length - 1; i > 0; i--) {
-    const arr = new Uint32Array(1)
-    crypto.getRandomValues(arr)
-    const j = arr[0] % (i + 1)
-    ;[chars[i], chars[j]] = [chars[j], chars[i]]
-  }
-  return chars.join('')
-}
 const openShareDialog = async (entryIds: string[]): Promise<void> => {
   if (!filePath.value || entryIds.length === 0) return
   shareEntryIds.value = [...new Set(entryIds)]
-  shareExtractionCode.value = generateKdbxeExtractionCode()
   shareSelectedPeerKeys.value = []
   shareDialogVisible.value = true
   await markShareStore.init()
@@ -938,23 +904,13 @@ const openShareImportModal = (): void => {
 const refreshShareDevices = async (): Promise<void> => {
   await markShareStore.refreshDevices()
 }
-const copyShareExtractionCode = (): void => {
-  if (!shareExtractionCode.value) return
-  window.electron.clipboard.writeText(shareExtractionCode.value)
-  ElMessage.success(t('kdbx.copied'))
-}
 const submitShareViaMarkShare = async (): Promise<void> => {
   if (!filePath.value || shareEntryIds.value.length === 0 || shareSelectedPeerKeys.value.length === 0) return
-  if (!isKdbxPasswordValid(shareExtractionCode.value)) {
-    ElMessage.error(t('kdbx.passwordRule'))
-    return
-  }
   sharingEntries.value = true
   try {
     await window.electron.ipcRenderer.invoke('mt::kdbx::share-entries-via-markshare', {
       pathname: filePath.value,
       entryIds: [...shareEntryIds.value],
-      extractionCode: shareExtractionCode.value,
       peerKeys: [...shareSelectedPeerKeys.value]
     })
     shareDialogVisible.value = false

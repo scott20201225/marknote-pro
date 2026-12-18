@@ -37,21 +37,7 @@
         </div>
       </div>
 
-      <!-- 6-digit SAS verification input (not needed for KDBX stream which uses its own extraction code) -->
-      <div v-if="!isMemoryStream" class="ms-sas-input-box" :title="t('markShare.sasCodeTooltip')">
-        <div class="ms-sas-input-header">
-          <span class="ms-sas-label">{{ t('markShare.sasCode') }}</span>
-          <span class="ms-sas-hint">{{ t('markShare.sasVerifyHint') }}</span>
-        </div>
-        <el-input
-          v-model="sasCodeInput"
-          :placeholder="t('markShare.sasInputPlaceholder')"
-          maxlength="6"
-          clearable
-          class="ms-sas-input"
-          @keydown.enter="handleAccept"
-        />
-      </div>
+      <!-- Transfer uses end-to-end X25519 + AES-256-GCM encryption automatically without a confirmation code -->
 
       <!-- Files / Folder Summary -->
       <div class="ms-payload-box">
@@ -170,7 +156,7 @@
         </el-button>
         <el-button
           type="primary"
-          :disabled="!isMemoryStream && (!chosenDir || !isSasInputValid)"
+          :disabled="!isMemoryStream && !chosenDir"
           :loading="busy"
           @click="handleAccept"
         >
@@ -222,7 +208,6 @@ const conflictStrategy = ref<MarkShareConflictStrategy>('rename')
 const conflictPreview = ref<MarkShareConflictPreview | null>(null)
 
 const isMemoryStream = computed(() => offer.value?.payloadKind === 'kdbx-stream')
-const isSasInputValid = computed(() => /^\d{6}$/.test(sasCodeInput.value.trim()))
 
 let tickTimer: ReturnType<typeof setInterval> | null = null
 
@@ -546,10 +531,6 @@ const handleChooseDir = async (): Promise<void> => {
 
 const handleAccept = async (): Promise<void> => {
   if (!offer.value || (!isMemoryStream.value && !chosenDir.value)) return
-  if (!isMemoryStream.value && !isSasInputValid.value) {
-    markShareStore.showNotice('warning', t('markShare.sasInputInvalidWarn'))
-    return
-  }
   busy.value = true
   try {
     await markShareStore.acceptOffer(
@@ -558,8 +539,7 @@ const handleAccept = async (): Promise<void> => {
       false,
       projectStore.projectTree?.pathname || undefined,
       conflictStrategy.value,
-      pathMode.value,
-      isMemoryStream.value ? undefined : sasCodeInput.value.trim()
+      pathMode.value
     )
   } catch (err) {
     markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))

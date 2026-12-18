@@ -96,14 +96,14 @@ export interface KdbxUnlockedVaultInfo {
 export interface KdbxShareViaMarkShareRequest {
   pathname: string
   entryIds: string[]
-  extractionCode: string
+  extractionCode?: string
   peerKeys: string[]
 }
 
 export interface KdbxImportToVaultRequest {
   importFilePath?: string
   streamOfferId?: string
-  extractionCode: string
+  extractionCode?: string
   targetVaultPath: string
   targetGroupId?: string
   masterPassword?: string

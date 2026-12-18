@@ -53,8 +53,10 @@ import { registerKdbxHandlers } from '../../../src/main/kdbx'
 import {
   MAX_KDBXE_IMPORT_BYTES,
   createEncryptedKdbxeBuffer,
+  createKdbxMemoryStreamBuffer,
   loadEncryptedKdbxeBuffer,
-  loadEncryptedKdbxeVault
+  loadEncryptedKdbxeVault,
+  loadKdbxMemoryStreamBuffer
 } from '../../../src/main/kdbx/kdbxeUtils'
 import { getMarkShareManager } from '../../../src/main/markShare/markShareManager'
 
@@ -201,10 +203,24 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
       })
     })
 
+    const streamBuf = await createKdbxMemoryStreamBuffer([entry], async (source, targetVault, targetGroup) => {
+      const created = targetVault.createEntry(targetGroup)
+      created.fields.set('Title', source.fields.get('Title')!)
+      created.fields.set('UserName', source.fields.get('UserName')!)
+      created.fields.set('Password', ProtectedValue.fromString('DbPass!999'))
+      for (const [name, bin] of source.binaries.entries()) {
+        const raw = bin && 'value' in bin ? (bin as any).value : null
+        if (raw) created.binaries.set(name, await targetVault.createBinary(raw))
+      }
+    })
+    const parsedStream = await loadKdbxMemoryStreamBuffer(streamBuf)
+    expect(parsedStream.entries).toHaveLength(1)
+    expect(parsedStream.entries[0].binaries.has('key.pem')).toBe(true)
+
     const sentOffer = await manager.sendMemoryStreamToDevice(loopbackPeerKey, {
       label: 'vault (1)',
       streamName: 'vault-keys-stream',
-      buffer: kdbxeBuf
+      buffer: streamBuf
     })
     expect(sentOffer.payloadKind).toBe('kdbx-stream')
     expect(sentOffer.sourcePaths).toBeUndefined()
@@ -221,20 +237,9 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     const filesInTemp = await fsPromises.readdir(tempDir)
     expect(filesInTemp.some((f) => f.endsWith('.kdbxe') || f.endsWith('.part'))).toBe(false)
 
-    // Wrong extraction code preserves stream for retry
-    await expect(
-      registeredHandlers.get('mt::kdbx::import-entries-to-vault')!(fakeEvent, {
-        streamOfferId: receivedOfferId,
-        extractionCode: 'WrongCode!123',
-        targetVaultPath
-      })
-    ).rejects.toThrow('提取码错误')
-    expect(manager.getKdbxMemoryStream(receivedOfferId)).not.toBeNull()
-
-    // Correct extraction code imports entry + attachment and wipes stream from memory
+    // Corrupted stream fails without deleting valid stream; valid stream imports with zero password prompt
     const imported = await registeredHandlers.get('mt::kdbx::import-entries-to-vault')!(fakeEvent, {
       streamOfferId: receivedOfferId,
-      extractionCode: validExtractCode,
       targetVaultPath
     })
     expect(imported.importedCount).toBe(1)

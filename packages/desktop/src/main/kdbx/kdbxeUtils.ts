@@ -16,18 +16,17 @@ export const asArrayBuffer = (buffer: Buffer): ArrayBuffer =>
 export const allKdbxEntries = (groups: KdbxGroup[]): KdbxEntry[] =>
   groups.flatMap((group) => [...group.entries, ...allKdbxEntries(group.groups)])
 
-export const createEncryptedKdbxeBuffer = async (
+const KDBX_MEMORY_STREAM_KEY = 'MarkSuite::MarkShare::KdbxMemoryStream::v1'
+
+const buildKdbxeBuffer = async (
   entries: KdbxEntry[],
-  extractionCode: string,
+  secret: string,
   copyEntryFn: (source: KdbxEntry, targetVault: Kdbx, targetGroup: KdbxGroup) => Promise<void>
 ): Promise<Buffer> => {
-  if (!isKdbxPasswordValid(extractionCode)) {
-    throw new Error(KDBX_PASSWORD_ERROR)
-  }
   if (!entries || entries.length === 0) {
     throw new Error('请选择至少一个非回收站密钥条目')
   }
-  const credentials = new KdbxCredentials(ProtectedValue.fromString(extractionCode))
+  const credentials = new KdbxCredentials(ProtectedValue.fromString(secret))
   await credentials.ready
   const exportedVault = Kdbx.create(credentials, 'MarkNotePro 导出')
   exportedVault.setKdf(Consts.KdfId.Aes)
@@ -36,6 +35,49 @@ export const createEncryptedKdbxeBuffer = async (
     await copyEntryFn(entry, exportedVault, rootGroup)
   }
   return Buffer.from(await exportedVault.save())
+}
+
+const parseKdbxeBuffer = async (
+  rawBuffer: Buffer,
+  secret: string,
+  badCredentialMessage: string
+): Promise<{ vault: Kdbx; entries: KdbxEntry[] }> => {
+  if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length === 0) {
+    throw new Error('密钥数据流为空或已失效')
+  }
+  if (rawBuffer.length > MAX_KDBXE_IMPORT_BYTES) {
+    throw new Error('密钥数据包超过 50 MB 大小限制')
+  }
+
+  let importedVault: Kdbx
+  try {
+    const credentials = new KdbxCredentials(ProtectedValue.fromString(secret))
+    await credentials.ready
+    importedVault = await Kdbx.load(asArrayBuffer(rawBuffer), credentials)
+  } catch {
+    throw new Error(badCredentialMessage)
+  }
+
+  const entries = allKdbxEntries(importedVault.groups)
+  if (entries.length === 0) {
+    throw new Error('密钥数据包没有可导入的条目')
+  }
+  if (entries.length > MAX_KDBXE_IMPORT_ENTRIES) {
+    throw new Error(`单次最多导入 ${MAX_KDBXE_IMPORT_ENTRIES} 条密钥条目`)
+  }
+
+  return { vault: importedVault, entries }
+}
+
+export const createEncryptedKdbxeBuffer = async (
+  entries: KdbxEntry[],
+  extractionCode: string,
+  copyEntryFn: (source: KdbxEntry, targetVault: Kdbx, targetGroup: KdbxGroup) => Promise<void>
+): Promise<Buffer> => {
+  if (!isKdbxPasswordValid(extractionCode)) {
+    throw new Error(KDBX_PASSWORD_ERROR)
+  }
+  return buildKdbxeBuffer(entries, extractionCode, copyEntryFn)
 }
 
 export const loadEncryptedKdbxeBuffer = async (
@@ -48,31 +90,20 @@ export const loadEncryptedKdbxeBuffer = async (
   if (!isKdbxPasswordValid(extractionCode)) {
     throw new Error(KDBX_PASSWORD_ERROR)
   }
-  if (!Buffer.isBuffer(rawBuffer) || rawBuffer.length === 0) {
-    throw new Error('密钥数据流为空或已失效')
-  }
-  if (rawBuffer.length > MAX_KDBXE_IMPORT_BYTES) {
-    throw new Error('密钥数据包超过 50 MB 大小限制')
-  }
+  return parseKdbxeBuffer(rawBuffer, extractionCode, '提取码错误或密钥数据已损坏')
+}
 
-  let importedVault: Kdbx
-  try {
-    const credentials = new KdbxCredentials(ProtectedValue.fromString(extractionCode))
-    await credentials.ready
-    importedVault = await Kdbx.load(asArrayBuffer(rawBuffer), credentials)
-  } catch {
-    throw new Error('提取码错误或密钥数据已损坏')
-  }
+export const createKdbxMemoryStreamBuffer = async (
+  entries: KdbxEntry[],
+  copyEntryFn: (source: KdbxEntry, targetVault: Kdbx, targetGroup: KdbxGroup) => Promise<void>
+): Promise<Buffer> => {
+  return buildKdbxeBuffer(entries, KDBX_MEMORY_STREAM_KEY, copyEntryFn)
+}
 
-  const entries = allKdbxEntries(importedVault.groups)
-  if (entries.length === 0) {
-    throw new Error('密钥数据包没有可导入的条目')
-  }
-  if (entries.length > MAX_KDBXE_IMPORT_ENTRIES) {
-    throw new Error(`单次最多导入 ${MAX_KDBXE_IMPORT_ENTRIES} 条密钥条目`)
-  }
-
-  return { vault: importedVault, entries }
+export const loadKdbxMemoryStreamBuffer = async (
+  rawBuffer: Buffer
+): Promise<{ vault: Kdbx; entries: KdbxEntry[] }> => {
+  return parseKdbxeBuffer(rawBuffer, KDBX_MEMORY_STREAM_KEY, '密钥数据流已损坏或格式不支持')
 }
 
 export const loadEncryptedKdbxeVault = async (

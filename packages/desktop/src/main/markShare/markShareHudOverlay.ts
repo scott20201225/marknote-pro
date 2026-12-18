@@ -235,11 +235,7 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
       const statusText = isPending ? formatTemplate(labels.waitingConfirmSec, sec) : (pct + '%');
       const barWidth = isPending ? Math.min(100, (sec / 60) * 100) : pct;
       const bottomLeft = isPending
-        ? (item.payloadKind === 'kdbx-stream'
-            ? ''
-            : (item.sasCode
-                ? esc(labels.sasCode || 'Security Code') + ': <b>' + esc(item.sasCode) + '</b>'
-                : esc(labels.sasCode || 'Security Code') + ': <b>******</b>'))
+        ? ''
         : (formatSize(item.transferredBytes) + ' / ' + formatSize(item.totalBytes));
       const actionType = isPending ? 'cancel' : 'stop';
       const btnText = isPending ? (labels.cancelSend || 'Cancel') : (labels.stopTransfer || 'Stop');

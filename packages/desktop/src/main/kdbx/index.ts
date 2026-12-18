@@ -28,8 +28,10 @@ import {
   allKdbxEntries,
   asArrayBuffer,
   createEncryptedKdbxeBuffer,
+  createKdbxMemoryStreamBuffer,
   loadEncryptedKdbxeBuffer,
-  loadEncryptedKdbxeVault
+  loadEncryptedKdbxeVault,
+  loadKdbxMemoryStreamBuffer
 } from './kdbxeUtils'
 
 const KDBX_EXTENSION = '.kdbx'
@@ -856,7 +858,7 @@ export const registerKdbxHandlers = (): void => {
 
     const session = getSession(win, req.pathname)
     const entries = collectExportableEntries(session.vault, req.entryIds)
-    const encryptedBuffer = await createEncryptedKdbxeBuffer(entries, req.extractionCode, copyEntryToGroup)
+    const encryptedBuffer = await createKdbxMemoryStreamBuffer(entries, copyEntryToGroup)
 
     const manager = getMarkShareManager()
 
@@ -920,9 +922,9 @@ export const registerKdbxHandlers = (): void => {
       if (!streamBuf) {
         throw new Error('接收的密钥数据流已过期或已被清理，请让发送方重新分享')
       }
-      importedEntries = (await loadEncryptedKdbxeBuffer(streamBuf, req.extractionCode)).entries
+      importedEntries = (await loadKdbxMemoryStreamBuffer(streamBuf)).entries
     } else if (req.importFilePath) {
-      importedEntries = (await loadEncryptedKdbxeVault(req.importFilePath, req.extractionCode)).entries
+      importedEntries = (await loadEncryptedKdbxeVault(req.importFilePath, req.extractionCode || '')).entries
     } else {
       throw new Error('请提供密钥数据流或选择 .kdbxe 密钥导出文件')
     }

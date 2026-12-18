@@ -22,7 +22,7 @@
         </div>
       </div>
 
-      <div class="ksi-field">
+      <div v-if="!streamOfferId" class="ksi-field">
         <label class="ksi-label">{{ t('kdbx.extractionCode') }}</label>
         <el-input
           v-model="extractionCode"
@@ -159,7 +159,10 @@ watch(selectedUnlockedVault, (vault) => {
 })
 
 const canSubmit = computed(() => {
-  if ((!streamOfferId.value && !importFilePath.value) || !extractionCode.value.trim() || !targetVaultPath.value) {
+  if (!streamOfferId.value && (!importFilePath.value || !extractionCode.value.trim())) {
+    return false
+  }
+  if (!targetVaultPath.value) {
     return false
   }
   if (!selectedUnlockedVault.value && !masterPassword.value) {
@@ -222,7 +225,7 @@ const submitImport = async () => {
     const res = await window.electron.ipcRenderer.invoke('mt::kdbx::import-entries-to-vault', {
       streamOfferId: streamOfferId.value || undefined,
       importFilePath: streamOfferId.value ? undefined : importFilePath.value,
-      extractionCode: extractionCode.value,
+      extractionCode: streamOfferId.value ? undefined : extractionCode.value,
       targetVaultPath: targetVaultPath.value,
       targetGroupId: targetGroupId.value || undefined,
       masterPassword: selectedUnlockedVault.value ? undefined : masterPassword.value

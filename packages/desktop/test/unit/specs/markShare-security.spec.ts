@@ -200,19 +200,14 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
       expect(dupRes.status).toBe(409)
       expect(manager.getActiveOffers().find((o) => o.offerId === offerId1)?.rootLabel).toBe('keys.kdbxe')
 
-      // M-03: 4 wrong SAS attempts keep offer pending, 5th attempt locks & fails offer
-      const wrongSas = hs1.sasCode === '000000' ? '111111' : '000000'
-      for (let i = 0; i < 4; i++) {
-        await expect(
-          manager.acceptIncomingOffer({ offerId: offerId1, sasCode: wrongSas, saveDir: tempUserDataDir })
-        ).rejects.toThrow()
-      }
-      await expect(
-        manager.acceptIncomingOffer({ offerId: offerId1, sasCode: wrongSas, saveDir: tempUserDataDir })
-      ).rejects.toThrow()
-      expect(manager.getActiveOffers().find((o) => o.offerId === offerId1)).toBeUndefined()
+      // Direct one-click acceptance without requiring manual 6-digit SAS code entry
+      const accepted1 = await manager.acceptIncomingOffer({
+        offerId: offerId1,
+        saveDir: tempUserDataDir
+      })
+      expect(accepted1.state).toBe('transferring')
 
-      // New offer accepted with exact 6-digit SAS
+      // New offer accepted cleanly without SAS as well
       const hs2 = await performHello(port)
       const offerId2 = 'offer_valid_987654'
       const encOffer2 = encryptJson(
@@ -237,7 +232,6 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
 
       const accepted = await manager.acceptIncomingOffer({
         offerId: offerId2,
-        sasCode: hs2.sasCode,
         saveDir: tempUserDataDir
       })
       expect(accepted.state).toBe('transferring')
