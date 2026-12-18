@@ -654,7 +654,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import type { ScreenCaptureDisplayInfo } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
-import { isOsx } from '@/util'
+import { isOsx, isWindows } from '@/util'
 
 // =============================================================
 // i18n Dictionary for Screen Capture (8 Languages)
@@ -3506,6 +3506,7 @@ const onKeydown = (e: KeyboardEvent): void => {
 
 let removeDataSub: (() => void) | null = null
 let removeResetSub: (() => void) | null = null
+let removeRequestRevealSub: (() => void) | null = null
 let lastAppliedCaptureId = -1
 
 const resetCaptureState = (): void => {
@@ -3570,19 +3571,33 @@ const applyCaptureData = async (info: ScreenCaptureDisplayInfo): Promise<void> =
     }
     screenshotImage.value = img
     renderAll()
-    // Wait two rAF ticks so the GPU compositor commits the canvas frame before showing,
-    // eliminating the black flash on Windows DWM and Linux X11/Wayland.
-    requestAnimationFrame(() => {
+    if (isOsx) {
       requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (captureId > 0 && captureId !== lastAppliedCaptureId) return
+          window.electron.ipcRenderer.send('mt::capture-first-frame-ready', info.captureId)
+        })
+      })
+    } else if (isWindows) {
+      // Chromium pauses rAF on hidden Windows HWNDs; signal immediately after canvas draw,
+      // then main reveals via showInactive(opacity=0) -> rAF commit -> opacity=1.
+      window.electron.ipcRenderer.send('mt::capture-first-frame-ready', info.captureId)
+    } else {
+      // On Linux, let Skia flush the 2D canvas draw cleanly without waiting on hidden rAF.
+      setTimeout(() => {
         if (captureId > 0 && captureId !== lastAppliedCaptureId) return
         window.electron.ipcRenderer.send('mt::capture-first-frame-ready', info.captureId)
-      })
-    })
+      }, 16)
+    }
   }
 
   if (info.bitmap && info.bitmap.width > 0 && info.bitmap.height > 0 && info.bitmap.rgba?.length) {
     try {
-      const clamped = new Uint8ClampedArray(info.bitmap.rgba)
+      const clamped = new Uint8ClampedArray(
+        info.bitmap.rgba.buffer as ArrayBuffer,
+        info.bitmap.rgba.byteOffset,
+        info.bitmap.rgba.byteLength
+      )
       const imageData = new ImageData(clamped, info.bitmap.width, info.bitmap.height)
       const bmp = await createImageBitmap(imageData)
       finishFirstFrame(bmp)
@@ -3634,6 +3649,19 @@ onMounted(async () => {
     lastAppliedCaptureId = -1
     resetCaptureState()
   })
+  removeRequestRevealSub = window.electron.ipcRenderer.on(
+    'mt::capture-request-reveal',
+    (_event, revealCaptureId?: number) => {
+      const targetId = typeof revealCaptureId === 'number' ? revealCaptureId : 0
+      if (targetId > 0 && targetId !== lastAppliedCaptureId) return
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (targetId > 0 && targetId !== lastAppliedCaptureId) return
+          window.electron.ipcRenderer.send('mt::capture-reveal-ready', revealCaptureId)
+        })
+      })
+    }
+  )
 
   try {
     const data = await window.electron.ipcRenderer.invoke('mt::capture-get-data')
@@ -3656,6 +3684,7 @@ onMounted(async () => {
 onUnmounted(() => {
   if (removeDataSub) removeDataSub()
   if (removeResetSub) removeResetSub()
+  if (removeRequestRevealSub) removeRequestRevealSub()
   resetCaptureState()
   if (brushHideTimer) clearTimeout(brushHideTimer)
   if (tooltipTimer) clearTimeout(tooltipTimer)

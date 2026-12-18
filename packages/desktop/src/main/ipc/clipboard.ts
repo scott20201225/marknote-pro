@@ -231,6 +231,10 @@ export const registerClipboardIpcHandlers = (): void => {
     captureManager.showCaptureWindow(captureId)
   })
 
+  ipcMain.on('mt::capture-reveal-ready', (_event, captureId?: number) => {
+    captureManager.revealCaptureWindow(captureId)
+  })
+
   ipcMain.on('mt::capture-text-mode', (_event, active: boolean) => {
     captureManager.setTextEditingMode(active)
   })

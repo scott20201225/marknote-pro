@@ -15,7 +15,7 @@ import {
 } from 'electron'
 import log from 'electron-log'
 import type { ScreenCaptureDisplayInfo } from '@shared/types/clipboard'
-import { isOsx } from '../config'
+import { isOsx, isWindows } from '../config'
 
 const execAsync = util.promisify(exec)
 
@@ -27,20 +27,30 @@ export class CaptureWindowManager {
   private _isNativeMode = false
   private _wasEditorActive = false
   private _fallbackTimer: NodeJS.Timeout | null = null
+  private _revealTimer: NodeJS.Timeout | null = null
   private _hasPromptedSystemPermission = false
   private _captureSeq = 0
   private _activeCaptureId = 0
+  private _captureStartAt = 0
   private _isRendererReady = false
 
-  private _bgraToRgba(bgra: Buffer): Uint8Array {
-    const out = new Uint8Array(bgra.length)
-    for (let i = 0; i < bgra.length; i += 4) {
-      out[i] = bgra[i + 2]!
-      out[i + 1] = bgra[i + 1]!
-      out[i + 2] = bgra[i]!
-      out[i + 3] = bgra[i + 3]!
+  private _bgraToRgbaInPlace(bgra: Buffer): Uint8Array {
+    // NativeImage.toBitmap() returns a fresh Buffer in BGRA byte order.
+    // On little-endian systems (Windows/Linux/macOS), swap B and R in-place via Uint32Array.
+    if (bgra.byteOffset % 4 === 0 && bgra.byteLength % 4 === 0) {
+      const u32 = new Uint32Array(bgra.buffer, bgra.byteOffset, bgra.byteLength >>> 2)
+      for (let i = 0; i < u32.length; i++) {
+        const p = u32[i]!
+        u32[i] = (p & 0xff00ff00) | ((p & 0x00ff0000) >>> 16) | ((p & 0x000000ff) << 16)
+      }
+      return bgra
     }
-    return out
+    for (let i = 0; i < bgra.length; i += 4) {
+      const b = bgra[i]!
+      bgra[i] = bgra[i + 2]!
+      bgra[i + 2] = b
+    }
+    return bgra
   }
 
   private _buildCaptureUrl(winId: number): string {
@@ -83,12 +93,14 @@ export class CaptureWindowManager {
       transparent: false, // 实体不透明全屏窗口，杜绝任何透底与 DWM 混合导致的重影/双任务栏
       backgroundColor: '#000000',
       hasShadow: false,
+      opacity: isWindows ? 0 : 1,
       show: false,
       webPreferences: {
         preload: path.join(__dirname, '../preload/index.js'),
         sandbox: true,
         contextIsolation: true,
-        nodeIntegration: false
+        nodeIntegration: false,
+        backgroundThrottling: false
       }
     })
 
@@ -138,6 +150,10 @@ export class CaptureWindowManager {
       clearTimeout(this._fallbackTimer)
       this._fallbackTimer = null
     }
+    if (this._revealTimer) {
+      clearTimeout(this._revealTimer)
+      this._revealTimer = null
+    }
     this._currentPayload = null
     this._isCapturing = false
     this._isRendererReady = false
@@ -162,6 +178,7 @@ export class CaptureWindowManager {
   }
 
   public async startCapture(isNativeMode: boolean = false): Promise<void> {
+    this._captureStartAt = Date.now()
     log.info(`[CaptureWindowManager] startCapture called! (isNativeMode=${isNativeMode})`)
     this._isClosing = false
     this._isCapturing = true
@@ -178,6 +195,10 @@ export class CaptureWindowManager {
     if (this._fallbackTimer) {
       clearTimeout(this._fallbackTimer)
       this._fallbackTimer = null
+    }
+    if (this._revealTimer) {
+      clearTimeout(this._revealTimer)
+      this._revealTimer = null
     }
 
     if (this._win && !this._win.isDestroyed() && isOsx) {
@@ -235,6 +256,7 @@ export class CaptureWindowManager {
 
       if (!dataUrl && !bitmap) {
         try {
+          const tSourcesStart = Date.now()
           const reqW = Math.max(1, Math.round(bounds.width * scaleFactor))
           const reqH = Math.max(1, Math.round(bounds.height * scaleFactor))
           const sources = await desktopCapturer.getSources({
@@ -244,6 +266,7 @@ export class CaptureWindowManager {
               height: reqH
             }
           })
+          const tSourcesDone = Date.now()
 
           const dispIdStr = String(currentDisplay.id)
           let targetSource = sources.find(
@@ -270,12 +293,15 @@ export class CaptureWindowManager {
               bitmap = {
                 width: imgSize.width,
                 height: imgSize.height,
-                rgba: this._bgraToRgba(rawBgra)
+                rgba: this._bgraToRgbaInPlace(rawBgra)
               }
             } else {
               dataUrl = targetSource.thumbnail.toDataURL()
             }
           }
+          log.info(
+            `[CaptureWindowManager] desktopCapturer timing: getSources=${tSourcesDone - tSourcesStart}ms, bitmap=${Date.now() - tSourcesDone}ms`
+          )
         } catch (dcErr) {
           log.warn('[CaptureWindowManager] desktopCapturer getSources error:', dcErr)
         }
@@ -329,15 +355,26 @@ export class CaptureWindowManager {
         this._win = this._createCaptureWindow(bounds)
       } else {
         try {
+          if (isWindows) {
+            this._win.setOpacity(0)
+          }
           if (this._win.isVisible()) {
             this._win.hide()
           }
-          this._win.setBounds({
-            x: bounds.x,
-            y: bounds.y,
-            width: bounds.width,
-            height: bounds.height
-          })
+          const curBounds = this._win.getBounds()
+          if (
+            curBounds.x !== bounds.x ||
+            curBounds.y !== bounds.y ||
+            curBounds.width !== bounds.width ||
+            curBounds.height !== bounds.height
+          ) {
+            this._win.setBounds({
+              x: bounds.x,
+              y: bounds.y,
+              width: bounds.width,
+              height: bounds.height
+            })
+          }
         } catch {}
       }
 
@@ -370,11 +407,10 @@ export class CaptureWindowManager {
         if (!this._win || this._win.isDestroyed() || this._activeCaptureId !== captureId) return
         this._win.webContents.send('mt::capture-data-ready', payload)
 
-        // Safety fallback: only show after 2.5s if renderer signal fails,
-        // preventing premature blank display that causes visual flicker.
+        // Short safety fallback in case renderer signal fails (avoid 2.5s stalls on Windows/Linux).
         this._fallbackTimer = setTimeout(() => {
           this.showCaptureWindow(captureId)
-        }, 2500)
+        }, 350)
       }
 
       if (this._isRendererReady && !this._win.webContents.isLoadingMainFrame()) {
@@ -397,6 +433,7 @@ export class CaptureWindowManager {
   }
 
   public showCaptureWindow(captureId?: number): void {
+    const resolvedCaptureId = typeof captureId === 'number' ? captureId : this._activeCaptureId
     if (typeof captureId === 'number' && captureId !== this._activeCaptureId) {
       return
     }
@@ -404,20 +441,30 @@ export class CaptureWindowManager {
       clearTimeout(this._fallbackTimer)
       this._fallbackTimer = null
     }
-    if (!this._win || this._win.isDestroyed() || !this._isCapturing || this._win.isVisible()) return
+    if (!this._win || this._win.isDestroyed() || !this._isCapturing) return
 
     // Apply bounds and window levels onto target display
     try {
       if (this._currentPayload?.bounds) {
-        this._win.setBounds({
-          x: this._currentPayload.bounds.x,
-          y: this._currentPayload.bounds.y,
-          width: this._currentPayload.bounds.width,
-          height: this._currentPayload.bounds.height
-        })
+        const curBounds = this._win.getBounds()
+        const target = this._currentPayload.bounds
+        if (
+          curBounds.x !== target.x ||
+          curBounds.y !== target.y ||
+          curBounds.width !== target.width ||
+          curBounds.height !== target.height
+        ) {
+          this._win.setBounds({
+            x: target.x,
+            y: target.y,
+            width: target.width,
+            height: target.height
+          })
+        }
       }
 
       if (isOsx) {
+        if (this._win.isVisible()) return
         // macOS: Use 'status' (level 25) with relativeLevel 1 (level 26) to cover Menu Bar (24) and Dock (20),
         // while strictly staying BELOW IME candidate pop-up windows (level 101) so candidates are visible!
         this._win.setAlwaysOnTop(true, 'status', 1)
@@ -430,17 +477,57 @@ export class CaptureWindowManager {
         this._win.showInactive()
         this._win.focus()
         this._win.webContents?.focus()
+      } else if (isWindows) {
+        if (!this._win.isVisible()) {
+          // Keep opacity=0 while activating the HWND so Chromium compositor commits a live frame
+          // immediately (~16-32ms) without stalling hidden rAF or flashing a black frame.
+          this._win.setOpacity(0)
+          this._win.setAlwaysOnTop(true, 'screen-saver')
+          this._win.setVisibleOnAllWorkspaces(true)
+          this._win.showInactive()
+        }
+        if (this._revealTimer) {
+          clearTimeout(this._revealTimer)
+          this._revealTimer = null
+        }
+        this._win.webContents.send('mt::capture-request-reveal', resolvedCaptureId)
+        this._revealTimer = setTimeout(() => {
+          this.revealCaptureWindow(resolvedCaptureId)
+        }, 60)
       } else {
-        // Windows / Linux:
-        // Position window onto target display exact bounds and place above Taskbar with 'screen-saver'
-        this._win.setAlwaysOnTop(true, 'screen-saver')
-        this._win.setVisibleOnAllWorkspaces(true)
-        this._win.show()
+        // Linux:
+        if (!this._win.isVisible()) {
+          this._win.setAlwaysOnTop(true, 'screen-saver')
+          this._win.setVisibleOnAllWorkspaces(true)
+          this._win.show()
+        }
         this._win.focus()
         this._win.webContents?.focus()
+        log.info(`[CaptureWindowManager] shown(${resolvedCaptureId}) at +${Date.now() - this._captureStartAt}ms`)
       }
     } catch (e) {
       log.warn('[CaptureWindowManager] setAlwaysOnTop error:', e)
+    }
+  }
+
+  public revealCaptureWindow(captureId?: number): void {
+    if (typeof captureId === 'number' && captureId !== this._activeCaptureId) {
+      return
+    }
+    if (this._revealTimer) {
+      clearTimeout(this._revealTimer)
+      this._revealTimer = null
+    }
+    if (!this._win || this._win.isDestroyed() || !this._isCapturing) return
+    try {
+      if (isWindows) {
+        this._win.setOpacity(1)
+      }
+      this._win.focus()
+      this._win.webContents?.focus()
+      log.info(`[CaptureWindowManager] revealed(${this._activeCaptureId}) at +${Date.now() - this._captureStartAt}ms`)
+    } catch (e) {
+      log.warn('[CaptureWindowManager] revealCaptureWindow error:', e)
     }
   }
 
@@ -497,6 +584,10 @@ export class CaptureWindowManager {
         clearTimeout(this._fallbackTimer)
         this._fallbackTimer = null
       }
+      if (this._revealTimer) {
+        clearTimeout(this._revealTimer)
+        this._revealTimer = null
+      }
 
       try {
         globalShortcut.unregister('Escape')
@@ -514,6 +605,11 @@ export class CaptureWindowManager {
           this._win = null
         } else {
           // Keep non-macOS capture window prewarmed and hidden for instant zero-lag re-entry
+          if (isWindows) {
+            try {
+              this._win.setOpacity(0)
+            } catch {}
+          }
           try {
             this._win.setAlwaysOnTop(false)
           } catch {}
