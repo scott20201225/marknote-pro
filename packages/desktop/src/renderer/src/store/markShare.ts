@@ -1,6 +1,5 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
-import { ElMessage } from 'element-plus'
 import type {
   MarkShareConfigState,
   MarkShareConflictPreview,
@@ -88,16 +87,6 @@ export const useMarkShareStore = defineStore('markShare', () => {
     })
     ipc.on('mt::mark-share:force-hide-radar', () => {
       hideDragRadarNow()
-    })
-    ipc.on('mt::mark-share:session-ended', (_event, payload: unknown) => {
-      const rec = payload as MarkShareOffer | null
-      if (rec?.direction === 'receive' && rec.state === 'completed' && rec.saveDir) {
-        const msg = t('markShare.hudCompletedReceiveWithDir', { label: rec.rootLabel, dir: rec.saveDir })
-        showNotice('success', msg)
-        if (rec.payloadKind === 'kdbx-stream') {
-          ElMessage.success({ message: msg, duration: 6000 })
-        }
-      }
     })
 
     try {
