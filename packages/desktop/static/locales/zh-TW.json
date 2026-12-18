@@ -1205,7 +1205,12 @@
     "shareConfirmCopyTitle": "請確認是否已複製提取金鑰？",
     "shareConfirmCopyDesc": "提取金鑰必須傳送給對方才能提取金鑰檔案！此金鑰不會在本地任何地方儲存，傳送完成後視窗將關閉；如未複製請返回上一步點擊複製。",
     "shareConfirmStatusCopied": "✓ 已偵測到複製操作，請記得將提取金鑰傳送給對方。",
-    "shareConfirmStatusUncopied": "⚠ 尚未點擊複製按鈕！提取金鑰需傳給對方才能提取金鑰檔案，請先點擊「返回上一步」複製。"
+    "shareConfirmStatusUncopied": "⚠ 尚未點擊複製按鈕！提取金鑰需傳給對方才能提取金鑰檔案，請先點擊「返回上一步」複製。",
+    "shareTitleLabel": "分享名稱（預設檔名）",
+    "shareTitlePlaceholder": "預設取首個金鑰名稱，可手動修改",
+    "shareTitleHint": "多條金鑰預設取第 1 條名稱；儲存時自動過濾不可用於檔名的符號",
+    "incomingFileNameLabel": "儲存檔名（可修改）",
+    "incomingFileNamePlaceholder": "輸入儲存檔名（自動過濾非法字元，同名時依下方策略處理）"
   },
   "dialog": {
     "cancel": "取消",

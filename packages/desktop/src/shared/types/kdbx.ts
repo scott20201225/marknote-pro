@@ -97,6 +97,7 @@ export interface KdbxShareViaMarkShareRequest {
   pathname: string
   entryIds: string[]
   extractionCode?: string
+  shareName?: string
   peerKeys: string[]
 }
 

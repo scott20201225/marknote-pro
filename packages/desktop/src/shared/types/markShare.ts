@@ -127,6 +127,7 @@ export interface MarkShareAcceptRequest {
   workspaceRoot?: string
   pathMode?: MarkSharePathMode
   conflictStrategy?: MarkShareConflictStrategy
+  customFileName?: string
 }
 
 export interface MarkShareConflictPreviewRequest {
@@ -134,6 +135,7 @@ export interface MarkShareConflictPreviewRequest {
   saveDir?: string
   workspaceRoot?: string
   pathMode?: MarkSharePathMode
+  customFileName?: string
 }
 
 export interface MarkShareConflictPreview {

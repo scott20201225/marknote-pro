@@ -1170,7 +1170,12 @@
     "shareConfirmCopyTitle": "抽出コードをコピーしましたか？",
     "shareConfirmCopyDesc": "受信者が受け取った .kdbxe ファイルをロック解除するには、この抽出コードを必ず共有する必要があります！ローカルには一切保存されません。",
     "shareConfirmStatusCopied": "✓ コピーを確認しました。送信できます。",
-    "shareConfirmStatusUncopied": "⚠ まだコピーボタンが押されていません！前の画面に戻ってコピーしてください。"
+    "shareConfirmStatusUncopied": "⚠ まだコピーボタンが押されていません！前の画面に戻ってコピーしてください。",
+    "shareTitleLabel": "共有名（保存ファイル名）",
+    "shareTitlePlaceholder": "先頭の鍵名を使用（変更可）",
+    "shareTitleHint": "複数選択時は最初の鍵名を使用し、使用不可文字は自動除去されます",
+    "incomingFileNameLabel": "保存ファイル名（変更可）",
+    "incomingFileNamePlaceholder": "ファイル名を入力（不正文字は自動除去）"
   },
   "dialog": {
     "cancel": "キャンセル",

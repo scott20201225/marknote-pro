@@ -1398,7 +1398,12 @@
     "shareConfirmCopyTitle": "请确认是否已复制提取密钥？",
     "shareConfirmCopyDesc": "提取密钥必须发送给对方才能提取密钥文件！该提取密钥不会在本地任何地方保存，发送完成后窗口将关闭；如未复制请返回上一步点击复制。",
     "shareConfirmStatusCopied": "✓ 已检测到复制操作，请记得将提取密钥发送给对方。",
-    "shareConfirmStatusUncopied": "⚠ 尚未点击复制按钮！提取密钥需发给对方才能提取密钥文件，请先点击「返回上一步」复制。"
+    "shareConfirmStatusUncopied": "⚠ 尚未点击复制按钮！提取密钥需发给对方才能提取密钥文件，请先点击「返回上一步」复制。",
+    "shareTitleLabel": "分享名称（默认文件名）",
+    "shareTitlePlaceholder": "默认取首个密钥名称，可手动修改",
+    "shareTitleHint": "多条密钥默认取第 1 条名称；保存时自动过滤不能用于文件名的符号",
+    "incomingFileNameLabel": "保存文件名（可修改）",
+    "incomingFileNamePlaceholder": "输入保存文件名（自动过滤非法字符，同名时按下方策略处理）"
   },
   "dialog": {
     "cancel": "取消",

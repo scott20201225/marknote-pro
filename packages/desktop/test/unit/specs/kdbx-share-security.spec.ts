@@ -211,7 +211,7 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     await registeredHandlers.get('mt::kdbx::create')!(fakeEvent, srcVaultPath, validMasterPwd)
     const srcCreatedEntry = await registeredHandlers.get('mt::kdbx::create-entry')!(fakeEvent, srcVaultPath, {
       groupId: (await registeredHandlers.get('mt::kdbx::snapshot')!(fakeEvent, srcVaultPath)).groups[0].id,
-      title: 'Prod DB',
+      title: 'Prod/DB:test?',
       username: 'dbadmin',
       fields: [{ key: 'Password', value: 'DbPass!999', protected: true }],
       attachments: {
@@ -229,6 +229,8 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     })
     const sentOffer = sentOffers[0]!
     expect(sentOffer.payloadKind).toBe('kdbx-stream')
+    expect(sentOffer.rootLabel).toBe('Prod/DB:test?')
+    expect(sentOffer.items[0]?.name).toBe('Prod_DB_test_.kdbxe')
     expect(sentOffer.sourcePaths).toBeUndefined()
     expect(sentOffer.sasCode).toBeUndefined()
 
@@ -236,17 +238,34 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     const filesBeforeAccept = await fsPromises.readdir(tempDir)
     expect(filesBeforeAccept.some((f) => f.endsWith('.kdbxe') || f.endsWith('.part'))).toBe(false)
 
-    // Receiver accepts without SAS code; with workspaceRoot it defaults to GROUP_Dump/AREA_Kdbxes
+    // Pre-create same-name file inside expectedKdbxesDir so duplicate conflict resolution can be verified
+    await fsPromises.mkdir(expectedKdbxesDir, { recursive: true })
+    await fsPromises.writeFile(path.join(expectedKdbxesDir, 'Prod_DB_test_.kdbxe'), Buffer.from('existing'))
+
+    // Conflict preview detects collision with default sanitized name, and clears when receiver customizes filename
     const incomingOfferId = await incomingOfferIdPromise
+    const conflictDefault = manager.previewIncomingConflicts(incomingOfferId, expectedKdbxesDir, tempDir, 'preserve')
+    expect(conflictDefault.conflictCount).toBe(1)
+    const conflictCustom = manager.previewIncomingConflicts(
+      incomingOfferId,
+      expectedKdbxesDir,
+      tempDir,
+      'preserve',
+      'Custom:Key/Name?'
+    )
+    expect(conflictCustom.conflictCount).toBe(0)
+
+    // Accepting with default sanitized name + rename conflict strategy auto-renames without overwriting existing
     await manager.acceptIncomingOffer({
       offerId: incomingOfferId,
-      workspaceRoot: tempDir
+      workspaceRoot: tempDir,
+      conflictStrategy: 'rename'
     })
 
     await endedPromise
 
     expect(path.dirname(savedKdbxePath)).toBe(expectedKdbxesDir)
-    expect(savedKdbxePath.endsWith('-keys.kdbxe')).toBe(true)
+    expect(path.basename(savedKdbxePath)).toBe('Prod_DB_test_ (1).kdbxe')
     const rawSavedBytes = await fsPromises.readFile(savedKdbxePath)
     expect(rawSavedBytes.includes(Buffer.from('DbPass!999'))).toBe(false)
 
@@ -273,12 +292,12 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
       targetVaultPath
     })
     expect(imported.importedCount).toBe(1)
-    expect(imported.snapshot.entries.some((e: any) => e.title === 'Prod DB')).toBe(true)
+    expect(imported.snapshot.entries.some((e: any) => e.title === 'Prod/DB:test?')).toBe(true)
 
     const detail = await registeredHandlers.get('mt::kdbx::entry')!(
       fakeEvent,
       targetVaultPath,
-      imported.snapshot.entries.find((e: any) => e.title === 'Prod DB').id
+      imported.snapshot.entries.find((e: any) => e.title === 'Prod/DB:test?').id
     )
     expect(detail.attachments.some((a: any) => a.name === 'key.pem')).toBe(true)
     expect(sentMessages.some((m) => m.channel === 'mt::kdbx::vault-updated')).toBe(true)

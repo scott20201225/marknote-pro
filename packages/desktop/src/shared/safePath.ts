@@ -41,3 +41,31 @@ export function normalizeSafeRelativePosix(rawPath: string): string {
 export function isSafeFileId(fileId: unknown): fileId is string {
   return typeof fileId === 'string' && SAFE_FILE_ID_RE.test(fileId)
 }
+
+const FORBIDDEN_FILENAME_CHARS_RE = /[\\/:*?"<>|\x00-\x1f\x7f]/g
+const WINDOWS_RESERVED_NAME_RE = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i
+
+/**
+ * Sanitize a user- or entry-supplied name into a cross-platform safe `.kdbxe` filename stem.
+ */
+export function sanitizeKdbxeFileStem(raw: string, fallback = 'keys'): string {
+  const safeFallback =
+    String(fallback || 'keys')
+      .replace(/\.kdbxe$/i, '')
+      .replace(FORBIDDEN_FILENAME_CHARS_RE, '_')
+      .trim() || 'keys'
+  const stripped = String(raw || '')
+    .replace(/\.kdbxe$/i, '')
+    .replace(FORBIDDEN_FILENAME_CHARS_RE, '_')
+    .replace(/\s+/g, ' ')
+    .trim()
+    .replace(/^[.\s]+|[.\s]+$/g, '')
+  let stem = stripped.slice(0, 100).trim().replace(/^[.\s]+|[.\s]+$/g, '')
+  if (!stem || stem === '.' || stem === '..') {
+    return safeFallback
+  }
+  if (WINDOWS_RESERVED_NAME_RE.test(stem)) {
+    stem = `${stem}_key`
+  }
+  return stem
+}

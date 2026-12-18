@@ -212,7 +212,13 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
   ipcMain.handle(
     'mt::mark-share:preview-conflicts',
     async (_event, req: MarkShareConflictPreviewRequest) => {
-      return manager.previewIncomingConflicts(req.offerId, req.saveDir, req.workspaceRoot, req.pathMode)
+      return manager.previewIncomingConflicts(
+        req.offerId,
+        req.saveDir,
+        req.workspaceRoot,
+        req.pathMode,
+        req.customFileName
+      )
     }
   )
 

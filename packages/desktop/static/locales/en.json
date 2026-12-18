@@ -1398,7 +1398,12 @@
     "shareConfirmCopyTitle": "Confirm you have copied the extraction key",
     "shareConfirmCopyDesc": "You must send this extraction key to the recipient so they can extract the key file! It is never stored locally and disappears once sent.",
     "shareConfirmStatusCopied": "✓ Copy detected. Remember to send the extraction key to the recipient.",
-    "shareConfirmStatusUncopied": "⚠ You haven’t clicked Copy yet! The recipient needs this extraction key to extract the key file — go back and copy it first."
+    "shareConfirmStatusUncopied": "⚠ You haven’t clicked Copy yet! The recipient needs this extraction key to extract the key file — go back and copy it first.",
+    "shareTitleLabel": "Share Name (Default Filename)",
+    "shareTitlePlaceholder": "Defaults to the first key name, editable",
+    "shareTitleHint": "Uses the first key title when multiple are selected; invalid filename symbols are filtered automatically",
+    "incomingFileNameLabel": "Save Filename (Editable)",
+    "incomingFileNamePlaceholder": "Enter filename (invalid characters stripped; same-name files follow conflict strategy)"
   },
   "dialog": {
     "cancel": "Cancel",

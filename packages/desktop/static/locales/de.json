@@ -1170,7 +1170,12 @@
     "shareConfirmCopyTitle": "Haben Sie den Extraktionscode kopiert?",
     "shareConfirmCopyDesc": "Sie müssen diesen Code an den Empfänger senden, damit er die erhaltene .kdbxe-Datei entsperren kann! Er wird nicht lokal gespeichert.",
     "shareConfirmStatusCopied": "✓ Kopiervorgang erkannt. Bereit zum Senden.",
-    "shareConfirmStatusUncopied": "⚠ Sie haben noch nicht auf Kopieren geklickt! Bitte gehen Sie zurück und kopieren Sie ihn."
+    "shareConfirmStatusUncopied": "⚠ Sie haben noch nicht auf Kopieren geklickt! Bitte gehen Sie zurück und kopieren Sie ihn.",
+    "shareTitleLabel": "Freigabename (Dateiname)",
+    "shareTitlePlaceholder": "Standardmäßig erster Schlüsselname",
+    "shareTitleHint": "Bei Mehrfachauswahl wird der erste Schlüsselname verwendet; ungültige Zeichen werden gefiltert",
+    "incomingFileNameLabel": "Dateiname (bearbeitbar)",
+    "incomingFileNamePlaceholder": "Dateinamen eingeben"
   },
   "dialog": {
     "cancel": "Abbrechen",

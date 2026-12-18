@@ -1170,7 +1170,12 @@
     "shareConfirmCopyTitle": "추출 코드를 복사하셨나요?",
     "shareConfirmCopyDesc": "수신자가 받은 .kdbxe 키 파일의 잠금을 해제하려면 반드시 이 추출 코드를 전달해야 합니다! 로컬에는 저장되지 않습니다.",
     "shareConfirmStatusCopied": "✓ 복사가 확인되었습니다. 전송할 수 있습니다.",
-    "shareConfirmStatusUncopied": "⚠ 아직 복사 버튼을 누르지 않았습니다! 이전 단계로 돌아가 복사한 뒤 전송하세요."
+    "shareConfirmStatusUncopied": "⚠ 아직 복사 버튼을 누르지 않았습니다! 이전 단계로 돌아가 복사한 뒤 전송하세요.",
+    "shareTitleLabel": "공유 이름 (파일명)",
+    "shareTitlePlaceholder": "첫 번째 키 이름이 기본값 (수정 가능)",
+    "shareTitleHint": "여러 항목 선택 시 첫 번째 키 이름을 사용하며 사용할 수 없는 기호는 자동 제거됩니다",
+    "incomingFileNameLabel": "저장 파일명 (수정 가능)",
+    "incomingFileNamePlaceholder": "파일명 입력 (잘못된 문자 자동 제거)"
   },
   "dialog": {
     "cancel": "취소",

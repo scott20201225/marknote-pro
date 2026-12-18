@@ -21,6 +21,7 @@ import type {
 import type { MarkShareOffer } from '../../shared/types/markShare'
 import { isKdbxPasswordValid } from '../../shared/kdbxPassword'
 import { getMarkShareManager } from '../markShare/markShareManager'
+import { sanitizeKdbxeFileStem } from '../../shared/safePath'
 import {
   KDBXE_EXTENSION,
   KDBX_PASSWORD_ERROR,
@@ -922,17 +923,20 @@ export const registerKdbxHandlers = (): void => {
 
     const manager = getMarkShareManager()
 
-    const baseStem =
-      path
-        .basename(req.pathname, KDBX_EXTENSION)
-        .replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_') || 'vault'
+    const firstId = req.entryIds?.[0]
+    const firstEntry = (firstId ? entries.find((e) => getId(e.uuid) === firstId) : undefined) || entries[0]
+    const firstTitle = firstEntry ? getFieldValue(firstEntry, 'Title').trim() : ''
+    const vaultStem = path.basename(req.pathname, KDBX_EXTENSION)
+    const rawTitle = (req.shareName || '').trim() || firstTitle || vaultStem || 'keys'
+    const safeStem = sanitizeKdbxeFileStem(rawTitle, sanitizeKdbxeFileStem(vaultStem, 'keys'))
+    const label = entries.length > 1 ? `${rawTitle} (${entries.length})` : rawTitle
 
     const offers: MarkShareOffer[] = []
     try {
       for (const peerKey of peerKeys) {
         const offer = await manager.sendMemoryStreamToDevice(peerKey, {
-          label: `${baseStem} (${entries.length})`,
-          streamName: `${baseStem}-keys${KDBXE_EXTENSION}`,
+          label,
+          streamName: `${safeStem}${KDBXE_EXTENSION}`,
           buffer: encryptedBuffer
         })
         offers.push(offer)

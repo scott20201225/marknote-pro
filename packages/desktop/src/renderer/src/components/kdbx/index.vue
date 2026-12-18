@@ -280,6 +280,21 @@
         <div class="kdbx-share-summary">{{ t('kdbx.shareSelectedCount', { count: shareEntryIds.length }) }}</div>
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
+            <label>{{ t('kdbx.shareTitleLabel') }}</label>
+            <span class="kdbx-share-rule">{{ sanitizedShareFileName }}</span>
+          </div>
+          <el-input
+            v-model="shareTitle"
+            type="text"
+            maxlength="100"
+            clearable
+            :placeholder="t('kdbx.shareTitlePlaceholder')"
+            autocomplete="off"
+          />
+          <div class="kdbx-share-rule">{{ t('kdbx.shareTitleHint') }}</div>
+        </div>
+        <div class="kdbx-share-field">
+          <div class="kdbx-share-label-row">
             <label>{{ t('kdbx.extractionCode') }}</label>
             <span v-if="shareCodeCopied" class="kdbx-share-copied-badge">✓ {{ t('kdbx.shareCodeCopiedTag') }}</span>
           </div>
@@ -371,6 +386,7 @@ import { useTerminalStore } from '@/store/terminal'
 import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxEntrySummary, KdbxField, KdbxGroupSummary, KdbxVaultSnapshot } from '@shared/types/kdbx'
 import type { ITerminalConnectionConfig, TerminalProtocolType } from '@shared/types/terminal'
 import { isKdbxPasswordValid, KDBX_PASSWORD_PATTERN } from '@shared/kdbxPassword'
+import { sanitizeKdbxeFileStem } from '@shared/safePath'
 import { generateTotp, isTotpField, isTotpKey, isTotpValue, parseOtpUri } from '@shared/totp'
 import type { TotpGenerationResult } from '@shared/totp'
 import QrScanDialog from './qrScanDialog.vue'
@@ -419,6 +435,7 @@ const expandedGroups = ref(new Set<string>()); const allItemsExpanded = ref(true
 const shareDialogVisible = ref(false)
 const shareDialogStep = ref<1 | 2>(1)
 const shareEntryIds = ref<string[]>([])
+const shareTitle = ref('')
 const shareSelectedPeerKeys = ref<string[]>([])
 const shareExtractionCode = ref('')
 const shareCodeCopied = ref(false)
@@ -966,6 +983,10 @@ const generateShareExtractionCode = (): void => {
   }
   shareExtractionCode.value = chars.join('')
 }
+const sanitizedShareFileName = computed(() => {
+  const stem = sanitizeKdbxeFileStem(shareTitle.value, vaultDisplayName.value || 'keys')
+  return `${stem}.kdbxe`
+})
 const shareSelectedDeviceNames = computed(() => {
   const keySet = new Set(shareSelectedPeerKeys.value)
   return markShareStore.devices
@@ -988,6 +1009,8 @@ const goToShareConfirmStep = (): void => {
 const openShareDialog = async (entryIds: string[]): Promise<void> => {
   if (!filePath.value || entryIds.length === 0) return
   shareEntryIds.value = [...new Set(entryIds)]
+  const firstEntry = vault.value?.entries.find((e) => e.id === shareEntryIds.value[0])
+  shareTitle.value = (firstEntry?.title || '').trim() || vaultDisplayName.value || 'keys'
   shareSelectedPeerKeys.value = []
   shareDialogStep.value = 1
   shareCodeCopied.value = false
@@ -1020,6 +1043,7 @@ const submitShareViaMarkShare = async (): Promise<void> => {
       pathname: filePath.value,
       entryIds: [...shareEntryIds.value],
       extractionCode: shareExtractionCode.value,
+      shareName: shareTitle.value.trim() || undefined,
       peerKeys: [...shareSelectedPeerKeys.value]
     })
     shareDialogVisible.value = false

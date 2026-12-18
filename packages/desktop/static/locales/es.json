@@ -1170,7 +1170,12 @@
     "shareConfirmCopyTitle": "¿Confirmas que has copiado el código de extracción?",
     "shareConfirmCopyDesc": "¡Debes enviar este código al destinatario para que pueda desbloquear el archivo .kdbxe! No se guarda localmente.",
     "shareConfirmStatusCopied": "✓ Copia detectada. Listo para enviar.",
-    "shareConfirmStatusUncopied": "⚠ ¡Aún no has hecho clic en Copiar! Vuelve atrás para copiarlo antes de enviar."
+    "shareConfirmStatusUncopied": "⚠ ¡Aún no has hecho clic en Copiar! Vuelve atrás para copiarlo antes de enviar.",
+    "shareTitleLabel": "Nombre al compartir",
+    "shareTitlePlaceholder": "Por defecto el primer nombre de clave",
+    "shareTitleHint": "Si hay varias, usa el primer nombre; los símbolos no válidos se filtran automáticamente",
+    "incomingFileNameLabel": "Nombre del archivo (editable)",
+    "incomingFileNamePlaceholder": "Introduce el nombre del archivo"
   },
   "dialog": {
     "cancel": "Cancelar",

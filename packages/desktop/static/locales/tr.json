@@ -1170,7 +1170,12 @@
     "shareConfirmCopyTitle": "Çıkarma kodunu kopyaladığınızı onaylıyor musunuz?",
     "shareConfirmCopyDesc": "Alıcının gelen .kdbxe anahtar dosyasının kilidini açabilmesi için bu çıkarma kodunu ona mutlaka göndermelisiniz! Yerel olarak kaydedilmez.",
     "shareConfirmStatusCopied": "✓ Kopyalama algılandı. Göndermeye hazır.",
-    "shareConfirmStatusUncopied": "⚠ Henüz Kopyala’ya tıklamadınız! Göndermeden önce geri dönüp kopyalayın."
+    "shareConfirmStatusUncopied": "⚠ Henüz Kopyala’ya tıklamadınız! Göndermeden önce geri dönüp kopyalayın.",
+    "shareTitleLabel": "Paylaşım Adı (Dosya Adı)",
+    "shareTitlePlaceholder": "Varsayılan olarak ilk anahtar adı",
+    "shareTitleHint": "Birden fazla seçildiğinde ilk ad kullanılır; geçersiz karakterler otomatik temizlenir",
+    "incomingFileNameLabel": "Kaydedilecek Dosya Adı",
+    "incomingFileNamePlaceholder": "Dosya adını girin"
   },
   "dialog": {
     "cancel": "İptal",

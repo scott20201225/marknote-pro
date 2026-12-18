@@ -214,13 +214,15 @@ export const useMarkShareStore = defineStore('markShare', () => {
     offerId: string,
     saveDir?: string,
     workspaceRoot?: string,
-    pathMode: MarkSharePathMode = 'preserve'
+    pathMode: MarkSharePathMode = 'preserve',
+    customFileName?: string
   ): Promise<MarkShareConflictPreview> {
     return (await window.electron.ipcRenderer.invoke('mt::mark-share:preview-conflicts', {
       offerId: String(offerId),
       saveDir: saveDir ? String(saveDir) : undefined,
       workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,
-      pathMode
+      pathMode,
+      customFileName: customFileName ? String(customFileName) : undefined
     })) as MarkShareConflictPreview
   }
 
@@ -231,7 +233,8 @@ export const useMarkShareStore = defineStore('markShare', () => {
     workspaceRoot?: string,
     conflictStrategy: MarkShareConflictStrategy = 'rename',
     pathMode: MarkSharePathMode = 'preserve',
-    sasCode?: string
+    sasCode?: string,
+    customFileName?: string
   ): Promise<void> {
     await window.electron.ipcRenderer.invoke('mt::mark-share:accept', {
       offerId: String(offerId),
@@ -240,7 +243,8 @@ export const useMarkShareStore = defineStore('markShare', () => {
       setAsDefaultSaveDir: Boolean(setAsDefaultSaveDir),
       workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,
       pathMode,
-      conflictStrategy
+      conflictStrategy,
+      customFileName: customFileName ? String(customFileName) : undefined
     })
   }
 

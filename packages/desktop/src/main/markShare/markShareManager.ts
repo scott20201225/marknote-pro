@@ -20,7 +20,7 @@ import type {
   MarkShareSessionState
 } from '../../shared/types/markShare'
 import { buildTransferPlan } from '../utils/transferConflictResolver'
-import { isSafeFileId } from '../../shared/safePath'
+import { isSafeFileId, sanitizeKdbxeFileStem } from '../../shared/safePath'
 import {
   MARKSHARE_CHUNK_BYTES,
   MARKSHARE_CONFIRM_TTL_MS,
@@ -785,7 +785,9 @@ export class MarkShareManager extends EventEmitter {
     }
     const fileId = crypto.randomUUID().replace(/-/g, '')
     const streamCopy = Buffer.from(options.buffer)
-    const cleanName = options.streamName.replace(/[^a-zA-Z0-9._\-\u4e00-\u9fa5]/g, '_') || 'kdbx-stream'
+    const isKdbxe = options.streamName.toLowerCase().endsWith('.kdbxe')
+    const safeStem = sanitizeKdbxeFileStem(options.streamName, 'keys')
+    const cleanName = isKdbxe ? `${safeStem}.kdbxe` : safeStem
     const memoryBufferById = new Map<string, Buffer>([[fileId, streamCopy]])
 
     try {
@@ -1020,11 +1022,34 @@ export class MarkShareManager extends EventEmitter {
   /**
    * Receiver: preview filename collisions and planned folder layout before accepting.
    */
+  private resolvePlanItemsForOffer(
+    session: ReceiverOfferSession,
+    customFileName?: string
+  ): MarkShareManifestItem[] {
+    if (session.offer.payloadKind === 'kdbx-stream' && session.offer.items.length === 1) {
+      const item = session.offer.items[0]!
+      const defaultStem = sanitizeKdbxeFileStem(item.name || session.offer.rootLabel, 'keys')
+      const finalStem = customFileName?.trim()
+        ? sanitizeKdbxeFileStem(customFileName.trim(), defaultStem)
+        : defaultStem
+      const finalName = `${finalStem}.kdbxe`
+      return [
+        {
+          ...item,
+          name: finalName,
+          relativePath: finalName
+        }
+      ]
+    }
+    return session.offer.items
+  }
+
   public previewIncomingConflicts(
     offerId: string,
     saveDir?: string,
     workspaceRoot?: string,
-    pathMode: 'preserve' | 'flatten' = 'preserve'
+    pathMode: 'preserve' | 'flatten' = 'preserve',
+    customFileName?: string
   ): MarkShareConflictPreview {
     const session = this.incomingSessions.get(offerId)
     const chosenDir = saveDir?.trim()
@@ -1039,13 +1064,14 @@ export class MarkShareManager extends EventEmitter {
       }
     }
 
+    const effectiveItems = this.resolvePlanItemsForOffer(session, customFileName)
     const plan = buildTransferPlan({
       receiverAppType: this.appType,
       senderAppType: session.offer.peerDevice.appType,
       chosenDir,
       workspaceRoot,
       pathMode,
-      items: session.offer.items.map((item) => ({
+      items: effectiveItems.map((item) => ({
         id: item.fileId,
         relativePath: item.relativePath,
         name: item.name,
@@ -1093,13 +1119,14 @@ export class MarkShareManager extends EventEmitter {
     // Clear 60s confirmation limit — once accepted, transfer has NO overall time cap!
     this.clearConfirmTimer(session)
 
+    const effectiveItems = this.resolvePlanItemsForOffer(session, request.customFileName)
     const plan = buildTransferPlan({
       receiverAppType: this.appType,
       senderAppType: session.offer.peerDevice.appType,
       chosenDir,
       workspaceRoot: request.workspaceRoot,
       pathMode: request.pathMode || 'preserve',
-      items: session.offer.items.map((item) => ({
+      items: effectiveItems.map((item) => ({
         id: item.fileId,
         relativePath: item.relativePath,
         name: item.name,

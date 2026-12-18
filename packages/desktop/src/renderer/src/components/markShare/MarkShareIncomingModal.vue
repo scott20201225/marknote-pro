@@ -67,6 +67,22 @@
 
       <!-- Save Location (always shown; KDBXE key shares default to Dump/Kdbxes or GROUP_Dump/AREA_Kdbxes) -->
       <div class="ms-save-section">
+        <div v-if="isMemoryStream" class="ms-filename-section">
+          <div class="ms-save-label">
+            {{ t('kdbx.incomingFileNameLabel') }}
+          </div>
+          <el-input
+            v-model="customFileStem"
+            size="small"
+            maxlength="100"
+            :placeholder="t('kdbx.incomingFileNamePlaceholder')"
+          >
+            <template #append>.kdbxe</template>
+          </el-input>
+          <div v-if="effectiveCustomFileName" class="ms-save-current-path" :title="effectiveCustomFileName">
+            {{ effectiveCustomFileName }}
+          </div>
+        </div>
         <div class="ms-save-label">
           {{ t('lanShare.saveLocationLabel') }}
           <span v-if="targetHintText" class="ms-save-hint">
@@ -173,6 +189,7 @@ import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
 import { useProjectStore } from '@/store/project'
+import { sanitizeKdbxeFileStem } from '@shared/safePath'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
 import type {
@@ -199,6 +216,7 @@ const projectStore = useProjectStore()
 
 const offer = computed(() => markShareStore.currentIncomingOffer)
 const chosenDir = ref('')
+const customFileStem = ref('')
 const userChangedSavePath = ref(false)
 const pathMode = ref<MarkSharePathMode>('preserve')
 const busy = ref(false)
@@ -208,6 +226,12 @@ const conflictStrategy = ref<MarkShareConflictStrategy>('rename')
 const conflictPreview = ref<MarkShareConflictPreview | null>(null)
 
 const isMemoryStream = computed(() => offer.value?.payloadKind === 'kdbx-stream')
+const effectiveCustomFileName = computed(() => {
+  if (!isMemoryStream.value || !offer.value) return undefined
+  const fallbackRaw = offer.value.items?.[0]?.name || offer.value.rootLabel || 'keys'
+  const stem = sanitizeKdbxeFileStem(customFileStem.value, sanitizeKdbxeFileStem(fallbackRaw, 'keys'))
+  return `${stem}.kdbxe`
+})
 
 let tickTimer: ReturnType<typeof setInterval> | null = null
 
@@ -480,7 +504,8 @@ const refreshConflictPreview = async (): Promise<void> => {
       offer.value.offerId,
       chosenDir.value,
       projectStore.projectTree?.pathname || undefined,
-      pathMode.value
+      pathMode.value,
+      effectiveCustomFileName.value
     )
   } catch {
     conflictPreview.value = null
@@ -512,12 +537,17 @@ watch(
       pathMode.value = 'preserve'
       conflictStrategy.value = 'rename'
       conflictPreview.value = null
+      customFileStem.value =
+        next.payloadKind === 'kdbx-stream'
+          ? sanitizeKdbxeFileStem(next.items?.[0]?.name || next.rootLabel || 'keys', 'keys')
+          : ''
       initTargetSavePath()
       startTick()
       void refreshConflictPreview()
     } else {
       bus.emit('host-overlay:hide', 'markshare-incoming-modal')
       sasCodeInput.value = ''
+      customFileStem.value = ''
       conflictPreview.value = null
       stopTick()
     }
@@ -531,7 +561,7 @@ watch(pathMode, () => {
   }
 })
 
-watch([chosenDir, pathMode], () => {
+watch([chosenDir, pathMode, customFileStem], () => {
   void refreshConflictPreview()
 })
 
@@ -574,7 +604,9 @@ const handleAccept = async (): Promise<void> => {
       false,
       projectStore.projectTree?.pathname || undefined,
       conflictStrategy.value,
-      pathMode.value
+      pathMode.value,
+      undefined,
+      effectiveCustomFileName.value
     )
   } catch (err) {
     markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
@@ -720,6 +752,13 @@ const handleReject = async (): Promise<void> => {
   background: rgba(16, 185, 129, 0.08);
   font-size: 12px;
   line-height: 1.5;
+}
+
+.ms-filename-section {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin-bottom: 10px;
 }
 
 .ms-payload-box {
