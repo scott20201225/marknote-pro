@@ -2358,7 +2358,7 @@ body:has(.code-file-open) .mu-float-wrapper {
   z-index: 11;
 }
 
-:global(body.frosted-opaque) .image-viewer {
+body.frosted-opaque .image-viewer {
   backdrop-filter: none;
   -webkit-backdrop-filter: none;
 }

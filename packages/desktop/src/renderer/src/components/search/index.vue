@@ -477,11 +477,6 @@ const noop = () => {}
   z-index: 1000;
 }
 
-:global(body.frosted-opaque) .search-bar {
-  background: var(--floatBgColor);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 .search-bar .left-arrow {
   width: 20px;
   flex-shrink: 0;
@@ -615,5 +610,13 @@ const noop = () => {}
   color: var(--editorColor);
   padding: 0 8px;
   background: transparent;
+}
+</style>
+
+<style>
+body.frosted-opaque .search-bar {
+  background: var(--floatBgColor);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 </style>

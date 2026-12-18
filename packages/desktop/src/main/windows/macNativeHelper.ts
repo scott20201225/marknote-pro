@@ -81,16 +81,10 @@ export class MacNativeHelper {
             ? data.darkModeTheme || 'dark'
             : data.lightModeTheme || 'light'
           : data.theme || (nativeTheme.shouldUseDarkColors ? 'dark' : 'light')
-        const frostedGlass =
-          typeof data.frostedGlass === 'boolean'
-            ? data.frostedGlass
-            : typeof data.editorFrostedGlass === 'boolean'
-              ? data.editorFrostedGlass
-              : false
         return {
           theme: resolvedTheme,
           lang: data.language || 'zh-CN',
-          frostedGlass
+          frostedGlass: false
         }
       }
     } catch (e) {
@@ -111,7 +105,7 @@ export class MacNativeHelper {
         action: 'theme',
         theme: theme || current.theme,
         lang: lang || current.lang,
-        frostedGlass: typeof frostedGlass === 'boolean' ? frostedGlass : current.frostedGlass
+        frostedGlass: false
       })
       this._proc.stdin.write(cmd + '\n')
       return true

@@ -380,11 +380,6 @@ onBeforeUnmount(() => {
   z-index: 10000;
 }
 
-:global(body.frosted-opaque) .search-wrapper {
-  background: var(--floatBgColor);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 .input-wrapper {
   display: block;
   width: 100%;
@@ -500,5 +495,13 @@ ul.commands li span.shortcut > kbd {
 }
 .command-palette .el-dialog__body {
   display: none !important;
+}
+</style>
+
+<style>
+body.frosted-opaque .search-wrapper {
+  background: var(--floatBgColor);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 </style>

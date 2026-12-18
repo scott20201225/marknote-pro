@@ -448,7 +448,7 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
     expect(devices[0]!.deviceName).toBe('PeerNew')
   })
 
-  it('M-09: resolveEmbeddedViewBackgroundColor keeps solid backing when frostedGlass is disabled', () => {
+  it('M-09: resolveEmbeddedViewBackgroundColor keeps solid backing on all platforms even if frostedGlass is passed true', () => {
     expect(
       resolveEmbeddedViewBackgroundColor({
         frostedGlass: false,
@@ -464,7 +464,7 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
         theme: 'dark',
         isDark: true
       })
-    ).toBe(process.platform === 'darwin' ? '#00000000' : '#282828')
+    ).toBe('#282828')
   })
 
   it('M-10: resolveKdbxImportTarget checks disk .kdbxe file existence and detects deleted files', async () => {

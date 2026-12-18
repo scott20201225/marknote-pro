@@ -142,24 +142,16 @@ class EditorWindow extends BaseWindow {
     const {
       titleBarStyle,
       theme,
-      frostedGlass,
       sourceCodeModeEnabled,
       spellcheckerEnabled,
       spellcheckerLanguage
     } = preferences.getAll()
 
-    // Enable native or custom/frameless window and titlebar
+    // Enable native or custom/frameless window and titlebar (opaque backing on all platforms)
     if (isOsx) {
-      const useFrosted = frostedGlass === true
       winOptions.trafficLightPosition = { x: 14, y: 13 }
-      if (useFrosted) {
-        winOptions.vibrancy = 'under-window'
-        winOptions.visualEffectState = 'active'
-        winOptions.backgroundColor = '#00000000'
-      } else {
-        winOptions.vibrancy = undefined
-        winOptions.backgroundColor = this._getPreferredBackgroundColor(theme as string | undefined)
-      }
+      winOptions.vibrancy = undefined
+      winOptions.backgroundColor = this._getPreferredBackgroundColor(theme as string | undefined)
     } else {
       winOptions.titleBarStyle = 'default'
       if (isWindows || titleBarStyle === 'native') {

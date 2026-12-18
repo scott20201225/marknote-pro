@@ -123,9 +123,9 @@ export const toOpaqueHexColor = (color: unknown, fallback = LIGHT_FALLBACK_BACKG
 }
 
 /**
- * Resolve the native `WebContentsView` backing color. Only macOS frosted-glass
- * mode needs a transparent `#00000000` surface; opaque modes must use a solid
- * color so Chromium's compositor clears every frame cleanly without trailing.
+ * Resolve the native `WebContentsView` backing color. Frosted-glass transparency
+ * is disabled on all platforms so Chromium's compositor always clears every frame
+ * cleanly against an opaque backing without trailing or ghosting.
  */
 export const resolveEmbeddedViewBackgroundColor = (options: {
   frostedGlass?: boolean
@@ -133,9 +133,6 @@ export const resolveEmbeddedViewBackgroundColor = (options: {
   theme?: string
   isDark?: boolean
 }): string => {
-  if (process.platform === 'darwin' && options.frostedGlass === true) {
-    return '#00000000'
-  }
   const fallback =
     typeof options.theme === 'string' && options.theme
       ? getThemeBackgroundColor(options.theme)

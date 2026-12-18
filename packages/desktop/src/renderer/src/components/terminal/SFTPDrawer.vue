@@ -844,11 +844,6 @@ watch(
   z-index: 10;
 }
 
-:global(body.frosted-opaque) .sftp-drawer-container {
-  background: var(--sideBarBgColor, #1e1e1e);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
-}
 
 .sftp-header {
   display: flex;
@@ -1067,5 +1062,13 @@ watch(
   justify-content: space-between;
   width: 140px;
   font-size: 12px;
+}
+</style>
+
+<style>
+body.frosted-opaque .sftp-drawer-container {
+  background: var(--sideBarBgColor, #1e1e1e);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 </style>

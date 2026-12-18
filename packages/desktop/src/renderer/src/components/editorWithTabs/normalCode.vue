@@ -438,7 +438,7 @@ onBeforeUnmount(() => {
   background-color: color-mix(in srgb, var(--sideBarBgColor) 28%, transparent) !important;
 }
 
-:global(body.frosted-opaque) .normal-code-editor .CodeMirror-gutters {
+body.frosted-opaque .normal-code-editor .CodeMirror-gutters {
   background-color: var(--sideBarBgColor) !important;
 }
 

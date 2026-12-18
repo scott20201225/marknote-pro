@@ -116,7 +116,7 @@ interface ThemePreview {
 const themes = ref<ThemePreview[]>([])
 
 const { t } = useI18n()
-const showFrostedGlassControl = isOsx
+const showFrostedGlassControl = false
 const preferenceStore = usePreferencesStore()
 
 const { followSystemTheme, lightModeTheme, darkModeTheme, theme, customCss, frostedGlass } =

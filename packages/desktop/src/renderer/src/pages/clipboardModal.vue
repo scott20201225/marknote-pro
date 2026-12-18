@@ -697,7 +697,7 @@ const detectLanguage = (): void => {
 // Theme Support (Light / Dark)
 // =============================================================
 const isDarkTheme = ref(false)
-const isFrosted = ref(isOsx && new URLSearchParams(window.location.search).get('frosted') === '1')
+const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -1051,11 +1051,7 @@ onMounted(() => {
       if (prefs.language) {
         currentLang.value = prefs.language
       }
-      if (typeof prefs.frostedGlass === 'boolean') {
-        isFrosted.value = isOsx && prefs.frostedGlass
-      } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-        isFrosted.value = isOsx && prefs.editorFrostedGlass
-      }
+      isFrosted.value = false
     }
   })
 
@@ -1079,9 +1075,7 @@ onMounted(() => {
       if (payload.lang) {
         currentLang.value = payload.lang
       }
-      if (typeof payload.frostedGlass === 'boolean') {
-        isFrosted.value = isOsx && payload.frostedGlass
-      }
+      isFrosted.value = false
     }
     showRiskConfirm.value = false
     searchQuery.value = ''
