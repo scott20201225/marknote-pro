@@ -1,7 +1,7 @@
 import fs from 'fs'
 import fsPromises from 'fs/promises'
 import path from 'path'
-import { app, BrowserWindow, dialog, ipcMain, Notification, shell, type WebContents } from 'electron'
+import { app, BrowserWindow, clipboard, dialog, ipcMain, Notification, shell, type WebContents } from 'electron'
 import type {
   MarkShareAcceptRequest,
   MarkShareAppType,
@@ -34,6 +34,12 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
     },
     onStop: (offerId) => {
       void manager.stopTransfer(offerId).catch(() => {})
+    },
+    onCopyPassword: (offerId) => {
+      const pwd = manager.getOutgoingOfferPassword(offerId)
+      if (!pwd) return
+      clipboard.writeText(pwd)
+      hudOverlay.showNotice('success', t('markShare.copiedPassword'))
     }
   })
 
@@ -172,6 +178,13 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
     return manager.setAutoStart(Boolean(autoStart))
   })
 
+  ipcMain.handle(
+    'mt::mark-share:set-password-protected',
+    async (_event, protectedEnabled: boolean) => {
+      return manager.setPasswordProtected(Boolean(protectedEnabled))
+    }
+  )
+
   ipcMain.handle('mt::mark-share:set-default-save-dir', async (_event, dirPath: string) => {
     return manager.setDefaultSaveDir(dirPath)
   })
@@ -192,8 +205,15 @@ export const registerMarkShareHandlers = (appType: MarkShareAppType = 'marknotep
   })
 
   ipcMain.handle('mt::mark-share:send', async (_event, req: MarkShareSendRequest) => {
-    return manager.sendToDevice(req.targetPeerKey, req.paths)
+    return manager.sendToDevice(req.targetPeerKey || req.targetPeerKeys?.[0] || '', req.paths)
   })
+
+  ipcMain.handle(
+    'mt::mark-share:send-batch',
+    async (_event, req: { targetPeerKeys: string[]; paths: string[] }) => {
+      return manager.sendToDevices(req.targetPeerKeys, req.paths)
+    }
+  )
 
   ipcMain.handle('mt::mark-share:cancel', async (_event, offerId: string) => {
     await manager.cancelOutgoingOffer(offerId)

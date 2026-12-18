@@ -10,10 +10,10 @@
     class="markshare-incoming-dialog"
   >
     <div v-if="offer" class="ms-in-body">
-      <!-- Countdown banner (60s confirmation window) -->
+      <!-- Countdown banner (60s open or 120s password-protected confirmation window) -->
       <div class="ms-countdown-bar-wrap">
         <div class="ms-countdown-text">
-          <span>{{ t('markShare.confirmCountdownLabel') }}</span>
+          <span>{{ t('markShare.confirmCountdownSecLabel', { sec: totalConfirmSec }) }}</span>
           <span class="ms-countdown-sec">{{ remainingSec }}s</span>
         </div>
         <div class="ms-progress-track">
@@ -37,7 +37,25 @@
         </div>
       </div>
 
-      <!-- Transfer uses end-to-end X25519 + AES-256-GCM encryption automatically without a confirmation code -->
+      <!-- Transfer uses end-to-end X25519 + AES-256-GCM encryption; optional sender password confirmation -->
+      <div v-if="offer.requirePassword" class="ms-sas-input-box">
+        <div class="ms-sas-input-header">
+          <span class="ms-sas-label">🔐 {{ t('markShare.transferPasswordLabel') }}</span>
+          <span class="ms-sas-hint">{{ t('markShare.transferPasswordHint') }}</span>
+        </div>
+        <el-input
+          v-model="sharePasswordInput"
+          type="password"
+          show-password
+          clearable
+          size="small"
+          class="ms-password-input"
+          :placeholder="t('markShare.transferPasswordPlaceholder')"
+          autocomplete="off"
+          @keydown.enter.prevent="handleAccept"
+        />
+        <div v-if="passwordError" class="ms-filename-error">{{ passwordError }}</div>
+      </div>
 
       <!-- Files / Folder Summary -->
       <div class="ms-payload-box">
@@ -175,7 +193,7 @@
         </el-button>
         <el-button
           type="primary"
-          :disabled="!chosenDir || (isMemoryStream && (!customFileStem.trim() || customFileNameInvalid))"
+          :disabled="!chosenDir || (offer?.requirePassword && !sharePasswordInput.trim()) || (isMemoryStream && (!customFileStem.trim() || customFileNameInvalid))"
           :loading="busy"
           @click="handleAccept"
         >
@@ -224,6 +242,8 @@ const userChangedSavePath = ref(false)
 const pathMode = ref<MarkSharePathMode>('preserve')
 const busy = ref(false)
 const sasCodeInput = ref('')
+const sharePasswordInput = ref('')
+const passwordError = ref('')
 const nowTick = ref(Date.now())
 const conflictStrategy = ref<MarkShareConflictStrategy>('rename')
 const conflictPreview = ref<MarkShareConflictPreview | null>(null)
@@ -540,6 +560,8 @@ watch(
       bus.emit('host-overlay:show', 'markshare-incoming-modal')
       userChangedSavePath.value = false
       sasCodeInput.value = ''
+      sharePasswordInput.value = ''
+      passwordError.value = ''
       pathMode.value = 'preserve'
       conflictStrategy.value = 'rename'
       conflictPreview.value = null
@@ -553,6 +575,8 @@ watch(
     } else {
       bus.emit('host-overlay:hide', 'markshare-incoming-modal')
       sasCodeInput.value = ''
+      sharePasswordInput.value = ''
+      passwordError.value = ''
       customFileStem.value = ''
       conflictPreview.value = null
       stopTick()
@@ -565,6 +589,10 @@ watch(pathMode, () => {
   if (!userChangedSavePath.value) {
     initTargetSavePath()
   }
+})
+
+watch(sharePasswordInput, () => {
+  passwordError.value = ''
 })
 
 watch([chosenDir, pathMode, customFileStem], () => {
@@ -580,7 +608,14 @@ const remainingSec = computed(() => {
   return Math.max(0, Math.ceil((offer.value.expiresAt - nowTick.value) / 1000))
 })
 
-const progressPercent = computed(() => Math.min(100, Math.max(0, (remainingSec.value / 60) * 100)))
+const totalConfirmSec = computed(() => {
+  const ttlMs = offer.value?.confirmTtlMs || 60_000
+  return Math.max(1, Math.round(ttlMs / 1000))
+})
+
+const progressPercent = computed(() =>
+  Math.min(100, Math.max(0, (remainingSec.value / totalConfirmSec.value) * 100))
+)
 
 const previewItems = computed(() => (offer.value?.items || []).slice(0, 6))
 
@@ -604,11 +639,13 @@ const handleAccept = async (): Promise<void> => {
   if (
     !offer.value ||
     !chosenDir.value ||
+    (offer.value.requirePassword && !sharePasswordInput.value.trim()) ||
     (isMemoryStream.value && (!customFileStem.value.trim() || customFileNameInvalid.value))
   ) {
     return
   }
   busy.value = true
+  passwordError.value = ''
   try {
     await markShareStore.acceptOffer(
       offer.value.offerId,
@@ -618,10 +655,15 @@ const handleAccept = async (): Promise<void> => {
       conflictStrategy.value,
       pathMode.value,
       undefined,
-      effectiveCustomFileName.value
+      effectiveCustomFileName.value,
+      offer.value.requirePassword ? sharePasswordInput.value.trim() : undefined
     )
   } catch (err) {
-    markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
+    const msg = err instanceof Error ? err.message : String(err)
+    if (offer.value?.requirePassword) {
+      passwordError.value = msg
+    }
+    markShareStore.showNotice('error', msg)
   } finally {
     busy.value = false
   }

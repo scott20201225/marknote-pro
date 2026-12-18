@@ -4,6 +4,7 @@ import { normalizeSafeRelativeSegments } from '../../shared/safePath'
 
 export const MARKSHARE_PROTOCOL_VERSION = '1.0'
 export const MARKSHARE_CONFIRM_TTL_MS = 60_000
+export const MARKSHARE_PROTECTED_CONFIRM_TTL_MS = 120_000
 export const MARKSHARE_CHUNK_BYTES = 256 * 1024
 
 export interface EncryptedEnvelope {
@@ -162,6 +163,48 @@ export function decryptBinaryFrame(
 
 export function computeAuthMac(key: Buffer, context: string): string {
   return crypto.createHmac('sha256', key).update(context).digest('hex')
+}
+
+const STRONG_UPPER = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+const STRONG_LOWER = 'abcdefghijklmnopqrstuvwxyz'
+const STRONG_DIGITS = '0123456789'
+const STRONG_SPECIAL = '!@#$%^&*()_+-=[]{}|;:,.<>?~'
+const STRONG_ALL = STRONG_UPPER + STRONG_LOWER + STRONG_DIGITS + STRONG_SPECIAL
+
+/**
+ * Generates a cryptographically random strong extraction password guaranteed to contain
+ * uppercase, lowercase, digit, and special characters (default 16 characters).
+ */
+export function generateStrongMarkSharePassword(length = 16): string {
+  const safeLen = Math.max(8, Math.min(32, Math.floor(length)))
+  const pick = (pool: string): string => pool[crypto.randomInt(0, pool.length)]!
+  const chars = [pick(STRONG_UPPER), pick(STRONG_LOWER), pick(STRONG_DIGITS), pick(STRONG_SPECIAL)]
+  while (chars.length < safeLen) {
+    chars.push(pick(STRONG_ALL))
+  }
+  for (let i = chars.length - 1; i > 0; i--) {
+    const j = crypto.randomInt(0, i + 1)
+    ;[chars[i], chars[j]] = [chars[j]!, chars[i]!]
+  }
+  return chars.join('')
+}
+
+export function computeSharePasswordProof(
+  sessionKey: Buffer,
+  handshakeId: string,
+  offerId: string,
+  password: string
+): string {
+  return computeAuthMac(sessionKey, `pass-proof:${handshakeId}:${offerId}:${password}`)
+}
+
+export function computeShareAcceptProof(
+  sessionKey: Buffer,
+  handshakeId: string,
+  offerId: string,
+  password: string
+): string {
+  return computeAuthMac(sessionKey, `accept-proof:${handshakeId}:${offerId}:${password}`)
 }
 
 export function safeEqualHex(a: string, b: string): boolean {

@@ -100,6 +100,18 @@
           @change="(val: string | number | boolean) => markShareStore.setAutoStart(Boolean(val))"
         />
       </div>
+
+      <div class="ms-switch-row">
+        <div class="ms-switch-text">
+          <div class="ms-switch-label">{{ t('markShare.passwordProtectSwitch') }}</div>
+          <div class="ms-switch-desc">{{ t('markShare.passwordProtectDesc') }}</div>
+        </div>
+        <el-switch
+          :model-value="markShareStore.config.passwordProtected"
+          size="small"
+          @change="(val: string | number | boolean) => markShareStore.setPasswordProtected(Boolean(val))"
+        />
+      </div>
     </div>
 
     <!-- Non-destructive warning for pre-existing unrecognized folders in MarkNotePro workspace -->
@@ -578,7 +590,12 @@ const onDeviceDrop = async (peerKey: string, e: DragEvent): Promise<void> => {
   if (paths.length === 0) return
   try {
     await markShareStore.sendToDevice(peerKey, paths)
-    markShareStore.showNotice('info', t('markShare.offerSentToast'))
+    markShareStore.showNotice(
+      'info',
+      t('markShare.offerSentToastWithSec', {
+        sec: markShareStore.config.passwordProtected ? 120 : 60
+      })
+    )
   } catch (err) {
     markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
   }

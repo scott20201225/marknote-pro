@@ -20,6 +20,9 @@ const syncHudMeta = (): void => {
     labels: {
       waitingConfirmSec: t('markShare.waitingConfirmSec', { sec: '__SEC__' }).replace('__SEC__', '{sec}'),
       sasCode: t('markShare.sasCode'),
+      sharePasswordLabel: t('markShare.transferPasswordShortLabel'),
+      copyPassword: t('markShare.copyPassword'),
+      copiedPassword: t('markShare.copiedPassword'),
       cancelSend: t('markShare.cancelSend'),
       stopTransfer: t('markShare.stopTransfer')
     }

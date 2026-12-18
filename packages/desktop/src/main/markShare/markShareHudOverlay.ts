@@ -9,6 +9,9 @@ export interface MarkShareHudMeta {
   labels?: {
     waitingConfirmSec?: string
     sasCode?: string
+    sharePasswordLabel?: string
+    copyPassword?: string
+    copiedPassword?: string
     cancelSend?: string
     stopTransfer?: string
   }
@@ -24,6 +27,7 @@ interface ActiveNoticeItem {
 interface TransferHudHandlers {
   onCancel: (offerId: string) => void
   onStop: (offerId: string) => void
+  onCopyPassword?: (offerId: string) => void
 }
 
 const hudWindows = new Set<BrowserWindow>()
@@ -62,6 +66,8 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
     gap: 8px;
     padding: 8px 12px 12px;
     width: 100%;
+    max-height: 100%;
+    overflow-y: auto;
   }
   .card {
     width: 100%;
@@ -156,6 +162,66 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
   .stop-btn:hover {
     background: rgba(239, 68, 68, 0.28);
   }
+  .pass-row {
+    margin-top: 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border-radius: 6px;
+    background: rgba(56, 189, 248, 0.12);
+    border: 1px solid rgba(56, 189, 248, 0.3);
+  }
+  body.light .pass-row {
+    background: rgba(14, 165, 233, 0.08);
+    border-color: rgba(14, 165, 233, 0.28);
+  }
+  .pass-label {
+    font-size: 10px;
+    opacity: 0.8;
+    flex-shrink: 0;
+  }
+  .pass-code {
+    flex: 1;
+    min-width: 0;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #7dd3fc;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    user-select: text;
+  }
+  body.light .pass-code {
+    color: #0369a1;
+  }
+  .copy-pass-btn {
+    border: none;
+    border-radius: 4px;
+    padding: 2px 7px;
+    font-size: 10px;
+    font-weight: 600;
+    cursor: pointer;
+    flex-shrink: 0;
+    background: rgba(56, 189, 248, 0.22);
+    color: #bae6fd;
+  }
+  body.light .copy-pass-btn {
+    background: rgba(14, 165, 233, 0.16);
+    color: #0284c7;
+  }
+  .copy-pass-btn:hover {
+    background: rgba(56, 189, 248, 0.35);
+  }
+  .copy-pass-btn.copied {
+    background: rgba(16, 185, 129, 0.22);
+    color: #34d399;
+  }
+  body.light .copy-pass-btn.copied {
+    background: rgba(16, 185, 129, 0.16);
+    color: #059669;
+  }
 </style>
 </head>
 <body>
@@ -167,11 +233,15 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
     labels: {
       waitingConfirmSec: 'Waiting {sec}s',
       sasCode: 'Security Code',
+      sharePasswordLabel: 'Password',
+      copyPassword: 'Copy Password',
+      copiedPassword: 'Copied',
       cancelSend: 'Cancel',
       stopTransfer: 'Stop'
     }
   };
   let tickTimer = null;
+  let copiedUntilByOfferId = {};
 
   function osSvg(osType) {
     if (osType === 'darwin') {
@@ -233,7 +303,8 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
       const pct = getPercent(item);
       const arrow = item.direction === 'send' ? '→' : '←';
       const statusText = isPending ? formatTemplate(labels.waitingConfirmSec, sec) : (pct + '%');
-      const barWidth = isPending ? Math.min(100, (sec / 60) * 100) : pct;
+      const totalSec = Math.max(1, Math.round((item.confirmTtlMs || 60000) / 1000));
+      const barWidth = isPending ? Math.min(100, (sec / totalSec) * 100) : pct;
       const bottomLeft = isPending
         ? ''
         : (formatSize(item.transferredBytes) + ' / ' + formatSize(item.totalBytes));
@@ -242,6 +313,15 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
       const peerName = item.peerDevice && item.peerDevice.deviceName ? item.peerDevice.deviceName : '';
       const osType = item.peerDevice && item.peerDevice.osType ? item.peerDevice.osType : 'linux';
       const fileTitle = item.currentFileName || item.rootLabel || '';
+      const isCopied = copiedUntilByOfferId[item.offerId] && copiedUntilByOfferId[item.offerId] > Date.now();
+      const copyBtnLabel = isCopied ? (labels.copiedPassword || 'Copied') : (labels.copyPassword || 'Copy Password');
+      const passRowHtml = (isPending && item.direction === 'send' && item.sharePassword)
+        ? '<div class="pass-row">' +
+            '<span class="pass-label">' + esc(labels.sharePasswordLabel || 'Password') + '</span>' +
+            '<code class="pass-code" title="' + esc(item.sharePassword) + '">' + esc(item.sharePassword) + '</code>' +
+            '<button type="button" class="copy-pass-btn' + (isCopied ? ' copied' : '') + '" data-action="copy-password" data-offer-id="' + esc(item.offerId) + '">' + esc(copyBtnLabel) + '</button>' +
+          '</div>'
+        : '';
 
       return (
         '<div class="card">' +
@@ -253,6 +333,7 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
             '<span class="status ' + esc(item.state) + '">' + esc(statusText) + '</span>' +
           '</div>' +
           '<div class="name">' + esc(fileTitle) + '</div>' +
+          passRowHtml +
           '<div class="track"><div class="fill ' + esc(item.state) + '" style="width:' + barWidth + '%"></div></div>' +
           '<div class="bottom">' +
             '<span class="bytes">' + bottomLeft + '</span>' +
@@ -277,6 +358,12 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
     const actionType = btn.getAttribute('data-action');
     const offerId = btn.getAttribute('data-offer-id');
     if (!actionType || !offerId) return;
+    if (actionType === 'copy-password') {
+      copiedUntilByOfferId[offerId] = Date.now() + 1800;
+      render();
+      window.location.href = 'markshare-hud://copy-password/' + encodeURIComponent(offerId);
+      return;
+    }
     if (actionType !== 'cancel' && actionType !== 'stop') return;
     window.location.href = 'markshare-hud://' + actionType + '/' + encodeURIComponent(offerId);
   });
@@ -405,6 +492,9 @@ export class MarkShareHudOverlay {
     return {
       waitingConfirmSec: t('markShare.waitingConfirmSec', { sec: '__SEC__' }).replace('__SEC__', '{sec}'),
       sasCode: t('markShare.sasCode'),
+      sharePasswordLabel: t('markShare.transferPasswordShortLabel'),
+      copyPassword: t('markShare.copyPassword'),
+      copiedPassword: t('markShare.copiedPassword'),
       cancelSend: t('markShare.cancelSend'),
       stopTransfer: t('markShare.stopTransfer')
     }
@@ -449,6 +539,9 @@ export class MarkShareHudOverlay {
       this.labels = {
         waitingConfirmSec: meta.labels.waitingConfirmSec || this.labels.waitingConfirmSec,
         sasCode: meta.labels.sasCode || this.labels.sasCode,
+        sharePasswordLabel: meta.labels.sharePasswordLabel || this.labels.sharePasswordLabel,
+        copyPassword: meta.labels.copyPassword || this.labels.copyPassword,
+        copiedPassword: meta.labels.copiedPassword || this.labels.copiedPassword,
         cancelSend: meta.labels.cancelSend || this.labels.cancelSend,
         stopTransfer: meta.labels.stopTransfer || this.labels.stopTransfer
       }
@@ -647,10 +740,10 @@ export class MarkShareHudOverlay {
     const isFs = this.isDarwinFullScreen(owner)
     const win = new BrowserWindow({
       parent: isFs ? undefined : owner,
-      width: 314,
-      height: 128,
-      minWidth: 220,
-      maxWidth: 314,
+      width: 344,
+      height: 144,
+      minWidth: 240,
+      maxWidth: 344,
       type: isOsx ? 'panel' : undefined,
       transparent: true,
       frame: false,
@@ -703,6 +796,8 @@ export class MarkShareHudOverlay {
         this.handlers.onCancel(offerId)
       } else if (action === 'stop') {
         this.handlers.onStop(offerId)
+      } else if (action === 'copy-password') {
+        this.handlers.onCopyPassword?.(offerId)
       }
     })
 
@@ -820,8 +915,14 @@ export class MarkShareHudOverlay {
   private syncTransferBounds(owner: BrowserWindow, win: BrowserWindow): void {
     const rect = owner.getContentBounds()
     const count = Math.max(1, this.activeTransfers.length)
-    const width = Math.min(314, Math.max(220, rect.width - 20))
-    const height = Math.min(Math.max(120, rect.height - 80), count * 104 + Math.max(0, count - 1) * 8 + 20)
+    const width = Math.min(344, Math.max(240, rect.width - 20))
+    const cardsHeight = this.activeTransfers.reduce(
+      (sum, item) =>
+        sum + (item.state === 'pending' && item.direction === 'send' && item.sharePassword ? 140 : 104),
+      0
+    )
+    const totalContentHeight = Math.max(104, cardsHeight) + Math.max(0, count - 1) * 8 + 20
+    const height = Math.min(Math.max(140, rect.height - 80), totalContentHeight)
     const x = Math.round(rect.x + rect.width - width - 8)
     const y = Math.round(rect.y + rect.height - height - 8)
     win.setMinimumSize(width, height)

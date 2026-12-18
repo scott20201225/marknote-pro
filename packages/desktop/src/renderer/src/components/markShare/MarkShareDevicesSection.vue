@@ -126,7 +126,12 @@ const onDeviceDrop = async (instanceId: string, e: DragEvent): Promise<void> => 
   if (paths.length === 0) return
   try {
     await markShareStore.sendToDevice(instanceId, paths)
-    markShareStore.showNotice('info', t('markShare.offerSentToast'))
+    markShareStore.showNotice(
+      'info',
+      t('markShare.offerSentToastWithSec', {
+        sec: markShareStore.config.passwordProtected ? 120 : 60
+      })
+    )
   } catch (err) {
     markShareStore.showNotice('error', err instanceof Error ? err.message : String(err))
   }

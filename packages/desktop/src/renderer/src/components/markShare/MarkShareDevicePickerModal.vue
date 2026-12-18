@@ -143,7 +143,12 @@ const handleConfirm = async (): Promise<void> => {
   sending.value = true
   try {
     await markShareStore.sendToDevices(selectedIds.value, markShareStore.pickerPaths)
-    markShareStore.showNotice('info', t('markShare.offerSentToast'))
+    markShareStore.showNotice(
+      'info',
+      t('markShare.offerSentToastWithSec', {
+        sec: markShareStore.config.passwordProtected ? 120 : 60
+      })
+    )
     markShareStore.closeDevicePicker()
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)

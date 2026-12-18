@@ -369,11 +369,16 @@ export interface IpcInvokeChannels {
   }
   'mt::mark-share:set-enabled': { args: [enabled: boolean]; ret: MarkShareConfigState }
   'mt::mark-share:set-auto-start': { args: [autoStart: boolean]; ret: MarkShareConfigState }
+  'mt::mark-share:set-password-protected': { args: [protectedEnabled: boolean]; ret: MarkShareConfigState }
   'mt::mark-share:set-default-save-dir': { args: [dirPath: string]; ret: MarkShareConfigState }
   'mt::mark-share:set-device-alias': { args: [alias: string]; ret: MarkShareConfigState }
   'mt::mark-share:set-peer-alias': { args: [peerKey: string, alias: string]; ret: MarkShareDevice[] }
   'mt::mark-share:refresh-devices': { args: []; ret: MarkShareDevice[] }
   'mt::mark-share:send': { args: [req: MarkShareSendRequest]; ret: MarkShareOffer }
+  'mt::mark-share:send-batch': {
+    args: [req: { targetPeerKeys: string[]; paths: string[] }]
+    ret: { offers: MarkShareOffer[]; failed: Array<{ peerKey: string; error: string }>; sharePassword?: string }
+  }
   'mt::mark-share:cancel': { args: [offerId: string]; ret: boolean }
   'mt::mark-share:stop': { args: [offerId: string]; ret: boolean }
   'mt::lan-share:preview-conflicts': {
@@ -599,6 +604,9 @@ export interface IpcSendChannels {
       labels?: {
         waitingConfirmSec?: string
         sasCode?: string
+        sharePasswordLabel?: string
+        copyPassword?: string
+        copiedPassword?: string
         cancelSend?: string
         stopTransfer?: string
       }

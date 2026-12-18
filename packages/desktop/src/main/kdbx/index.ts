@@ -932,14 +932,23 @@ export const registerKdbxHandlers = (): void => {
     const label = entries.length > 1 ? `${rawTitle} (${entries.length})` : rawTitle
 
     const offers: MarkShareOffer[] = []
+    const failures: string[] = []
     try {
       for (const peerKey of peerKeys) {
-        const offer = await manager.sendMemoryStreamToDevice(peerKey, {
-          label,
-          streamName: `${safeStem}${KDBXE_EXTENSION}`,
-          buffer: encryptedBuffer
-        })
-        offers.push(offer)
+        try {
+          const offer = await manager.sendMemoryStreamToDevice(peerKey, {
+            label,
+            streamName: `${safeStem}${KDBXE_EXTENSION}`,
+            buffer: encryptedBuffer,
+            sharePassword: req.extractionCode
+          })
+          offers.push(offer)
+        } catch (err) {
+          failures.push(err instanceof Error ? err.message : String(err))
+        }
+      }
+      if (offers.length === 0 && failures.length > 0) {
+        throw new Error(failures[0])
       }
       return offers
     } finally {

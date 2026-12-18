@@ -430,7 +430,12 @@ const onCircleDrop = async (instanceId: string, e: DragEvent): Promise<void> => 
 
   try {
     await markShareStore.sendToDevice(instanceId, paths)
-    markShareStore.showNotice('info', t('markShare.offerSentToast'))
+    markShareStore.showNotice(
+      'info',
+      t('markShare.offerSentToastWithSec', {
+        sec: markShareStore.config.passwordProtected ? 120 : 60
+      })
+    )
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err)
     markShareStore.showNotice('error', msg)

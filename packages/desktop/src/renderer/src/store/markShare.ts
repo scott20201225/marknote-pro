@@ -1,6 +1,7 @@
 import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import type {
+  MarkShareBatchSendResult,
   MarkShareConfigState,
   MarkShareConflictPreview,
   MarkShareConflictStrategy,
@@ -21,6 +22,7 @@ export const useMarkShareStore = defineStore('markShare', () => {
   const config = ref<MarkShareConfigState>({
     enabled: false,
     autoStart: false,
+    passwordProtected: true,
     defaultSaveDir: '',
     deviceId: '',
     peerKey: '',
@@ -148,6 +150,13 @@ export const useMarkShareStore = defineStore('markShare', () => {
     )) as MarkShareConfigState
   }
 
+  async function setPasswordProtected(protectedEnabled: boolean): Promise<void> {
+    config.value = (await window.electron.ipcRenderer.invoke(
+      'mt::mark-share:set-password-protected',
+      Boolean(protectedEnabled)
+    )) as MarkShareConfigState
+  }
+
   async function selectDefaultSaveDir(): Promise<void> {
     const dir = (await window.electron.ipcRenderer.invoke(
       'mt::mark-share:select-directory',
@@ -202,19 +211,17 @@ export const useMarkShareStore = defineStore('markShare', () => {
   }
 
   async function sendToDevices(targetPeerKeys: string[], paths: string[]): Promise<void> {
-    const plainKeys = Array.from(targetPeerKeys, (k) => String(k))
+    const plainKeys = Array.from(targetPeerKeys, (k) => String(k)).filter(Boolean)
     const plainPaths = Array.from(paths, (p) => String(p)).filter(Boolean)
-    const results = await Promise.allSettled(
-      plainKeys.map((key) => sendToDevice(key, plainPaths))
-    )
-    const failed = results.filter((r): r is PromiseRejectedResult => r.status === 'rejected')
-    if (failed.length > 0 && failed.length === results.length) {
-      throw failed[0]!.reason
-    }
-    if (failed.length > 0) {
+    const res = (await window.electron.ipcRenderer.invoke('mt::mark-share:send-batch', {
+      targetPeerKeys: plainKeys,
+      paths: plainPaths
+    })) as MarkShareBatchSendResult
+    if (res?.failed?.length > 0 && res.offers?.length > 0) {
+      const total = res.offers.length + res.failed.length
       showNotice(
         'warning',
-        t('markShare.errPartialSendFailed', { failed: failed.length, total: results.length })
+        t('markShare.errPartialSendFailed', { failed: res.failed.length, total })
       )
     }
   }
@@ -251,11 +258,13 @@ export const useMarkShareStore = defineStore('markShare', () => {
     conflictStrategy: MarkShareConflictStrategy = 'rename',
     pathMode: MarkSharePathMode = 'preserve',
     sasCode?: string,
-    customFileName?: string
+    customFileName?: string,
+    sharePassword?: string
   ): Promise<void> {
     await window.electron.ipcRenderer.invoke('mt::mark-share:accept', {
       offerId: String(offerId),
       sasCode: sasCode ? String(sasCode) : undefined,
+      sharePassword: sharePassword ? String(sharePassword) : undefined,
       saveDir: saveDir ? String(saveDir) : undefined,
       setAsDefaultSaveDir: Boolean(setAsDefaultSaveDir),
       workspaceRoot: workspaceRoot ? String(workspaceRoot) : undefined,
@@ -354,6 +363,7 @@ export const useMarkShareStore = defineStore('markShare', () => {
     refreshState,
     setEnabled,
     setAutoStart,
+    setPasswordProtected,
     setDeviceAlias,
     setPeerAlias,
     selectDefaultSaveDir,

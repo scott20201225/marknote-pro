@@ -10,6 +10,7 @@ import { app } from 'electron'
 import type {
   MarkShareAcceptRequest,
   MarkShareAppType,
+  MarkShareBatchSendResult,
   MarkShareConfigState,
   MarkShareConflictPreview,
   MarkShareDevice,
@@ -24,14 +25,18 @@ import { isSafeFileId, sanitizeKdbxeFileStem } from '../../shared/safePath'
 import {
   MARKSHARE_CHUNK_BYTES,
   MARKSHARE_CONFIRM_TTL_MS,
+  MARKSHARE_PROTECTED_CONFIRM_TTL_MS,
   MARKSHARE_PROTOCOL_VERSION,
   computeAuthMac,
+  computeShareAcceptProof,
+  computeSharePasswordProof,
   decryptBinaryFrame,
   decryptJson,
   deriveSessionSecrets,
   encryptBinaryFrame,
   encryptJson,
   generateEphemeralX25519KeyPair,
+  generateStrongMarkSharePassword,
   resolveSafeRelativePath,
   safeEqualHex,
   type EncryptedEnvelope,
@@ -71,6 +76,7 @@ const SAFE_PROTOCOL_ID_RE = /^[a-zA-Z0-9_-]{8,128}$/
 interface PersistedConfigFile {
   deviceId: string
   autoStart: boolean
+  passwordProtected: boolean
   defaultSaveDir: string
   deviceAlias: string
   peerAliases: Record<string, string>
@@ -112,6 +118,9 @@ interface ReceiverOfferSession {
   memoryChunksByFileId: Map<string, Buffer[]>
   receivedMemoryBuffer: Buffer | null
   sasFailedAttempts: number
+  requirePassword: boolean
+  expectedPasswordProof: string | null
+  passwordFailedAttempts: number
   aborted: boolean
 }
 
@@ -126,6 +135,9 @@ interface SenderOfferSession {
   filePathById: Map<string, string>
   memoryBufferById: Map<string, Buffer>
   skippedFileIds: Set<string>
+  requirePassword: boolean
+  expectedAcceptProof: string | null
+  sharePassword?: string
   aborted: boolean
 }
 
@@ -185,6 +197,9 @@ interface OfferDecryptedPayload {
   items: MarkShareManifestItem[]
   totalFiles: number
   totalBytes: number
+  requirePassword?: boolean
+  passwordProof?: string
+  confirmTtlMs?: number
 }
 
 function getCurrentOsType(): MarkShareOsType {
@@ -449,6 +464,7 @@ export class MarkShareManager extends EventEmitter {
     this.config = {
       deviceId: '',
       autoStart: false,
+      passwordProtected: true,
       defaultSaveDir: getDefaultMarkShareSaveDir(),
       deviceAlias: '',
       peerAliases: {}
@@ -507,6 +523,7 @@ export class MarkShareManager extends EventEmitter {
     return {
       enabled: this.enabled,
       autoStart: this.config.autoStart,
+      passwordProtected: this.config.passwordProtected,
       defaultSaveDir: this.config.defaultSaveDir,
       deviceId: this.deviceId,
       peerKey: this.peerKey,
@@ -585,8 +602,17 @@ export class MarkShareManager extends EventEmitter {
   private sanitizeIncomingOfferForUi(offer: MarkShareOffer): MarkShareOffer {
     return {
       ...offer,
-      sasCode: undefined
+      sasCode: undefined,
+      sharePassword: undefined
     }
+  }
+
+  public getOutgoingOfferPassword(offerId: string): string | null {
+    const session = this.outgoingSessions.get(offerId)
+    if (!session || session.offer.state !== 'pending' || !session.sharePassword) {
+      return null
+    }
+    return session.sharePassword
   }
 
   private consumeRateLimit(buckets: Map<string, number[]>, ip: string, maxRequests: number): boolean {
@@ -659,6 +685,13 @@ export class MarkShareManager extends EventEmitter {
     } else {
       this.emit('config-updated', this.getConfigState())
     }
+    return this.getConfigState()
+  }
+
+  public async setPasswordProtected(passwordProtected: boolean): Promise<MarkShareConfigState> {
+    this.config.passwordProtected = Boolean(passwordProtected)
+    await this.saveConfig()
+    this.emit('config-updated', this.getConfigState())
     return this.getConfigState()
   }
 
@@ -757,6 +790,9 @@ export class MarkShareManager extends EventEmitter {
       throw new Error(t('markShare.errSelectAtLeastOne'))
     }
     const scan = await scanPathsToManifest(rawPaths)
+    const sharePassword = this.config.passwordProtected
+      ? generateStrongMarkSharePassword(16)
+      : undefined
     return this.initiateOutgoingOffer(targetPeerKey, {
       payloadKind: 'files',
       rootLabel: scan.rootLabel,
@@ -766,8 +802,64 @@ export class MarkShareManager extends EventEmitter {
       totalBytes: scan.totalBytes,
       sourcePaths: rawPaths.map((p) => path.resolve(p)),
       filePathById: scan.filePathById,
-      memoryBufferById: new Map()
+      memoryBufferById: new Map(),
+      sharePassword
     })
+  }
+
+  /**
+   * Sender: send files/folders to multiple target devices in a single batch so all devices share one password.
+   */
+  public async sendToDevices(
+    targetPeerKeys: string[],
+    rawPaths: string[]
+  ): Promise<MarkShareBatchSendResult> {
+    const keys = [...new Set((targetPeerKeys || []).map((k) => String(k || '').trim()).filter(Boolean))]
+    if (keys.length === 0) {
+      throw new Error(t('markShare.errSelectAtLeastOne'))
+    }
+    if (!rawPaths || rawPaths.length === 0) {
+      throw new Error(t('markShare.errSelectAtLeastOne'))
+    }
+    const scan = await scanPathsToManifest(rawPaths)
+    const resolvedPaths = rawPaths.map((p) => path.resolve(p))
+    const sharePassword = this.config.passwordProtected
+      ? generateStrongMarkSharePassword(16)
+      : undefined
+
+    const offers: MarkShareOffer[] = []
+    const failed: Array<{ peerKey: string; error: string }> = []
+    const settled = await Promise.allSettled(
+      keys.map((key) =>
+        this.initiateOutgoingOffer(key, {
+          payloadKind: 'files',
+          rootLabel: scan.rootLabel,
+          rootType: scan.rootType,
+          items: scan.items,
+          totalFiles: scan.totalFiles,
+          totalBytes: scan.totalBytes,
+          sourcePaths: resolvedPaths,
+          filePathById: scan.filePathById,
+          memoryBufferById: new Map(),
+          sharePassword
+        })
+      )
+    )
+    settled.forEach((res, idx) => {
+      const peerKey = keys[idx]!
+      if (res.status === 'fulfilled') {
+        offers.push(res.value)
+      } else {
+        const msg = res.reason instanceof Error ? res.reason.message : String(res.reason)
+        failed.push({ peerKey, error: msg })
+      }
+    })
+
+    if (offers.length === 0 && failed.length > 0) {
+      throw new Error(failed[0]!.error)
+    }
+
+    return { offers, failed, sharePassword }
   }
 
   /**
@@ -775,7 +867,7 @@ export class MarkShareManager extends EventEmitter {
    */
   public async sendMemoryStreamToDevice(
     targetPeerKey: string,
-    options: { label: string; streamName: string; buffer: Buffer }
+    options: { label: string; streamName: string; buffer: Buffer; sharePassword?: string }
   ): Promise<MarkShareOffer> {
     if (!Buffer.isBuffer(options.buffer) || options.buffer.length === 0) {
       throw new Error('密钥数据流为空')
@@ -789,6 +881,9 @@ export class MarkShareManager extends EventEmitter {
     const safeStem = sanitizeKdbxeFileStem(options.streamName, 'keys')
     const cleanName = isKdbxe ? `${safeStem}.kdbxe` : safeStem
     const memoryBufferById = new Map<string, Buffer>([[fileId, streamCopy]])
+    const sharePassword = this.config.passwordProtected
+      ? (options.sharePassword || '').trim() || generateStrongMarkSharePassword(16)
+      : undefined
 
     try {
       return await this.initiateOutgoingOffer(targetPeerKey, {
@@ -807,7 +902,8 @@ export class MarkShareManager extends EventEmitter {
         totalFiles: 1,
         totalBytes: streamCopy.length,
         filePathById: new Map(),
-        memoryBufferById
+        memoryBufferById,
+        sharePassword
       })
     } catch (err) {
       streamCopy.fill(0)
@@ -827,6 +923,7 @@ export class MarkShareManager extends EventEmitter {
       sourcePaths?: string[]
       filePathById: Map<string, string>
       memoryBufferById: Map<string, Buffer>
+      sharePassword?: string
     }
   ): Promise<MarkShareOffer> {
     const peer = this.getDevices().find((d) => d.peerKey === targetPeerKey)
@@ -867,6 +964,19 @@ export class MarkShareManager extends EventEmitter {
     // Phase 2: Encrypted OFFER
     const offerId = crypto.randomUUID()
     const createdAt = Date.now()
+    const sharePassword = params.sharePassword?.trim() || undefined
+    const requirePassword = Boolean(sharePassword)
+    const confirmTtlMs = requirePassword
+      ? MARKSHARE_PROTECTED_CONFIRM_TTL_MS
+      : MARKSHARE_CONFIRM_TTL_MS
+    const passwordProof =
+      requirePassword && sharePassword
+        ? computeSharePasswordProof(sessionKey, helloRes.handshakeId, offerId, sharePassword)
+        : undefined
+    const expectedAcceptProof =
+      requirePassword && sharePassword
+        ? computeShareAcceptProof(sessionKey, helloRes.handshakeId, offerId, sharePassword)
+        : null
     const offerPayload: OfferDecryptedPayload = {
       offerId,
       payloadKind: params.payloadKind,
@@ -874,7 +984,10 @@ export class MarkShareManager extends EventEmitter {
       rootType: params.rootType,
       items: params.items,
       totalFiles: params.totalFiles,
-      totalBytes: params.totalBytes
+      totalBytes: params.totalBytes,
+      requirePassword,
+      passwordProof,
+      confirmTtlMs
     }
     const encOffer = encryptJson(sessionKey, offerPayload, `offer:${helloRes.handshakeId}`)
 
@@ -888,16 +1001,20 @@ export class MarkShareManager extends EventEmitter {
       }
     })
 
-    const offerAck = decryptJson<{ acceptedPending: boolean; expiresAt: number }>(
-      sessionKey,
-      offerAckRaw,
-      `offer-ack:${helloRes.handshakeId}:${offerId}`
-    )
+    const offerAck = decryptJson<{
+      acceptedPending: boolean
+      expiresAt: number
+      confirmTtlMs?: number
+    }>(sessionKey, offerAckRaw, `offer-ack:${helloRes.handshakeId}:${offerId}`)
 
+    const effectiveConfirmTtlMs = offerAck.confirmTtlMs || confirmTtlMs
     const offer: MarkShareOffer = {
       offerId,
       direction: 'send',
       peerDevice: peer,
+      requirePassword,
+      sharePassword,
+      confirmTtlMs: effectiveConfirmTtlMs,
       payloadKind: params.payloadKind,
       rootLabel: params.rootLabel,
       rootType: params.rootType,
@@ -906,7 +1023,7 @@ export class MarkShareManager extends EventEmitter {
       totalBytes: params.totalBytes,
       state: 'pending',
       createdAt,
-      expiresAt: offerAck.expiresAt || createdAt + MARKSHARE_CONFIRM_TTL_MS,
+      expiresAt: offerAck.expiresAt || createdAt + effectiveConfirmTtlMs,
       transferredBytes: 0,
       transferredFiles: 0,
       sourcePaths: params.sourcePaths
@@ -923,6 +1040,9 @@ export class MarkShareManager extends EventEmitter {
       filePathById: params.filePathById,
       memoryBufferById: params.memoryBufferById,
       skippedFileIds: new Set(),
+      requirePassword,
+      expectedAcceptProof,
+      sharePassword,
       aborted: false
     }
 
@@ -1089,7 +1209,8 @@ export class MarkShareManager extends EventEmitter {
   }
 
   /**
-   * Receiver: accept an incoming offer within 60s, clear confirmation limit, and prepare disk target.
+   * Receiver: accept an incoming offer within confirmation window (60s or 120s),
+   * verify transfer password if required, clear confirmation limit, and prepare disk target.
    */
   public async acceptIncomingOffer(request: MarkShareAcceptRequest): Promise<MarkShareOffer> {
     const session = this.incomingSessions.get(request.offerId)
@@ -1098,6 +1219,40 @@ export class MarkShareManager extends EventEmitter {
     }
     if (session.offer.state !== 'pending') {
       throw new Error(t('markShare.errOfferAlreadyHandled'))
+    }
+
+    let acceptedPasswordProof: string | undefined
+    if (session.requirePassword) {
+      const provided = String(request.sharePassword ?? request.sasCode ?? '').trim()
+      if (!provided) {
+        throw new Error(t('markShare.errPasswordRequired'))
+      }
+      const candidateProof = session.expectedPasswordProof
+        ? computeSharePasswordProof(
+            session.sessionKey,
+            session.handshakeId,
+            session.offer.offerId,
+            provided
+          )
+        : ''
+      if (!session.expectedPasswordProof || !safeEqualHex(candidateProof, session.expectedPasswordProof)) {
+        session.passwordFailedAttempts++
+        if (session.passwordFailedAttempts >= MAX_SAS_ATTEMPTS) {
+          session.aborted = true
+          this.clearConfirmTimer(session)
+          this.pushSseEvent(session, 'reject', { reason: 'password_lockout' })
+          await this.finalizeIncomingSession(session, 'rejected', t('markShare.errPasswordLockout'))
+          throw new Error(t('markShare.errPasswordLockout'))
+        }
+        const remaining = MAX_SAS_ATTEMPTS - session.passwordFailedAttempts
+        throw new Error(t('markShare.errPasswordMismatch', { remaining }))
+      }
+      acceptedPasswordProof = computeShareAcceptProof(
+        session.sessionKey,
+        session.handshakeId,
+        session.offer.offerId,
+        provided
+      )
     }
 
     const trimmedDir = request.saveDir?.trim()
@@ -1116,7 +1271,7 @@ export class MarkShareManager extends EventEmitter {
       await this.setDefaultSaveDir(chosenDir)
     }
 
-    // Clear 60s confirmation limit — once accepted, transfer has NO overall time cap!
+    // Clear confirmation limit — once accepted, transfer has NO overall time cap!
     this.clearConfirmTimer(session)
 
     const effectiveItems = this.resolvePlanItemsForOffer(session, request.customFileName)
@@ -1172,7 +1327,8 @@ export class MarkShareManager extends EventEmitter {
       sessionToken: token,
       saveDir: chosenDir,
       skippedFileIds: Array.from(session.skippedFileIds),
-      skipMkdir: session.skipMkdir
+      skipMkdir: session.skipMkdir,
+      passwordProof: acceptedPasswordProof
     })
     this.emit('sessions-updated', this.getActiveOffers())
 
@@ -1266,8 +1422,24 @@ export class MarkShareManager extends EventEmitter {
 
       if (eventName === 'accept') {
         if (session.offer.state !== 'pending' || session.aborted) return
-        // Accepted! Clear 60s confirmation timeout immediately -> unlimited transfer time
+        if (session.requirePassword) {
+          const remoteAcceptProof =
+            typeof payload.passwordProof === 'string' ? payload.passwordProof : ''
+          if (
+            !session.expectedAcceptProof ||
+            !safeEqualHex(remoteAcceptProof, session.expectedAcceptProof)
+          ) {
+            session.aborted = true
+            this.clearConfirmTimer(session)
+            void this.finalizeSenderSession(session, 'rejected', t('markShare.errPasswordLockout'))
+            return
+          }
+        }
+        // Accepted! Clear confirmation timeout immediately -> unlimited transfer time
         this.clearConfirmTimer(session)
+        session.offer.sharePassword = undefined
+        session.sharePassword = undefined
+        session.expectedAcceptProof = null
         session.sessionToken = String(payload.sessionToken || '')
         session.skippedFileIds = new Set(
           Array.isArray(payload.skippedFileIds)
@@ -1520,6 +1692,9 @@ export class MarkShareManager extends EventEmitter {
     }
     session.offer.state = state
     session.offer.errorMessage = errorMessage
+    session.offer.sharePassword = undefined
+    session.sharePassword = undefined
+    session.expectedAcceptProof = null
     session.sessionKey.fill(0)
     session.filePathById.clear()
     for (const buf of session.memoryBufferById.values()) {
@@ -1878,8 +2053,21 @@ export class MarkShareManager extends EventEmitter {
       return
     }
 
+    const requirePassword = Boolean(payload.requirePassword)
+    if (
+      requirePassword &&
+      (typeof payload.passwordProof !== 'string' || !/^[a-f0-9]{64}$/i.test(payload.passwordProof))
+    ) {
+      hs.sessionKey.fill(0)
+      this.sendJson(res, 400, { error: 'Invalid password proof on password-protected offer' })
+      return
+    }
+
     const createdAt = Date.now()
-    const expiresAt = createdAt + MARKSHARE_CONFIRM_TTL_MS
+    const confirmTtlMs = requirePassword
+      ? MARKSHARE_PROTECTED_CONFIRM_TTL_MS
+      : MARKSHARE_CONFIRM_TTL_MS
+    const expiresAt = createdAt + confirmTtlMs
 
     const offer: MarkShareOffer = {
       offerId: payload.offerId,
@@ -1895,6 +2083,8 @@ export class MarkShareManager extends EventEmitter {
         lastSeen: createdAt
       },
       sasCode: hs.sasCode,
+      requirePassword,
+      confirmTtlMs,
       payloadKind,
       rootLabel: payload.rootLabel,
       rootType: payload.rootType,
@@ -1927,12 +2117,15 @@ export class MarkShareManager extends EventEmitter {
       memoryChunksByFileId: new Map(),
       receivedMemoryBuffer: null,
       sasFailedAttempts: 0,
+      requirePassword,
+      expectedPasswordProof: requirePassword ? String(payload.passwordProof) : null,
+      passwordFailedAttempts: 0,
       aborted: false
     }
 
     session.confirmTimer = setTimeout(() => {
       void this.handleReceiverConfirmExpired(offer.offerId)
-    }, MARKSHARE_CONFIRM_TTL_MS)
+    }, confirmTtlMs)
     session.confirmTimer.unref?.()
 
     this.incomingSessions.set(offer.offerId, session)
@@ -1941,7 +2134,7 @@ export class MarkShareManager extends EventEmitter {
 
     const ackEnv = encryptJson(
       hs.sessionKey,
-      { acceptedPending: true, expiresAt },
+      { acceptedPending: true, expiresAt, confirmTtlMs },
       `offer-ack:${hs.handshakeId}:${offer.offerId}`
     )
     this.sendJson(res, 200, ackEnv)
@@ -2537,6 +2730,9 @@ export class MarkShareManager extends EventEmitter {
         const parsed = JSON.parse(raw) as Partial<PersistedConfigFile>
         if (typeof parsed.deviceId === 'string') parsedDeviceId = parsed.deviceId
         if (typeof parsed.autoStart === 'boolean') this.config.autoStart = parsed.autoStart
+        if (typeof parsed.passwordProtected === 'boolean') {
+          this.config.passwordProtected = parsed.passwordProtected
+        }
         if (typeof parsed.defaultSaveDir === 'string' && parsed.defaultSaveDir.trim()) {
           this.config.defaultSaveDir = parsed.defaultSaveDir
         }

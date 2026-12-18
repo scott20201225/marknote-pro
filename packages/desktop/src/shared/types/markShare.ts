@@ -53,6 +53,12 @@ export interface MarkShareOffer {
   peerDevice: MarkShareDevice
   /** 6-digit SAS code (populated for sender; omitted on incoming offers so receiver must enter it). */
   sasCode?: string
+  /** Whether receiver must enter the sender's transfer password before downloading. */
+  requirePassword?: boolean
+  /** Populated ONLY on sender's UI offer; never sent to or shown on receiver UI. */
+  sharePassword?: string
+  /** Confirmation timeout window in ms (60000 when open, 120000 when password-protected). */
+  confirmTtlMs?: number
   payloadKind?: 'files' | 'kdbx-stream'
   rootLabel: string
   rootType: 'file' | 'folder' | 'mixed'
@@ -99,6 +105,7 @@ export interface MarkShareHistoryRecord {
 export interface MarkShareConfigState {
   enabled: boolean
   autoStart: boolean
+  passwordProtected: boolean
   defaultSaveDir: string
   deviceId: string
   peerKey: string
@@ -112,8 +119,15 @@ export interface MarkShareConfigState {
 }
 
 export interface MarkShareSendRequest {
-  targetPeerKey: string
+  targetPeerKey?: string
+  targetPeerKeys?: string[]
   paths: string[]
+}
+
+export interface MarkShareBatchSendResult {
+  offers: MarkShareOffer[]
+  failed: Array<{ peerKey: string; error: string }>
+  sharePassword?: string
 }
 
 export type MarkShareConflictStrategy = 'rename' | 'skip' | 'overwrite'
@@ -122,6 +136,7 @@ export type MarkSharePathMode = 'preserve' | 'flatten'
 export interface MarkShareAcceptRequest {
   offerId: string
   sasCode?: string
+  sharePassword?: string
   saveDir?: string
   setAsDefaultSaveDir?: boolean
   workspaceRoot?: string

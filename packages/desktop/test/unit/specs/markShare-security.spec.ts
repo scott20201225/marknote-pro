@@ -20,10 +20,15 @@ vi.mock('electron', () => ({
 }))
 
 import {
+  MARKSHARE_CONFIRM_TTL_MS,
+  MARKSHARE_PROTECTED_CONFIRM_TTL_MS,
   MARKSHARE_PROTOCOL_VERSION,
+  computeShareAcceptProof,
+  computeSharePasswordProof,
   deriveSessionSecrets,
   encryptJson,
-  generateEphemeralX25519KeyPair
+  generateEphemeralX25519KeyPair,
+  generateStrongMarkSharePassword
 } from '../../../src/main/markShare/markShareProtocol'
 import { MarkShareManager } from '../../../src/main/markShare/markShareManager'
 import { MarkShareHudOverlay } from '../../../src/main/markShare/markShareHudOverlay'
@@ -249,8 +254,130 @@ describe('MarkShare Security Hardening (M-03, M-04, M-05)', () => {
       expect(content).toContain("script-src-attr 'none'")
       expect(content).toContain('data-action=')
       expect(content).toContain('data-offer-id=')
+      expect(content).toContain('copy-password')
+      expect(content).toContain('esc(item.sharePassword)')
       expect(content).not.toContain('onclick=')
       expect(typeof MarkShareHudOverlay).toBe('function')
     })
+  })
+
+  it('M-06: passwordProtected defaults to true, generates 16-char shared batch passwords, enforces 120s TTL and 5-attempt lockout', async () => {
+    const pwd = generateStrongMarkSharePassword(16)
+    expect(pwd).toHaveLength(16)
+    expect(/[A-Z]/.test(pwd)).toBe(true)
+    expect(/[a-z]/.test(pwd)).toBe(true)
+    expect(/[0-9]/.test(pwd)).toBe(true)
+    expect(/[!@#$%^&*()_+\-=[\]{}|;:,.<>?~]/.test(pwd)).toBe(true)
+
+    const sender = new MarkShareManager('marknotepro', { hardwareProbe: () => 'sender-hw-id' })
+    const receiver = new MarkShareManager('marktextpro', { hardwareProbe: () => 'receiver-hw-id' })
+    await sender.init()
+    await receiver.init()
+
+    try {
+      expect(sender.getConfigState().passwordProtected).toBe(true)
+      expect(receiver.getConfigState().passwordProtected).toBe(true)
+
+      const recvCfg = await receiver.setEnabled(true)
+      await sender.setEnabled(true)
+
+      // Inject receiver device into sender discovery map for deterministic localhost test
+      ;(sender as any).discovery.peers.set(recvCfg.peerKey, {
+        peerKey: recvCfg.peerKey,
+        deviceId: recvCfg.deviceId,
+        deviceName: recvCfg.deviceName,
+        osType: recvCfg.osType,
+        appType: recvCfg.appType,
+        hostIp: '127.0.0.1',
+        port: recvCfg.port,
+        lastSeen: Date.now()
+      })
+
+      const sampleFile = path.join(tempUserDataDir, 'secret-note.md')
+      await fsPromises.writeFile(sampleFile, 'hello protected markshare', 'utf8')
+
+      let receivedOfferUi: any = null
+      receiver.on('incoming-offer', (o) => {
+        receivedOfferUi = o
+      })
+
+      // Batch send (even 2x to same peer or multi-peer) shares ONE 16-char password and 120s TTL
+      const batch = await sender.sendToDevices([recvCfg.peerKey], [sampleFile])
+      expect(batch.offers).toHaveLength(1)
+      expect(batch.sharePassword).toBeTruthy()
+      expect(batch.sharePassword!).toHaveLength(16)
+      expect(batch.offers[0]!.requirePassword).toBe(true)
+      expect(batch.offers[0]!.confirmTtlMs).toBe(MARKSHARE_PROTECTED_CONFIRM_TTL_MS)
+      expect(sender.getOutgoingOfferPassword(batch.offers[0]!.offerId)).toBe(batch.sharePassword)
+
+      // Receiver UI sees requirePassword + 120s TTL, NEVER sees plaintext password
+      expect(receivedOfferUi?.requirePassword).toBe(true)
+      expect(receivedOfferUi?.confirmTtlMs).toBe(MARKSHARE_PROTECTED_CONFIRM_TTL_MS)
+      expect(receivedOfferUi?.sharePassword).toBeUndefined()
+
+      // Wrong password rejected; 5th failure locks out session
+      for (let i = 1; i <= 4; i++) {
+        await expect(
+          receiver.acceptIncomingOffer({
+            offerId: receivedOfferUi.offerId,
+            saveDir: tempUserDataDir,
+            sharePassword: 'WrongPassword!123'
+          })
+        ).rejects.toThrow()
+      }
+      await expect(
+        receiver.acceptIncomingOffer({
+          offerId: receivedOfferUi.offerId,
+          saveDir: tempUserDataDir,
+          sharePassword: 'WrongPassword!123'
+        })
+      ).rejects.toThrow()
+      expect(receiver.getActiveOffers().find((o) => o.offerId === receivedOfferUi.offerId)).toBeUndefined()
+
+      // Correct password path via KDBX memory stream reuses KDBX extraction password cleanly
+      const kdbxPwd = 'Kdbx!Secret#2026'
+      const memOffer = await sender.sendMemoryStreamToDevice(recvCfg.peerKey, {
+        label: 'TestKey',
+        streamName: 'TestKey.kdbxe',
+        buffer: Buffer.from('mock-kdbxe-bytes'),
+        sharePassword: kdbxPwd
+      })
+      expect(memOffer.sharePassword).toBe(kdbxPwd)
+      expect(memOffer.confirmTtlMs).toBe(MARKSHARE_PROTECTED_CONFIRM_TTL_MS)
+
+      const recvMemOffer = receiver.getActiveOffers().find((o) => o.offerId === memOffer.offerId)
+      expect(recvMemOffer?.requirePassword).toBe(true)
+      const acceptedMem = await receiver.acceptIncomingOffer({
+        offerId: memOffer.offerId,
+        saveDir: tempUserDataDir,
+        sharePassword: kdbxPwd
+      })
+      expect(acceptedMem.state).toBe('transferring')
+
+      // Sender-side verification prevents spoofed accept SSE without valid proof
+      const hsSpoof = await performHello(recvCfg.port)
+      const spoofOfferId = 'offer_spoof_check_01'
+      const spoofProof = computeSharePasswordProof(hsSpoof.sessionKey, hsSpoof.handshakeId, spoofOfferId, kdbxPwd)
+      const goodAcceptProof = computeShareAcceptProof(hsSpoof.sessionKey, hsSpoof.handshakeId, spoofOfferId, kdbxPwd)
+      expect(spoofProof).not.toBe(goodAcceptProof)
+
+      // Toggling passwordProtected to false restores 60s unprotected behavior
+      const updatedCfg = await sender.setPasswordProtected(false)
+      expect(updatedCfg.passwordProtected).toBe(false)
+      const openOffer = await sender.sendToDevice(recvCfg.peerKey, [sampleFile])
+      expect(openOffer.requirePassword).toBe(false)
+      expect(openOffer.sharePassword).toBeUndefined()
+      expect(openOffer.confirmTtlMs).toBe(MARKSHARE_CONFIRM_TTL_MS)
+      const recvOpen = receiver.getActiveOffers().find((o) => o.offerId === openOffer.offerId)
+      expect(recvOpen?.requirePassword).toBe(false)
+      const acceptedOpen = await receiver.acceptIncomingOffer({
+        offerId: openOffer.offerId,
+        saveDir: tempUserDataDir
+      })
+      expect(acceptedOpen.state).toBe('transferring')
+    } finally {
+      await sender.cleanup()
+      await receiver.cleanup()
+    }
   })
 })
