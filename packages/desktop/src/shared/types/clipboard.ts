@@ -49,6 +49,7 @@ export interface PinWindowPayload {
 }
 
 export interface ScreenCaptureDisplayInfo {
+  captureId?: number
   id: number
   bounds: {
     x: number
@@ -72,5 +73,10 @@ export interface ScreenCaptureDisplayInfo {
     title?: string
   }>
   scaleFactor: number
-  dataUrl: string
+  dataUrl?: string
+  bitmap?: {
+    width: number
+    height: number
+    rgba: Uint8Array
+  }
 }

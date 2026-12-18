@@ -2194,7 +2194,8 @@
     "sortAscending": "昇順",
     "sortDescending": "降順",
     "frostedGlassEnabled": "すりガラス：オン",
-    "frostedGlassDisabled": "すりガラス：オフ"
+    "frostedGlassDisabled": "すりガラス：オフ",
+    "refreshWorkspace": "ファイルを更新"
   },
   "statusBar": {
     "wordsReadTime": "{words} 語 · 約 {mins} 分"

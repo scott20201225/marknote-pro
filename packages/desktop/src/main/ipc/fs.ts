@@ -5,6 +5,7 @@ import { ipcMain } from 'electron'
 import path from 'path'
 import { fileURLToPath } from 'url'
 import { isFile as commonIsFile, isDirectory as commonIsDirectory } from 'common/filesystem'
+import { withSuspendedWatchersForPath } from '../filesystem/watcher'
 
 interface SerializedStat {
   size: number
@@ -72,6 +73,17 @@ const tryNormalizeIpcPath = (value: string): string | null => {
   }
 }
 
+const shouldFallbackMove = (err: unknown): boolean => {
+  const code = (err as NodeJS.ErrnoException | undefined)?.code
+  return (
+    code === 'EPERM' ||
+    code === 'EBUSY' ||
+    code === 'EACCES' ||
+    code === 'EXDEV' ||
+    code === 'ENOTEMPTY'
+  )
+}
+
 const moveRecursively = async (src: string, dest: string): Promise<void> => {
   const srcPath = normalizeIpcPath(src)
   const destPath = normalizeIpcPath(dest)
@@ -90,11 +102,20 @@ const moveRecursively = async (src: string, dest: string): Promise<void> => {
 }
 
 const movePath = (src: string, dest: string): Promise<void> => {
-  if (process.platform === 'win32') {
-    return moveRecursively(src, dest)
-  }
+  const srcPath = normalizeIpcPath(src)
+  const destPath = normalizeIpcPath(dest)
 
-  return fs.move(normalizeIpcPath(src), normalizeIpcPath(dest), { overwrite: false })
+  return withSuspendedWatchersForPath(srcPath, async () => {
+    try {
+      await fs.move(srcPath, destPath, { overwrite: false })
+    } catch (err) {
+      if (process.platform === 'win32' && shouldFallbackMove(err)) {
+        await moveRecursively(srcPath, destPath)
+        return
+      }
+      throw err
+    }
+  })
 }
 
 export const registerFsHandlers = (): void => {

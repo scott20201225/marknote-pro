@@ -675,6 +675,12 @@ button.button-primary:not(.custom):focus,
 }
 
 /* Disable ALL frosted glass translucency and backdrop blur when global frostedGlass is off */
+body.frosted-opaque *,
+body.frosted-opaque *::before,
+body.frosted-opaque *::after {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
 body.frosted-opaque .el-dialog,
 body.frosted-opaque .el-dialog.ag-dialog-table,
 body.frosted-opaque .el-message-box,

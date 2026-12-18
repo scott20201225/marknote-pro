@@ -512,9 +512,9 @@ export class ClipboardService extends TypedEmitter<ClipboardServiceEvents> {
     return true
   }
 
-  private _isClipboardFiles(): boolean {
+  private _isClipboardFiles(formatsArg?: string[]): boolean {
     try {
-      const formats = clipboard.availableFormats()
+      const formats = formatsArg ?? clipboard.availableFormats()
       const fileFormats = [
         'public.file-url',
         'NSFilenamesPboardType',
@@ -527,11 +527,6 @@ export class ClipboardService extends TypedEmitter<ClipboardServiceEvents> {
         if (formats.includes(fmt)) {
           return true
         }
-      }
-
-      const text = clipboard.readText()
-      if (text.startsWith('file://')) {
-        return true
       }
     } catch (err) {
       log.warn('[ClipboardService] Error detecting file formats:', err)
@@ -631,11 +626,14 @@ export class ClipboardService extends TypedEmitter<ClipboardServiceEvents> {
     }
 
     // Priority 2: Filter out pure file-based copy records (Finder / Explorer file copies)
-    if (this._isClipboardFiles()) {
+    if (this._isClipboardFiles(formats)) {
       return
     }
 
     const text = clipboard.readText()
+    if (text.startsWith('file://')) {
+      return
+    }
 
     // Priority 3: Check text / code / html
     if (text && text.trim().length > 0) {

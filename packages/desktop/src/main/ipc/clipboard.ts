@@ -227,8 +227,8 @@ export const registerClipboardIpcHandlers = (): void => {
     captureManager.close()
   })
 
-  ipcMain.on('mt::capture-first-frame-ready', () => {
-    captureManager.showCaptureWindow()
+  ipcMain.on('mt::capture-first-frame-ready', (_event, captureId?: number) => {
+    captureManager.showCaptureWindow(captureId)
   })
 
   ipcMain.on('mt::capture-text-mode', (_event, active: boolean) => {

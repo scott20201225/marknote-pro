@@ -2401,7 +2401,8 @@
     "sortAscending": "升序",
     "sortDescending": "降序",
     "frostedGlassEnabled": "毛玻璃：已开启",
-    "frostedGlassDisabled": "毛玻璃：已关闭"
+    "frostedGlassDisabled": "毛玻璃：已关闭",
+    "refreshWorkspace": "刷新文件列表"
   },
   "statusBar": {
     "wordsReadTime": "{words} 词 · 约 {mins} 分钟"

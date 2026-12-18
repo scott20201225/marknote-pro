@@ -654,6 +654,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import type { ScreenCaptureDisplayInfo } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
+import { isOsx } from '@/util'
 
 // =============================================================
 // i18n Dictionary for Screen Capture (8 Languages)
@@ -1268,12 +1269,28 @@ const onWatermarkInputKeydown = (e: KeyboardEvent): void => {
   }
 }
 
+type CaptureSourceImage = HTMLImageElement | ImageBitmap
+
+const getSourceSize = (img: CaptureSourceImage): { width: number; height: number } => {
+  if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) {
+    return { width: img.width, height: img.height }
+  }
+  const el = img as HTMLImageElement
+  return {
+    width: el.naturalWidth || el.width,
+    height: el.naturalHeight || el.height
+  }
+}
+
 let pixelMosaicCanvas: HTMLCanvasElement | null = null
 let blurMosaicCanvas: HTMLCanvasElement | null = null
+let mosaicCacheIntensity = -1
 
-const buildMosaicCaches = (img: HTMLImageElement): void => {
-  const w = img.width
-  const h = img.height
+const buildMosaicCaches = (img: CaptureSourceImage): void => {
+  const { width: w, height: h } = getSourceSize(img)
+  if (w <= 0 || h <= 0) return
+
+  mosaicCacheIntensity = mosaicIntensity.value
 
   // Intensity maps to block size: 10% -> 4px, 50% -> 12px, 100% -> 24px
   const bSize = Math.max(4, Math.round((mosaicIntensity.value / 100) * 20 + 4))
@@ -1306,6 +1323,13 @@ const buildMosaicCaches = (img: HTMLImageElement): void => {
   if (bCtx) {
     bCtx.filter = `blur(${blurRadius}px)`
     bCtx.drawImage(img, 0, 0, w, h)
+  }
+}
+
+const ensureMosaicCaches = (): void => {
+  if (!screenshotImage.value) return
+  if (!pixelMosaicCanvas || !blurMosaicCanvas || mosaicCacheIntensity !== mosaicIntensity.value) {
+    buildMosaicCaches(screenshotImage.value)
   }
 }
 
@@ -1395,11 +1419,12 @@ const selectMosaicMode = (mode: MosaicMode): void => {
   } else {
     activeTool.value = 'mosaic'
     mosaicMode.value = mode
+    ensureMosaicCaches()
   }
 }
 
 // Screen & Device
-const screenshotImage = ref<HTMLImageElement | null>(null)
+const screenshotImage = ref<CaptureSourceImage | null>(null)
 const scaleFactor = ref(1)
 const screenBounds = ref({ x: 0, y: 0, width: 0, height: 0 })
 const screenWorkArea = ref({ x: 0, y: 0, width: 0, height: 0 })
@@ -2319,8 +2344,9 @@ const renderAll = (): void => {
     // Smart Auto-Selection Highlight (Lark / CleanShot signature smart selection)
     if (smartHoverRect.value && !isSelecting.value) {
       const sm = smartHoverRect.value
-      const ratioX = screenshotImage.value.naturalWidth ? screenshotImage.value.naturalWidth / width : dpr
-      const ratioY = screenshotImage.value.naturalHeight ? screenshotImage.value.naturalHeight / height : dpr
+      const { width: srcW, height: srcH } = getSourceSize(screenshotImage.value)
+      const ratioX = srcW ? srcW / width : dpr
+      const ratioY = srcH ? srcH / height : dpr
 
       // Clear dark mask inside the detected smart target so it shines through bright & crisp!
       ctx.clearRect(sm.x, sm.y, sm.width, sm.height)
@@ -2611,6 +2637,7 @@ const drawSingleAnnotation = (ctx: CanvasRenderingContext2D, ann: Annotation): v
     }
     ctx.restore()
   } else if (ann.tool === 'mosaic') {
+    ensureMosaicCaches()
     const isBrush = ann.mosaicMode === 'brush'
     const sourceCanvas = ann.mosaicStyle === 'blur' ? blurMosaicCanvas : pixelMosaicCanvas
     if (!sourceCanvas) {
@@ -3044,7 +3071,7 @@ const onMouseMove = (e: MouseEvent): void => {
     if (h.includes('w')) selStartX.value = origSel.value.x1 + dx
     if (h.includes('s')) selEndY.value = origSel.value.y2 + dy
     if (h.includes('n')) selStartY.value = origSel.value.y1 + dy
-    renderAll()
+    scheduleSmartRender()
     return
   }
 
@@ -3057,7 +3084,7 @@ const onMouseMove = (e: MouseEvent): void => {
       isDraggingTextAnnId.value = pendingTextAnnClick.value.id
       pendingTextAnnClick.value.startX = dragTextOrigPos.value.x + dx
       pendingTextAnnClick.value.startY = dragTextOrigPos.value.y + dy
-      renderAll()
+      scheduleSmartRender()
       return
     }
   }
@@ -3070,7 +3097,7 @@ const onMouseMove = (e: MouseEvent): void => {
     selStartY.value = origSel.value.y1 + dy
     selEndX.value = origSel.value.x2 + dx
     selEndY.value = origSel.value.y2 + dy
-    renderAll()
+    scheduleSmartRender()
     return
   }
 
@@ -3078,7 +3105,7 @@ const onMouseMove = (e: MouseEvent): void => {
   if (isSelecting.value) {
     selEndX.value = x
     selEndY.value = y
-    renderAll()
+    scheduleSmartRender()
     return
   }
 
@@ -3097,7 +3124,7 @@ const onMouseMove = (e: MouseEvent): void => {
         selStartY.value = mouseDownPoint.y
         selEndX.value = x
         selEndY.value = y
-        renderAll()
+        scheduleSmartRender()
         return
       }
     } else {
@@ -3123,7 +3150,7 @@ const onMouseMove = (e: MouseEvent): void => {
     if (currentAnnotation.value.points) {
       currentAnnotation.value.points.push({ x, y })
     }
-    renderAll()
+    scheduleSmartRender()
     return
   }
 
@@ -3132,14 +3159,14 @@ const onMouseMove = (e: MouseEvent): void => {
     const hit = getHitTarget(x, y)
     if (hoveredHandle.value !== hit) {
       hoveredHandle.value = hit
-      renderAll()
+      scheduleSmartRender()
     }
 
     const textHit = findTextAnnotationAt(x, y)
     const newTextHover = textHit ? textHit.id : null
     if (hoveredTextAnnId.value !== newTextHover) {
       hoveredTextAnnId.value = newTextHover
-      renderAll()
+      scheduleSmartRender()
     }
   }
 }
@@ -3305,8 +3332,9 @@ const getCroppedDataUrl = (): string | null => {
   const dpr = window.devicePixelRatio || 1
   const width = window.innerWidth
   const height = window.innerHeight
-  const ratioX = screenshotImage.value.naturalWidth ? (screenshotImage.value.naturalWidth / width) : dpr
-  const ratioY = screenshotImage.value.naturalHeight ? (screenshotImage.value.naturalHeight / height) : dpr
+  const { width: srcW, height: srcH } = getSourceSize(screenshotImage.value)
+  const ratioX = srcW ? srcW / width : dpr
+  const ratioY = srcH ? srcH / height : dpr
 
   const cropCanvas = document.createElement('canvas')
   cropCanvas.width = Math.round(sel.width * dpr)
@@ -3477,25 +3505,98 @@ const onKeydown = (e: KeyboardEvent): void => {
 }
 
 let removeDataSub: (() => void) | null = null
+let removeResetSub: (() => void) | null = null
+let lastAppliedCaptureId = -1
 
-const applyCaptureData = (info: ScreenCaptureDisplayInfo): void => {
-  if (!info || !info.dataUrl) return
+const resetCaptureState = (): void => {
+  if (smartRenderRaf) {
+    cancelAnimationFrame(smartRenderRaf)
+    smartRenderRaf = null
+  }
+  const prevImg = screenshotImage.value
+  if (prevImg && typeof ImageBitmap !== 'undefined' && prevImg instanceof ImageBitmap) {
+    try {
+      prevImg.close()
+    } catch {}
+  }
+  screenshotImage.value = null
+  pixelMosaicCanvas = null
+  blurMosaicCanvas = null
+  mosaicCacheIntensity = -1
+  hasSelection.value = false
+  isSelecting.value = false
+  isMovingSelection.value = false
+  isResizingHandle.value = null
+  isDrawingAnnotation.value = false
+  isMouseDownBeforeSelection = false
+  smartHoverRect.value = null
+  potentialSmartCandidate = null
+  activeTool.value = 'none'
+  annotations.value = []
+  currentAnnotation.value = null
+  textInputState.value.active = false
+  textInputState.value.text = ''
+  isWatermarkActive.value = false
+  historyStack.value = []
+  historyIndex.value = -1
+
+  const canvas = canvasRef.value
+  if (canvas) {
+    const ctx = canvas.getContext('2d')
+    ctx?.clearRect(0, 0, canvas.width, canvas.height)
+  }
+}
+
+const applyCaptureData = async (info: ScreenCaptureDisplayInfo): Promise<void> => {
+  if (!info || (!info.dataUrl && !info.bitmap)) return
+  const captureId = typeof info.captureId === 'number' ? info.captureId : 0
+  if (captureId > 0 && captureId === lastAppliedCaptureId) {
+    return
+  }
+  lastAppliedCaptureId = captureId
+
+  resetCaptureState()
   screenBounds.value = info.bounds
   screenWorkArea.value = info.workArea || info.bounds
   detectedWindows.value = info.windows || []
   scaleFactor.value = info.scaleFactor || 1
 
-  const img = new Image()
-  img.onload = () => {
+  const finishFirstFrame = (img: CaptureSourceImage): void => {
+    if (captureId > 0 && captureId !== lastAppliedCaptureId) {
+      if (typeof ImageBitmap !== 'undefined' && img instanceof ImageBitmap) {
+        try { img.close() } catch {}
+      }
+      return
+    }
     screenshotImage.value = img
-    buildMosaicCaches(img)
     renderAll()
-    // Zero-flicker: Signal main process that the first frame is fully painted and ready to show
+    // Wait two rAF ticks so the GPU compositor commits the canvas frame before showing,
+    // eliminating the black flash on Windows DWM and Linux X11/Wayland.
     requestAnimationFrame(() => {
-      window.electron.ipcRenderer.send('mt::capture-first-frame-ready')
+      requestAnimationFrame(() => {
+        if (captureId > 0 && captureId !== lastAppliedCaptureId) return
+        window.electron.ipcRenderer.send('mt::capture-first-frame-ready', info.captureId)
+      })
     })
   }
-  img.src = info.dataUrl
+
+  if (info.bitmap && info.bitmap.width > 0 && info.bitmap.height > 0 && info.bitmap.rgba?.length) {
+    try {
+      const clamped = new Uint8ClampedArray(info.bitmap.rgba)
+      const imageData = new ImageData(clamped, info.bitmap.width, info.bitmap.height)
+      const bmp = await createImageBitmap(imageData)
+      finishFirstFrame(bmp)
+      return
+    } catch (err) {
+      console.warn('Failed to decode raw bitmap, falling back to dataUrl:', err)
+    }
+  }
+
+  if (info.dataUrl) {
+    const img = new Image()
+    img.onload = () => finishFirstFrame(img)
+    img.src = info.dataUrl
+  }
 }
 
 onMounted(async () => {
@@ -3513,9 +3614,9 @@ onMounted(async () => {
           currentLang.value = prefs.language
         }
         if (typeof prefs.frostedGlass === 'boolean') {
-          isFrosted.value = prefs.frostedGlass
+          isFrosted.value = isOsx && prefs.frostedGlass
         } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-          isFrosted.value = prefs.editorFrostedGlass
+          isFrosted.value = isOsx && prefs.editorFrostedGlass
         }
       }
     })
@@ -3527,13 +3628,17 @@ onMounted(async () => {
   }
 
   removeDataSub = window.electron.ipcRenderer.on('mt::capture-data-ready', (_event, info: ScreenCaptureDisplayInfo) => {
-    applyCaptureData(info)
+    void applyCaptureData(info)
+  })
+  removeResetSub = window.electron.ipcRenderer.on('mt::capture-reset', () => {
+    lastAppliedCaptureId = -1
+    resetCaptureState()
   })
 
   try {
     const data = await window.electron.ipcRenderer.invoke('mt::capture-get-data')
     if (data) {
-      applyCaptureData(data)
+      void applyCaptureData(data)
     }
   } catch (err) {
     console.error('Failed to get capture data:', err)
@@ -3550,6 +3655,8 @@ onMounted(async () => {
 
 onUnmounted(() => {
   if (removeDataSub) removeDataSub()
+  if (removeResetSub) removeResetSub()
+  resetCaptureState()
   if (brushHideTimer) clearTimeout(brushHideTimer)
   if (tooltipTimer) clearTimeout(tooltipTimer)
   if (smartRenderRaf) cancelAnimationFrame(smartRenderRaf)

@@ -1,5 +1,20 @@
 # Changelog
 
+## [1.4.3] - 2026-12-18
+
+### 🐛 修复与性能优化 / Fixes & Performance Improvements
+
+- **工作区文件/文件夹操作与刷新完善 / Workspace File Lifecycle & Manual Refresh**:
+  - 修复 Windows / Linux / macOS 下文件夹重命名与删除失败问题（操作期间挂起受影响目录监听器），删除文件夹后自动关闭对应已打开标签页；
+  - 禁止在侧边栏重命名/新建输入状态触发 MarkShare 拖拽浮窗，避免编辑冲突；
+  - 标题栏排序按钮旁新增「刷新工作区」按钮，并在目录新增事件中补全子树扫描，支持一键加载从回收站恢复或外部复制的文件与目录。
+- **卡顿与截图标注性能优化 / Responsiveness & Screen Capture Optimization**:
+  - 异步化主进程编辑器缓冲持久化、日志写入与快捷键进程检查，按需启停 KDBX 1 秒锁屏轮询定时器，降低主线程阻塞与后台唤醒；
+  - 优化 Windows / Linux 截图标注预热窗口复用、`toBitmap()` 图像传输、马赛克延迟缓存与 `rAF` 绘制节流，消除截图卡顿、掉帧与闪烁。
+- **毛玻璃仅限 macOS & 渲染稳定性 / macOS-Only Frosted Glass & Rendering Stability**:
+  - Windows / Linux 强制关闭毛玻璃（包含历史配置自动迁移）并隐藏毛玻璃开关按钮，毛玻璃仅保留在 macOS 上可用；
+  - 恢复渲染进程路由同步加载，避免启动竞态导致界面空白。
+
 ## [1.4.2] - 2026-12-17
 
 ### 变更与精简 / Changes & Optimization

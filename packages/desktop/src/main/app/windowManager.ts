@@ -440,6 +440,18 @@ class WindowManager extends TypedEmitter<WindowManagerEvents> {
     onInternalChannel('watcher-unwatch-directory', (win: IBrowserWindow, pathname: string) => {
       this._watcher.unwatch(win, pathname, 'dir')
     })
+    onInternalChannel(
+      'watcher-reload-directory',
+      async (win: IBrowserWindow, oldPathname: string | null, nextPathname: string) => {
+        if (oldPathname) {
+          await this._watcher.unwatchAsync(win, oldPathname, 'dir')
+        }
+        if (!win.isDestroyed()) {
+          this._watcher.watch(win, nextPathname, 'dir')
+          win.webContents.send('mt::open-directory', nextPathname)
+        }
+      }
+    )
 
     onInternalChannel('window-add-file-path', (windowId: number, filePath: string) => {
       const editor = this.get(windowId) as EditorWindow | undefined

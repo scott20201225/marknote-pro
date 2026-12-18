@@ -33,6 +33,9 @@ class EditorBufferStore extends TypedEmitter<EditorBufferStoreEvents> {
   bufferStores: Record<string, BufferStoreEntry> | null
   serviceName: string
   encryptKeys: string[]
+  private _pendingWrites = new Map<string, string>()
+  private _activeWrites = new Map<string, Promise<void>>()
+  private _cancelledPaths = new Set<string>()
 
   constructor(paths: EditorBufferStorePaths) {
     super()
@@ -114,7 +117,19 @@ class EditorBufferStore extends TypedEmitter<EditorBufferStoreEvents> {
         const buffer = this.readBufferStoreFile(this.bufferStores[restoreBufferId].filePath)
         const allSaved = buffer.tabs.every((file) => file.isSaved)
         if (buffer.tabs.length === 0 || allSaved) {
-          fs.unlinkSync(this.bufferStores[restoreBufferId].filePath)
+          const targetPath = this.bufferStores[restoreBufferId].filePath
+          this._pendingWrites.delete(targetPath)
+          this._cancelledPaths.add(targetPath)
+          const inflight = this._activeWrites.get(targetPath)
+          if (inflight) {
+            void inflight.finally(() => {
+              if (this._cancelledPaths.has(targetPath)) {
+                try { fs.unlinkSync(targetPath) } catch {}
+              }
+            })
+          } else {
+            fs.unlinkSync(targetPath)
+          }
           delete this.bufferStores[restoreBufferId]
         }
       } catch (e) {
@@ -184,7 +199,34 @@ class EditorBufferStore extends TypedEmitter<EditorBufferStoreEvents> {
     writeFileAtomic.sync(filePath, JSON.stringify(newState), 'utf8')
   }
 
-  updateBufferState(e: IpcMainInvokeEvent, newState: unknown): boolean {
+  async writeBufferStoreFileAsync(filePath: string, newState: unknown): Promise<void> {
+    this._cancelledPaths.delete(filePath)
+    this._pendingWrites.set(filePath, JSON.stringify(newState))
+    const existing = this._activeWrites.get(filePath)
+    if (existing) {
+      return existing
+    }
+
+    const run = (async () => {
+      try {
+        while (this._pendingWrites.has(filePath)) {
+          const payload = this._pendingWrites.get(filePath)!
+          this._pendingWrites.delete(filePath)
+          if (this._cancelledPaths.has(filePath)) {
+            break
+          }
+          await writeFileAtomic(filePath, payload, 'utf8')
+        }
+      } finally {
+        this._activeWrites.delete(filePath)
+      }
+    })()
+
+    this._activeWrites.set(filePath, run)
+    return run
+  }
+
+  async updateBufferState(e: IpcMainInvokeEvent, newState: unknown): Promise<boolean> {
     const win = BrowserWindow.fromWebContents(e.sender)
     const restoreBufferId = (win as unknown as { restoreBufferId?: string })?.restoreBufferId
 
@@ -194,7 +236,7 @@ class EditorBufferStore extends TypedEmitter<EditorBufferStoreEvents> {
     }
 
     const bufferStore = this.getBufferStoreInfo(restoreBufferId)
-    this.writeBufferStoreFile(bufferStore.filePath, newState)
+    await this.writeBufferStoreFileAsync(bufferStore.filePath, newState)
     return true
   }
 
@@ -212,8 +254,8 @@ class EditorBufferStore extends TypedEmitter<EditorBufferStoreEvents> {
   }
 
   _listenForIpcMain(): void {
-    ipcMain.handle('update-buffer-state', (e, newState) => {
-      return this.updateBufferState(e, newState)
+    ipcMain.handle('update-buffer-state', async (e, newState) => {
+      return await this.updateBufferState(e, newState)
     })
   }
 }

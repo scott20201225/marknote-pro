@@ -528,6 +528,7 @@
 <script setup lang="ts">
 import { ref, computed, onMounted, onUnmounted } from 'vue'
 import { isDarkThemeId } from '../../../common/theme'
+import { isOsx } from '@/util'
 
 const urlParams = new URLSearchParams(window.location.search)
 const pinId = ref(urlParams.get('pinId') || '')
@@ -829,9 +830,9 @@ onMounted(() => {
         isDarkTheme.value = isDarkThemeId(prefs.theme)
       }
       if (typeof prefs?.frostedGlass === 'boolean') {
-        isFrosted.value = prefs.frostedGlass
+        isFrosted.value = isOsx && prefs.frostedGlass
       } else if (typeof prefs?.editorFrostedGlass === 'boolean') {
-        isFrosted.value = prefs.editorFrostedGlass
+        isFrosted.value = isOsx && prefs.editorFrostedGlass
       }
     })
   } catch {}

@@ -45,7 +45,7 @@
           class="note-list-item"
           :class="{ current: currentFile?.pathname === file.pathname }"
           :title="file.pathname"
-          draggable="true"
+          :draggable="renameCache !== file.pathname"
           @click="handleFileClick(file)"
           @contextmenu.prevent.stop="showFileContextMenu($event, file)"
           @dragstart="handleListFileDragStart($event, file)"
@@ -60,6 +60,8 @@
               type="text"
               class="rename"
               @click.stop="noop"
+              @mousedown.stop
+              @dragstart.stop.prevent
               @keydown.enter.prevent="renameFromKeyboard"
               @blur="renameOnBlur"
             />
@@ -301,6 +303,15 @@ const showFileContextMenu = (event: MouseEvent, file: TreeFileNode): void => {
 }
 
 const handleListFileDragStart = (event: DragEvent, file: TreeFileNode): void => {
+  const target = event.target as HTMLElement | null
+  if (
+    renameCache.value === file.pathname ||
+    target?.closest('input, textarea, select, [contenteditable="true"]')
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
   if (!file?.pathname || !event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'copy'
   event.dataTransfer.setData('application/x-markshare-paths', JSON.stringify([file.pathname]))

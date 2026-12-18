@@ -273,6 +273,7 @@
 import { ref, computed, onMounted, onUnmounted, nextTick } from 'vue'
 import type { ClipboardItemRecord, ClipboardPrivacyConfig } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
+import { isOsx } from '@/util'
 
 // =============================================================
 // Multi-language (i18n) Support
@@ -696,7 +697,7 @@ const detectLanguage = (): void => {
 // Theme Support (Light / Dark)
 // =============================================================
 const isDarkTheme = ref(false)
-const isFrosted = ref(new URLSearchParams(window.location.search).get('frosted') === '1')
+const isFrosted = ref(isOsx && new URLSearchParams(window.location.search).get('frosted') === '1')
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -1051,9 +1052,9 @@ onMounted(() => {
         currentLang.value = prefs.language
       }
       if (typeof prefs.frostedGlass === 'boolean') {
-        isFrosted.value = prefs.frostedGlass
+        isFrosted.value = isOsx && prefs.frostedGlass
       } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-        isFrosted.value = prefs.editorFrostedGlass
+        isFrosted.value = isOsx && prefs.editorFrostedGlass
       }
     }
   })
@@ -1079,7 +1080,7 @@ onMounted(() => {
         currentLang.value = payload.lang
       }
       if (typeof payload.frostedGlass === 'boolean') {
-        isFrosted.value = payload.frostedGlass
+        isFrosted.value = isOsx && payload.frostedGlass
       }
     }
     showRiskConfirm.value = false

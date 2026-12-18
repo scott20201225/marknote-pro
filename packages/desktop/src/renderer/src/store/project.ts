@@ -745,6 +745,16 @@ export const useProjectStore = defineStore('project', () => {
     }
   )
 
+  const expandedReloadPaths = new Set<string>()
+
+  const collectExpandedFolderPaths = (node: ProjectTree | null | undefined, out: Set<string>): void => {
+    if (!node) return
+    if (!node.isCollapsed && node.pathname) {
+      out.add(normalizeProjectRoot(node.pathname))
+    }
+    getFolders(node).forEach((child) => collectExpandedFolderPaths(child as ProjectTree, out))
+  }
+
   function OPEN_PROJECT(
     pathname: string,
     { scheduleBufferUpdate = true }: OpenProjectOptions = {}
@@ -753,8 +763,17 @@ export const useProjectStore = defineStore('project', () => {
     const tree = createProjectRoot(pathname)
     if (!tree) return
 
+    const isReloadSameWorkspace =
+      !!projectTree.value?.pathname && isProjectPathMatch(projectTree.value.pathname, tree.pathname)
+    const prevSelectedPath = isReloadSameWorkspace ? selectedNotePath.value : null
+
+    expandedReloadPaths.clear()
+    if (isReloadSameWorkspace) {
+      collectExpandedFolderPaths(projectTree.value, expandedReloadPaths)
+    }
+
     projectTree.value = tree
-    selectedNotePath.value = tree.pathname
+    selectedNotePath.value = prevSelectedPath || tree.pathname
     void window.fileUtils.ensureDir(window.path.join(tree.pathname, NOTE_ATTACHMENTS_DIRECTORY))
 
     const layout = {
@@ -854,10 +873,21 @@ export const useProjectStore = defineStore('project', () => {
           String(preferencesStore.fileSortBy),
           String(preferencesStore.fileSortOrder)
         )
+        if (change.pathname && expandedReloadPaths.has(normalizeProjectRoot(change.pathname))) {
+          const addedFolder = findFolderNodeByPath(projectTree.value, change.pathname)
+          if (addedFolder) {
+            addedFolder.isCollapsed = false
+          }
+          expandedReloadPaths.delete(normalizeProjectRoot(change.pathname))
+        }
         break
       case 'unlinkDir':
         if (!isValidNoteDirectoryPath(change.pathname, rootPath)) return
         unlinkDirectory(projectTree.value!, change)
+        if (change?.pathname) {
+          editorStore.CLOSE_TABS_BY_PATH(change.pathname, { includeDescendants: true })
+          syncPathReferencesAfterDelete(change.pathname, true)
+        }
         if (
           selectedNotePath.value &&
           change?.pathname &&
@@ -1261,67 +1291,83 @@ export const useProjectStore = defineStore('project', () => {
                 ? getCodeOrTextFileRenameDestination(src, name)
                 : toStoredNoteName(name, kind)
     }
-    if (!storedName) return
-    const dest = dirname + PATH_SEPARATOR + storedName
-    const isRootRename = !!projectTree.value && isProjectPathMatch(src, projectTree.value.pathname)
-    rename(src, dest).then(() => {
-      if (projectTree.value) {
-        const placed = placeRenamedNodeInTree(
-          projectTree.value,
-          src,
-          dest,
-          activeItem.value?.isFile ? 'document' : kind
-        )
-        if (!placed) {
-          remapFolderNodePaths(projectTree.value, src, dest)
-        }
-        resortTree(
-          projectTree.value,
-          String(preferencesStore.fileSortBy),
-          String(preferencesStore.fileSortOrder)
-        )
-      }
-
-      if (preferencesStore.defaultDirectoryToOpen) {
-        const nextDefaultDirectory = replacePathPrefix(
-          preferencesStore.defaultDirectoryToOpen,
-          src,
-          dest
-        )
-        if (
-          !window.fileUtils.isSamePathSync(
-            nextDefaultDirectory,
-            preferencesStore.defaultDirectoryToOpen
-          )
-        ) {
-          preferencesStore.SET_SINGLE_PREFERENCE({
-            type: 'defaultDirectoryToOpen',
-            value: nextDefaultDirectory
-          })
-        }
-      }
-
-      if (preferencesStore.lastOpenedFolder) {
-        const nextLastOpenedFolder = replacePathPrefix(preferencesStore.lastOpenedFolder, src, dest)
-        if (
-          !window.fileUtils.isSamePathSync(nextLastOpenedFolder, preferencesStore.lastOpenedFolder)
-        ) {
-          preferencesStore.SET_SINGLE_PREFERENCE({
-            type: 'lastOpenedFolder',
-            value: nextLastOpenedFolder
-          })
-        }
-      }
-
+    if (!storedName) {
       renameCache.value = null
-      syncPathReferencesAfterMove(src, dest)
-      if (isRootRename) {
-        window.electron.ipcRenderer.send('mt::github-desktop::workspace-path-renamed', {
-          src,
-          dest
+      return
+    }
+    const dest = window.path.join(dirname, storedName)
+    if (isProjectPathMatch(src, dest)) {
+      renameCache.value = null
+      return
+    }
+    const isRootRename = !!projectTree.value && isProjectPathMatch(src, projectTree.value.pathname)
+    rename(src, dest)
+      .then(() => {
+        if (projectTree.value) {
+          const placed = placeRenamedNodeInTree(
+            projectTree.value,
+            src,
+            dest,
+            activeItem.value?.isFile ? 'document' : kind
+          )
+          if (!placed) {
+            remapFolderNodePaths(projectTree.value, src, dest)
+          }
+          resortTree(
+            projectTree.value,
+            String(preferencesStore.fileSortBy),
+            String(preferencesStore.fileSortOrder)
+          )
+        }
+
+        if (preferencesStore.defaultDirectoryToOpen) {
+          const nextDefaultDirectory = replacePathPrefix(
+            preferencesStore.defaultDirectoryToOpen,
+            src,
+            dest
+          )
+          if (
+            !window.fileUtils.isSamePathSync(
+              nextDefaultDirectory,
+              preferencesStore.defaultDirectoryToOpen
+            )
+          ) {
+            preferencesStore.SET_SINGLE_PREFERENCE({
+              type: 'defaultDirectoryToOpen',
+              value: nextDefaultDirectory
+            })
+          }
+        }
+
+        if (preferencesStore.lastOpenedFolder) {
+          const nextLastOpenedFolder = replacePathPrefix(preferencesStore.lastOpenedFolder, src, dest)
+          if (
+            !window.fileUtils.isSamePathSync(nextLastOpenedFolder, preferencesStore.lastOpenedFolder)
+          ) {
+            preferencesStore.SET_SINGLE_PREFERENCE({
+              type: 'lastOpenedFolder',
+              value: nextLastOpenedFolder
+            })
+          }
+        }
+
+        renameCache.value = null
+        syncPathReferencesAfterMove(src, dest)
+        if (isRootRename) {
+          window.electron.ipcRenderer.send('mt::github-desktop::workspace-path-renamed', {
+            src,
+            dest
+          })
+        }
+      })
+      .catch((err) => {
+        renameCache.value = null
+        notice.notify({
+          title: 'Error while renaming',
+          type: 'error',
+          message: err instanceof Error ? err.message : String(err)
         })
-      }
-    })
+      })
   }
 
   function OPEN_SETTING_WINDOW(): void {

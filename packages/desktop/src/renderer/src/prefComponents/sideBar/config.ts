@@ -277,7 +277,7 @@ export const setupLanguageChangeListener = (): void => {
     } catch {
       // Ignore errors and continue checking
     }
-  }, 1000) // Check once per second
+  }, 5000) // Check once every 5s as backup fallback
 
   // Record the initial language
   try {

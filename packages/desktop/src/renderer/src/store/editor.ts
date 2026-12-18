@@ -1049,6 +1049,7 @@ export const useEditorStore = defineStore('editor', {
     CHECK_KDBX_AUTO_LOCK(): void {
       const preferencesStore = usePreferencesStore()
       const now = Date.now()
+      let hasUnlockedKdbx = false
 
       for (const tab of this.tabs) {
         if (!tab.isKdbx) continue
@@ -1074,8 +1075,13 @@ export const useEditorStore = defineStore('editor', {
             void window.electron.ipcRenderer.invoke('mt::kdbx::lock', tab.pathname)
           }
         } else {
+          hasUnlockedKdbx = true
           this.kdbxCountdowns[tab.id] = formatKdbxCountdown(remainingSec)
         }
+      }
+
+      if (!hasUnlockedKdbx) {
+        this.STOP_KDBX_AUTO_LOCK_TIMER()
       }
     },
 

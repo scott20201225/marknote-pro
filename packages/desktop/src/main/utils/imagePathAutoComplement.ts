@@ -17,6 +17,33 @@ interface DirOrImageEntry {
 const IMAGE_PATH: Map<string, DirOrImageEntry[]> = new Map()
 export const watchers: Map<string, fs.FSWatcher> = new Map()
 
+const isSameOrSubPath = (candidate: string, target: string): boolean => {
+  const normCandidate = path.normalize(candidate)
+  const normTarget = path.normalize(target)
+  const compareA = process.platform === 'win32' ? normCandidate.toLowerCase() : normCandidate
+  const compareB = process.platform === 'win32' ? normTarget.toLowerCase() : normTarget
+  if (compareA === compareB) return true
+  const rel = path.relative(compareB, compareA)
+  return !!rel && !rel.startsWith('..') && !path.isAbsolute(rel)
+}
+
+/**
+ * Release any `fs.watch` directory handles under `targetPath` before move/delete
+ * so Windows does not reject operations with EPERM/EBUSY.
+ */
+export const unwatchDirectoriesUnder = (targetPath: string): void => {
+  if (!targetPath) return
+  for (const [dir, watcher] of Array.from(watchers.entries())) {
+    if (isSameOrSubPath(dir, targetPath)) {
+      try {
+        watcher.close()
+      } catch {}
+      watchers.delete(dir)
+      IMAGE_PATH.delete(dir)
+    }
+  }
+}
+
 const IMAGE_REG = new RegExp('(' + IMAGE_EXTENSIONS.join('|') + ')$', 'i')
 
 const filesHandler = (

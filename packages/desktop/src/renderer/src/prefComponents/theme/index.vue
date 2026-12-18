@@ -27,6 +27,7 @@
     />
 
     <Bool
+      v-if="showFrostedGlassControl"
       :description="t('preferences.theme.frostedGlass')"
       :bool="frostedGlass"
       :on-change="(value) => onSelectChange('frostedGlass', value)"
@@ -105,6 +106,7 @@ import CurSelect from '../common/select/index.vue'
 import Separator from '../common/separator/index.vue'
 import Compound from '../common/compound/index.vue'
 import type { PrefSelectOption } from '../common/types'
+import { isOsx } from '@/util'
 
 interface ThemePreview {
   name: string
@@ -114,6 +116,7 @@ interface ThemePreview {
 const themes = ref<ThemePreview[]>([])
 
 const { t } = useI18n()
+const showFrostedGlassControl = isOsx
 const preferenceStore = usePreferencesStore()
 
 const { followSystemTheme, lightModeTheme, darkModeTheme, theme, customCss, frostedGlass } =

@@ -2194,7 +2194,8 @@
     "sortAscending": "Artan",
     "sortDescending": "Azalan",
     "frostedGlassEnabled": "Buzlu Cam: Açık",
-    "frostedGlassDisabled": "Buzlu Cam: Kapalı"
+    "frostedGlassDisabled": "Buzlu Cam: Kapalı",
+    "refreshWorkspace": "Dosyaları Yenile"
   },
   "statusBar": {
     "wordsReadTime": "{words} kelime · ~{mins} dk"

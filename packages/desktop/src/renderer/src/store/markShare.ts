@@ -277,6 +277,12 @@ export const useMarkShareStore = defineStore('markShare', () => {
   }
 
   function showDragRadar(paths: string[], isExternal: boolean): void {
+    if (!isExternal) {
+      const activeEl = document.activeElement as HTMLElement | null
+      if (activeEl?.closest('input.rename, input.new-input')) {
+        return
+      }
+    }
     if (hideRadarTimer) {
       clearTimeout(hideRadarTimer)
       hideRadarTimer = null

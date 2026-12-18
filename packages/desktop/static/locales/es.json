@@ -2194,7 +2194,8 @@
     "sortAscending": "Ascendente",
     "sortDescending": "Descendente",
     "frostedGlassEnabled": "Vidrio esmerilado: Activado",
-    "frostedGlassDisabled": "Vidrio esmerilado: Desactivado"
+    "frostedGlassDisabled": "Vidrio esmerilado: Desactivado",
+    "refreshWorkspace": "Actualizar archivos"
   },
   "statusBar": {
     "wordsReadTime": "{words} palabras · ~{mins} min"

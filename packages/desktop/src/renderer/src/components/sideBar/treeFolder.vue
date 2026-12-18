@@ -8,7 +8,7 @@
         { active: activeItem?.pathname === folder.pathname || selectedNotePath === folder.pathname }
       ]"
       :title="folder.pathname"
-      draggable="true"
+      :draggable="renameCache !== folder.pathname"
       @click="folderNameClick"
       @dblclick="folderNameDoubleClick"
       @dragstart.stop="handleFolderDragStart"
@@ -33,6 +33,8 @@
         type="text"
         class="rename"
         @click.stop="noop"
+        @mousedown.stop
+        @dragstart.stop.prevent
         @keydown.enter.prevent="renameFromKeyboard"
         @blur="renameOnBlur"
       />
@@ -64,6 +66,8 @@
         type="text"
         :placeholder="createPlaceholder"
         class="new-input"
+        @mousedown.stop
+        @dragstart.stop.prevent
         :style="{ 'margin-left': `${depth * 5 + 15}px` }"
         @keydown.enter.prevent="handleInputEnterFromKeyboard"
         @blur="handleInputBlur"
@@ -122,6 +126,15 @@ const projectStore = useProjectStore()
 const markShareStore = useMarkShareStore()
 
 const handleFolderDragStart = (event: DragEvent): void => {
+  const target = event.target as HTMLElement | null
+  if (
+    renameCache.value === props.folder.pathname ||
+    target?.closest('input, textarea, select, [contenteditable="true"]')
+  ) {
+    event.preventDefault()
+    event.stopPropagation()
+    return
+  }
   if (!props.folder?.pathname || !event.dataTransfer) return
   event.dataTransfer.effectAllowed = 'copy'
   event.dataTransfer.setData(

@@ -1,5 +1,5 @@
 import { app, globalShortcut } from 'electron'
-import { execSync } from 'child_process'
+import { exec, execFile } from 'child_process'
 import fs from 'fs'
 import path from 'path'
 import os from 'os'
@@ -42,12 +42,94 @@ const removePidFile = (): void => {
   }
 }
 
+let markShotHisProcessCache = false
+let markShotHisCheckInFlight = false
+let lastMarkShotHisCheckAt = 0
+const PROCESS_SCAN_COOLDOWN_MS = 30000
+
+const checkHeartbeatPidFile = (filename: string): boolean => {
+  try {
+    const pidFile = path.join(PID_DIR, filename)
+    if (fs.existsSync(pidFile)) {
+      const info = JSON.parse(fs.readFileSync(pidFile, 'utf-8'))
+      if (info && info.pid && info.pid !== process.pid) {
+        process.kill(info.pid, 0)
+        return true
+      }
+    }
+  } catch {}
+  return false
+}
+
+const refreshMarkShotHisProcessCache = (force = false): void => {
+  const now = Date.now()
+  if (markShotHisCheckInFlight) return
+  if (!force && now - lastMarkShotHisCheckAt < PROCESS_SCAN_COOLDOWN_MS) return
+  if (checkHeartbeatPidFile('markshothis.json')) {
+    markShotHisProcessCache = true
+    lastMarkShotHisCheckAt = now
+    return
+  }
+  markShotHisCheckInFlight = true
+  lastMarkShotHisCheckAt = now
+  const done = (running: boolean): void => {
+    markShotHisProcessCache = running
+    markShotHisCheckInFlight = false
+  }
+
+  if (process.platform === 'darwin') {
+    exec(
+      'pgrep -x MarkShotHis || pgrep -f "MarkShotHis.app/Contents/MacOS" || pgrep -f "markshothis/out/main"',
+      { encoding: 'utf-8', timeout: 800 },
+      (err, stdout) => {
+        if (err || !stdout) {
+          done(false)
+          return
+        }
+        const pids = stdout
+          .trim()
+          .split('\n')
+          .map((p) => parseInt(p.trim(), 10))
+          .filter((p) => !isNaN(p) && p !== process.pid)
+        done(pids.length > 0)
+      }
+    )
+  } else if (process.platform === 'win32') {
+    execFile(
+      'tasklist.exe',
+      ['/FI', 'IMAGENAME eq markshothis.exe', '/NH'],
+      { encoding: 'utf-8', timeout: 1000, windowsHide: true },
+      (err, stdout) => {
+        if (err || !stdout) {
+          done(false)
+          return
+        }
+        done(/markshothis\.exe/i.test(stdout))
+      }
+    )
+  } else {
+    exec('pgrep -x markshothis || pgrep -f "markshothis"', { encoding: 'utf-8', timeout: 800 }, (err, stdout) => {
+      if (err || !stdout) {
+        done(false)
+        return
+      }
+      const pids = stdout
+        .trim()
+        .split('\n')
+        .map((p) => parseInt(p.trim(), 10))
+        .filter((p) => !isNaN(p) && p !== process.pid)
+      done(pids.length > 0)
+    })
+  }
+}
+
 /**
  * Check whether MarkShotHis standalone app is currently running.
  * Priority rule: If MarkShotHis is active, MarkNotePro yields global shortcuts 1 and 2 to avoid conflicts.
+ * Never block the shortcut callback synchronously with external process commands (`tasklist` / `pgrep`).
  */
 export const isMarkShotHisRunning = (): boolean => {
-  // 1. Check PID heartbeat file in ~/.mark-suite/running/markshothis.json
+  // 1. Fast synchronous PID heartbeat file check in ~/.mark-suite/running/markshothis.json
   try {
     const pidFile = path.join(os.homedir(), '.mark-suite', 'running', 'markshothis.json')
     if (fs.existsSync(pidFile)) {
@@ -61,43 +143,9 @@ export const isMarkShotHisRunning = (): boolean => {
     }
   } catch {}
 
-  // 2. Process table check
-  try {
-    if (process.platform === 'darwin') {
-      const out = execSync('pgrep -x MarkShotHis || pgrep -f "MarkShotHis.app/Contents/MacOS" || pgrep -f "markshothis/out/main"', {
-        encoding: 'utf-8',
-        timeout: 500,
-        stdio: ['ignore', 'pipe', 'ignore']
-      })
-      const pids = out
-        .trim()
-        .split('\n')
-        .map((p) => parseInt(p.trim(), 10))
-        .filter((p) => !isNaN(p) && p !== process.pid)
-      return pids.length > 0
-    } else if (process.platform === 'win32') {
-      const out = execSync('tasklist /FI "IMAGENAME eq markshothis.exe" /NH', {
-        encoding: 'utf-8',
-        timeout: 800,
-        stdio: ['ignore', 'pipe', 'ignore']
-      })
-      return /markshothis\.exe/i.test(out)
-    } else {
-      const out = execSync('pgrep -x markshothis || pgrep -f "markshothis"', {
-        encoding: 'utf-8',
-        timeout: 500,
-        stdio: ['ignore', 'pipe', 'ignore']
-      })
-      const pids = out
-        .trim()
-        .split('\n')
-        .map((p) => parseInt(p.trim(), 10))
-        .filter((p) => !isNaN(p) && p !== process.pid)
-      return pids.length > 0
-    }
-  } catch {
-    return false
-  }
+  // 2. Return cached async process check (and kick off background refresh if stale)
+  refreshMarkShotHisProcessCache()
+  return markShotHisProcessCache
 }
 
 // 1. Screenshot Shortcuts: 1 (Ctrl+Shift+1 / Cmd+Shift+1 / F1)
@@ -190,13 +238,22 @@ export const registerGlobalShortcuts = (): void => {
     }
   }
 
-  // Initial registration
+  // Initial registration and throttled background MarkShotHis check
+  refreshMarkShotHisProcessCache(true)
   tryRegister()
 
-  // In case marktext-pro yielded a moment later, ensure all shortcuts are registered
+  // In case marktext-pro yielded a moment later, retry registration briefly until settled
+  let registrationAttempts = 0
   const retryTimer = setInterval(() => {
+    registrationAttempts += 1
     tryRegister()
-  }, 2000)
+    const allRegistered =
+      screenshotShortcuts.every((s) => globalShortcut.isRegistered(s)) &&
+      clipboardShortcuts.every((s) => globalShortcut.isRegistered(s))
+    if (allRegistered || registrationAttempts >= 5) {
+      clearInterval(retryTimer)
+    }
+  }, 4000)
 
   app.on('will-quit', () => {
     clearInterval(retryTimer)

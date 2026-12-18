@@ -1824,7 +1824,8 @@
     "sortAscending": "Ascending",
     "sortDescending": "Descending",
     "frostedGlassEnabled": "Frosted Glass: On",
-    "frostedGlassDisabled": "Frosted Glass: Off"
+    "frostedGlassDisabled": "Frosted Glass: Off",
+    "refreshWorkspace": "Refresh Files"
   },
   "statusBar": {
     "wordsReadTime": "{words} words · ~{mins} min"

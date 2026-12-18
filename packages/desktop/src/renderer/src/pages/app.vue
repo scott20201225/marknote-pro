@@ -549,10 +549,21 @@ const setupDragDropHandler = (): void => {
     )
   }
 
+  const isSidebarTextEditing = (e: DragEvent): boolean => {
+    if (projectStore.renameCache) return true
+    const target = e.target as HTMLElement | null
+    const active = document.activeElement as HTMLElement | null
+    return !!(
+      target?.closest('input.rename, input.new-input') ||
+      active?.closest('input.rename, input.new-input')
+    )
+  }
+
   const onDragEnter = (e: DragEvent): void => {
     if (!e.dataTransfer || !e.dataTransfer.types.length) return
     const types = Array.from(e.dataTransfer.types)
     if (types.includes('application/x-markshare-paths')) {
+      if (isSidebarTextEditing(e)) return
       e.preventDefault()
       markShareStore.showDragRadar(markShareStore.dragRadarPaths, false)
       return
@@ -566,6 +577,7 @@ const setupDragDropHandler = (): void => {
     if (!e.dataTransfer || !e.dataTransfer.types.length) return
 
     if (e.dataTransfer.types.indexOf('application/x-markshare-paths') >= 0) {
+      if (isSidebarTextEditing(e)) return
       e.preventDefault()
       e.dataTransfer.dropEffect = 'copy'
       markShareStore.showDragRadar(markShareStore.dragRadarPaths, false)

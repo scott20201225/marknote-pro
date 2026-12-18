@@ -174,6 +174,29 @@
         </el-popover>
 
         <el-tooltip
+          :content="t('titleBar.refreshWorkspace')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :class="{ 'is-refreshing': isRefreshingWorkspace }"
+            :disabled="!workspaceRootPath"
+            :aria-label="t('titleBar.refreshWorkspace')"
+            @click.stop="refreshWorkspace"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8" />
+              <path d="M3 3v5h5" />
+              <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16" />
+              <path d="M16 16h5v5" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-tooltip
+          v-if="showFrostedGlassControl"
           :content="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
           placement="bottom"
           :open-delay="400"
@@ -296,6 +319,7 @@
 <script setup lang="ts">
 import { usePreferencesStore } from '@/store/preferences.js'
 import { useLayoutStore } from '@/store/layout'
+import { useProjectStore } from '@/store/project'
 import { ref, computed, watch, onMounted, onBeforeUnmount } from 'vue'
 import { storeToRefs } from 'pinia'
 import { minimizePath, restorePath, maximizePath } from '../../assets/window-controls.js'
@@ -326,9 +350,11 @@ const props = defineProps<{
 const preferencesStore = usePreferencesStore()
 const editorStore = useEditorStore()
 const layoutStore = useLayoutStore()
+const projectStore = useProjectStore()
 const { t } = useI18n()
 
 const isOsx = isOsxPlatform
+const showFrostedGlassControl = isOsxPlatform
 const windowIconMinimize = minimizePath
 const windowIconRestore = restorePath
 const windowIconMaximize = maximizePath
@@ -350,7 +376,12 @@ onMounted(async () => {
 const { titleBarStyle, sourceCode, frostedGlass, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
 const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
+const { projectTree } = storeToRefs(projectStore)
 const sortPopoverVisible = ref(false)
+const isRefreshingWorkspace = ref(false)
+let refreshSpinTimer: ReturnType<typeof setTimeout> | null = null
+
+const workspaceRootPath = computed(() => projectTree.value?.pathname || '')
 
 watch(sortPopoverVisible, (visible) => {
   if (visible) {
@@ -419,6 +450,20 @@ const openWorkspaceFileSearch = () => {
   bus.emit('cmd::execute', 'file.quick-open')
 }
 
+const refreshWorkspace = () => {
+  const rootPath = workspaceRootPath.value
+  if (!rootPath) return
+  if (refreshSpinTimer) {
+    clearTimeout(refreshSpinTimer)
+  }
+  isRefreshingWorkspace.value = true
+  window.electron.ipcRenderer.send('mt::reload-workspace', rootPath)
+  refreshSpinTimer = setTimeout(() => {
+    isRefreshingWorkspace.value = false
+    refreshSpinTimer = null
+  }, 550)
+}
+
 const setFileSortBy = (value: string) => {
   preferencesStore.SET_SINGLE_PREFERENCE({
     type: 'fileSortBy',
@@ -434,6 +479,7 @@ const setFileSortOrder = (value: 'asc' | 'desc') => {
 }
 
 const toggleFrostedGlass = () => {
+  if (!showFrostedGlassControl) return
   preferencesStore.SET_SINGLE_PREFERENCE({
     type: 'frostedGlass',
     value: !frostedGlass.value
@@ -641,6 +687,19 @@ onBeforeUnmount(() => {
 :deep(.titlebar-quick-button.is-active) {
   background: color-mix(in srgb, var(--themeColor) 14%, transparent);
   color: var(--themeColor);
+}
+
+:deep(.titlebar-quick-button.is-refreshing svg) {
+  animation: titlebar-spin 0.55s linear;
+}
+
+@keyframes titlebar-spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .title-no-drag {

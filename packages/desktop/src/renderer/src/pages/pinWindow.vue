@@ -201,6 +201,7 @@
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import type { PinWindowPayload } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
+import { isOsx } from '@/util'
 
 const isDarkTheme = ref(false)
 const isFrosted = ref(false)
@@ -2373,9 +2374,9 @@ onMounted(async () => {
           currentLang.value = prefs.language
         }
         if (typeof prefs.frostedGlass === 'boolean') {
-          isFrosted.value = prefs.frostedGlass
+          isFrosted.value = isOsx && prefs.frostedGlass
         } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-          isFrosted.value = prefs.editorFrostedGlass
+          isFrosted.value = isOsx && prefs.editorFrostedGlass
         }
       }
     })

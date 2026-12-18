@@ -74,6 +74,9 @@ export class ClipboardModalWindow {
     } catch (err) {
       log.warn('[ClipboardModal] Failed to read preferences.json:', err as Error)
     }
+    if (!isOsx) {
+      frostedGlass = false
+    }
     return { theme, isDark: isDarkThemeId(theme), lang, frostedGlass }
   }
 

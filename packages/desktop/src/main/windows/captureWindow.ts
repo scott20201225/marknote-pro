@@ -28,6 +28,126 @@ export class CaptureWindowManager {
   private _wasEditorActive = false
   private _fallbackTimer: NodeJS.Timeout | null = null
   private _hasPromptedSystemPermission = false
+  private _captureSeq = 0
+  private _activeCaptureId = 0
+  private _isRendererReady = false
+
+  private _bgraToRgba(bgra: Buffer): Uint8Array {
+    const out = new Uint8Array(bgra.length)
+    for (let i = 0; i < bgra.length; i += 4) {
+      out[i] = bgra[i + 2]!
+      out[i + 1] = bgra[i + 1]!
+      out[i + 2] = bgra[i]!
+      out[i + 3] = bgra[i + 3]!
+    }
+    return out
+  }
+
+  private _buildCaptureUrl(winId: number): string {
+    const baseUrl =
+      process.env.NODE_ENV === 'development'
+        ? process.env['ELECTRON_RENDERER_URL']!
+        : `file://${path.join(__dirname, '../renderer/index.html')}`
+
+    const url = new URL(baseUrl)
+    url.searchParams.set('wid', String(winId))
+    url.searchParams.set('type', 'capture')
+    try {
+      url.searchParams.set('udp', app.getPath('userData'))
+    } catch {}
+    url.hash = '/capture'
+    return url.toString()
+  }
+
+  private _createCaptureWindow(bounds: { x: number; y: number; width: number; height: number }): BrowserWindow {
+    this._isRendererReady = false
+    const win = new BrowserWindow({
+      x: bounds.x,
+      y: bounds.y,
+      width: bounds.width,
+      height: bounds.height,
+      type: isOsx ? 'panel' : undefined,
+      useContentSize: false,
+      frame: false,
+      resizable: false,
+      movable: false,
+      thickFrame: false,
+      minimizable: false,
+      maximizable: false,
+      closable: true,
+      alwaysOnTop: false,
+      skipTaskbar: true,
+      enableLargerThanScreen: true,
+      fullscreen: false,
+      fullscreenable: false,
+      transparent: false, // 实体不透明全屏窗口，杜绝任何透底与 DWM 混合导致的重影/双任务栏
+      backgroundColor: '#000000',
+      hasShadow: false,
+      show: false,
+      webPreferences: {
+        preload: path.join(__dirname, '../preload/index.js'),
+        sandbox: true,
+        contextIsolation: true,
+        nodeIntegration: false
+      }
+    })
+
+    if (isOsx) {
+      win.setAlwaysOnTop(true, 'status', 1)
+      win.setVisibleOnAllWorkspaces(true, {
+        visibleOnFullScreen: true,
+        skipTransformProcessType: true
+      })
+    }
+
+    win.webContents.once('did-finish-load', () => {
+      this._isRendererReady = true
+    })
+
+    win.on('closed', () => {
+      try {
+        globalShortcut.unregister('Escape')
+        globalShortcut.unregister('CommandOrControl+Escape')
+      } catch {}
+      if (this._win === win) {
+        this._win = null
+      }
+      this._isRendererReady = false
+      this._isCapturing = false
+      this._isClosing = false
+      this._currentPayload = null
+    })
+
+    void win.loadURL(this._buildCaptureUrl(win.id))
+    return win
+  }
+
+  public prewarm(): void {
+    if (isOsx) return
+    if (this._win && !this._win.isDestroyed()) return
+    try {
+      const display = screen.getPrimaryDisplay()
+      this._win = this._createCaptureWindow(display.bounds)
+    } catch (err) {
+      log.warn('[CaptureWindowManager] prewarm failed:', err)
+    }
+  }
+
+  public destroyPrewarmedWindow(): void {
+    if (this._fallbackTimer) {
+      clearTimeout(this._fallbackTimer)
+      this._fallbackTimer = null
+    }
+    this._currentPayload = null
+    this._isCapturing = false
+    this._isRendererReady = false
+    if (this._win && !this._win.isDestroyed()) {
+      try {
+        this._win.destroy()
+      } catch {}
+      this._win = null
+    }
+  }
 
   public get currentPayload(): ScreenCaptureDisplayInfo | null {
     return this._currentPayload
@@ -60,7 +180,7 @@ export class CaptureWindowManager {
       this._fallbackTimer = null
     }
 
-    if (this._win && !this._win.isDestroyed()) {
+    if (this._win && !this._win.isDestroyed() && isOsx) {
       try {
         this._win.destroy()
       } catch {}
@@ -72,6 +192,7 @@ export class CaptureWindowManager {
       const scaleFactor = currentDisplay.scaleFactor || 1
 
       let dataUrl = ''
+      let bitmap: { width: number; height: number; rgba: Uint8Array } | undefined
       let windowList: Array<{ x: number; y: number; w: number; h: number; owner?: string; title?: string }> = []
 
       if (isOsx) {
@@ -112,7 +233,7 @@ export class CaptureWindowManager {
         await Promise.all([capturePromise, windowsPromise])
       }
 
-      if (!dataUrl) {
+      if (!dataUrl && !bitmap) {
         try {
           const reqW = Math.max(1, Math.round(bounds.width * scaleFactor))
           const reqH = Math.max(1, Math.round(bounds.height * scaleFactor))
@@ -143,14 +264,24 @@ export class CaptureWindowManager {
           }
 
           if (targetSource) {
-            dataUrl = targetSource.thumbnail.toDataURL()
+            const imgSize = targetSource.thumbnail.getSize()
+            const rawBgra = targetSource.thumbnail.toBitmap()
+            if (imgSize.width > 0 && imgSize.height > 0 && rawBgra.length === imgSize.width * imgSize.height * 4) {
+              bitmap = {
+                width: imgSize.width,
+                height: imgSize.height,
+                rgba: this._bgraToRgba(rawBgra)
+              }
+            } else {
+              dataUrl = targetSource.thumbnail.toDataURL()
+            }
           }
         } catch (dcErr) {
           log.warn('[CaptureWindowManager] desktopCapturer getSources error:', dcErr)
         }
       }
 
-      if (!dataUrl) {
+      if (!dataUrl && !bitmap) {
         this._isCapturing = false
         const accessStatus = isOsx ? systemPreferences.getMediaAccessStatus('screen') : 'unknown'
         log.error('[CaptureWindowManager] Both screencapture and desktopCapturer failed. accessStatus:', accessStatus)
@@ -191,46 +322,23 @@ export class CaptureWindowManager {
         return
       }
 
-      this._win = new BrowserWindow({
-        x: bounds.x,
-        y: bounds.y,
-        width: bounds.width,
-        height: bounds.height,
-        type: isOsx ? 'panel' : undefined,
-        useContentSize: false,
-        frame: false,
-        resizable: false,
-        movable: false,
-        thickFrame: false,
-        minimizable: false,
-        maximizable: false,
-        closable: true,
-        alwaysOnTop: true,
-        skipTaskbar: true,
-        enableLargerThanScreen: true,
-        fullscreen: false,
-        fullscreenable: false,
-        transparent: false, // 实体不透明全屏窗口，杜绝任何透底与 DWM 混合导致的重影/双任务栏
-        backgroundColor: '#000000',
-        hasShadow: false,
-        show: false,
-        webPreferences: {
-          preload: path.join(__dirname, '../preload/index.js'),
-          sandbox: true,
-          contextIsolation: true,
-          nodeIntegration: false
-        }
-      })
+      const captureId = ++this._captureSeq
+      this._activeCaptureId = captureId
 
-      // Auxiliary full-screen behavior:
-      // Must set visibleOnFullScreen immediately upon creation so macOS attaches this overlay
-      // to the current Space (including full-screen spaces) without jumping to Desktop 1!
-      if (isOsx) {
-        this._win.setAlwaysOnTop(true, 'status', 1)
-        this._win.setVisibleOnAllWorkspaces(true, {
-          visibleOnFullScreen: true,
-          skipTransformProcessType: true
-        })
+      if (!this._win || this._win.isDestroyed()) {
+        this._win = this._createCaptureWindow(bounds)
+      } else {
+        try {
+          if (this._win.isVisible()) {
+            this._win.hide()
+          }
+          this._win.setBounds({
+            x: bounds.x,
+            y: bounds.y,
+            width: bounds.width,
+            height: bounds.height
+          })
+        } catch {}
       }
 
       try {
@@ -246,52 +354,37 @@ export class CaptureWindowManager {
         log.warn('[CaptureWindowManager] Failed to register global emergency shortcuts:', gErr)
       }
 
-      const baseUrl =
-        process.env.NODE_ENV === 'development'
-          ? process.env['ELECTRON_RENDERER_URL']!
-          : `file://${path.join(__dirname, '../renderer/index.html')}`
-
-      const url = new URL(baseUrl)
-      url.searchParams.set('wid', String(this._win.id))
-      url.searchParams.set('type', 'capture')
-      try {
-        url.searchParams.set('udp', app.getPath('userData'))
-      } catch {}
-      url.hash = '/capture'
-
       const payload: ScreenCaptureDisplayInfo = {
+        captureId,
         id: currentDisplay.id,
         bounds,
         workArea: currentDisplay.workArea,
         windows: windowList,
         scaleFactor,
-        dataUrl
+        dataUrl,
+        bitmap
       }
       this._currentPayload = payload
 
-      this._win.webContents.once('did-finish-load', () => {
-        if (!this._win || this._win.isDestroyed()) return
+      const dispatchPayload = (): void => {
+        if (!this._win || this._win.isDestroyed() || this._activeCaptureId !== captureId) return
         this._win.webContents.send('mt::capture-data-ready', payload)
 
         // Safety fallback: only show after 2.5s if renderer signal fails,
         // preventing premature blank display that causes visual flicker.
         this._fallbackTimer = setTimeout(() => {
-          this.showCaptureWindow()
+          this.showCaptureWindow(captureId)
         }, 2500)
-      })
+      }
 
-      this._win.loadURL(url.toString())
-
-      this._win.on('closed', () => {
-        try {
-          globalShortcut.unregister('Escape')
-          globalShortcut.unregister('CommandOrControl+Escape')
-        } catch {}
-        this._win = null
-        this._isCapturing = false
-        this._isClosing = false
-        this._currentPayload = null
-      })
+      if (this._isRendererReady && !this._win.webContents.isLoadingMainFrame()) {
+        dispatchPayload()
+      } else {
+        this._win.webContents.once('did-finish-load', () => {
+          this._isRendererReady = true
+          dispatchPayload()
+        })
+      }
     } catch (err) {
       try {
         globalShortcut.unregister('Escape')
@@ -303,12 +396,15 @@ export class CaptureWindowManager {
     }
   }
 
-  public showCaptureWindow(): void {
+  public showCaptureWindow(captureId?: number): void {
+    if (typeof captureId === 'number' && captureId !== this._activeCaptureId) {
+      return
+    }
     if (this._fallbackTimer) {
       clearTimeout(this._fallbackTimer)
       this._fallbackTimer = null
     }
-    if (!this._win || this._win.isDestroyed() || this._win.isVisible()) return
+    if (!this._win || this._win.isDestroyed() || !this._isCapturing || this._win.isVisible()) return
 
     // Apply bounds and window levels onto target display
     try {
@@ -410,11 +506,29 @@ export class CaptureWindowManager {
       this._wasEditorActive = false
 
       if (this._win && !this._win.isDestroyed()) {
-        try {
-          this._win.setVisibleOnAllWorkspaces(false)
-        } catch {}
-        this._win.destroy()
-        this._win = null
+        if (isOsx) {
+          try {
+            this._win.setVisibleOnAllWorkspaces(false)
+          } catch {}
+          this._win.destroy()
+          this._win = null
+        } else {
+          // Keep non-macOS capture window prewarmed and hidden for instant zero-lag re-entry
+          try {
+            this._win.setAlwaysOnTop(false)
+          } catch {}
+          try {
+            this._win.setVisibleOnAllWorkspaces(false)
+          } catch {}
+          try {
+            if (this._win.isVisible()) {
+              this._win.hide()
+            }
+          } catch {}
+          try {
+            this._win.webContents.send('mt::capture-reset')
+          } catch {}
+        }
       }
     } catch (e) {
       log.error('[CaptureWindowManager] Error closing window:', e)

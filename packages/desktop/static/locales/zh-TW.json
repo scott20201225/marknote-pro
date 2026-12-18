@@ -2231,7 +2231,8 @@
     "sortAscending": "升冪",
     "sortDescending": "降冪",
     "frostedGlassEnabled": "毛玻璃：已開啟",
-    "frostedGlassDisabled": "毛玻璃：已關閉"
+    "frostedGlassDisabled": "毛玻璃：已關閉",
+    "refreshWorkspace": "重新整理檔案列表"
   },
   "statusBar": {
     "wordsReadTime": "{words} 詞 · 約 {mins} 分鐘"
