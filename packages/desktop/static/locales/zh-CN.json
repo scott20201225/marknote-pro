@@ -1403,7 +1403,10 @@
     "shareTitlePlaceholder": "默认取首个密钥名称，可手动修改",
     "shareTitleHint": "多条密钥默认取第 1 条名称；保存时自动过滤不能用于文件名的符号",
     "incomingFileNameLabel": "保存文件名（可修改）",
-    "incomingFileNamePlaceholder": "输入保存文件名（自动过滤非法字符，同名时按下方策略处理）"
+    "incomingFileNamePlaceholder": "输入保存文件名（自动过滤非法字符，同名时按下方策略处理）",
+    "invalidFileNameRule": "文件名不能包含系统非法字符（\\ / : * ? \" < > |）或系统保留名称",
+    "kdbxeClickRequireVaultTitle": "需要密钥库才能导入",
+    "kdbxeClickRequireVaultDesc": "请先新建密钥库或打开并解锁一个密钥库（.kdbx），再导入此 KDBXE 加密密钥文件。"
   },
   "dialog": {
     "cancel": "取消",

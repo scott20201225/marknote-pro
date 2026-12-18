@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "Standardmäßig erster Schlüsselname",
     "shareTitleHint": "Bei Mehrfachauswahl wird der erste Schlüsselname verwendet; ungültige Zeichen werden gefiltert",
     "incomingFileNameLabel": "Dateiname (bearbeitbar)",
-    "incomingFileNamePlaceholder": "Dateinamen eingeben"
+    "incomingFileNamePlaceholder": "Dateinamen eingeben",
+    "invalidFileNameRule": "Dateiname darf keine unzulässigen Zeichen (\\ / : * ? \" < > |) enthalten",
+    "kdbxeClickRequireVaultTitle": "Schlüsseltresor erforderlich",
+    "kdbxeClickRequireVaultDesc": "Bitte erstellen oder öffnen und entsperren Sie zuerst einen Schlüsseltresor (.kdbx), um diese KDBXE-Datei zu importieren."
   },
   "dialog": {
     "cancel": "Abbrechen",

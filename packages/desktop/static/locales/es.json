@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "Por defecto el primer nombre de clave",
     "shareTitleHint": "Si hay varias, usa el primer nombre; los símbolos no válidos se filtran automáticamente",
     "incomingFileNameLabel": "Nombre del archivo (editable)",
-    "incomingFileNamePlaceholder": "Introduce el nombre del archivo"
+    "incomingFileNamePlaceholder": "Introduce el nombre del archivo",
+    "invalidFileNameRule": "El nombre no puede contener caracteres no válidos (\\ / : * ? \" < > |)",
+    "kdbxeClickRequireVaultTitle": "Se requiere bóveda de claves",
+    "kdbxeClickRequireVaultDesc": "Crea o abre y desbloquea una bóveda (.kdbx) primero para importar este archivo KDBXE."
   },
   "dialog": {
     "cancel": "Cancelar",

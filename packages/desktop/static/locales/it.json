@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "Nome della prima chiave predefinito",
     "shareTitleHint": "Usa il nome della prima chiave se multiple; i caratteri non validi vengono filtrati",
     "incomingFileNameLabel": "Nome file (modificabile)",
-    "incomingFileNamePlaceholder": "Inserisci il nome del file"
+    "incomingFileNamePlaceholder": "Inserisci il nome del file",
+    "invalidFileNameRule": "Il nome non può contenere caratteri non validi (\\ / : * ? \" < > |)",
+    "kdbxeClickRequireVaultTitle": "Archivio chiavi richiesto",
+    "kdbxeClickRequireVaultDesc": "Crea o apri e sblocca prima un archivio (.kdbx) per importare questo file KDBXE."
   },
   "dialog": {
     "cancel": "Cancel",

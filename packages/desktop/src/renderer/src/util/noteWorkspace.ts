@@ -13,6 +13,7 @@ interface NoteNodeLike {
   isDrawing?: boolean
   isMindMap?: boolean
   isKdbx?: boolean
+  isKdbxe?: boolean
   isPdf?: boolean
   folders?: NoteNodeLike[]
   files?: NoteNodeLike[]
@@ -109,6 +110,7 @@ const isMarkdownFileName = (name: string): boolean => /\.md$/i.test(name)
 const isDrawingFileName = (name: string): boolean => /\.drawio$/i.test(name)
 const isMindMapFileName = (name: string): boolean => /\.smm$/i.test(name)
 const isKdbxFileName = (name: string): boolean => /\.kdbx$/i.test(name)
+const isKdbxeFileName = (name: string): boolean => /\.kdbxe$/i.test(name)
 const isPdfFileName = (name: string): boolean => /\.pdf$/i.test(name)
 
 const stripNotePrefix = (name: string): string => {
@@ -212,14 +214,15 @@ export const isValidNoteFilePath = (
   const isDrawing = isDrawingFileName(name)
   const isMindMap = isMindMapFileName(name)
   const isKdbx = isKdbxFileName(name)
+  const isKdbxe = isKdbxeFileName(name)
   const isPdf = isPdfFileName(name)
   const isDocument = isMarkdownFileName(name) || isCodeOrTextFileName(name)
-  if (!isDocument && !isDrawing && !isMindMap && !isKdbx && !isPdf) return false
+  if (!isDocument && !isDrawing && !isMindMap && !isKdbx && !isKdbxe && !isPdf) return false
 
   const parentPath = window.path.dirname(pathname)
   const parentName = window.path.basename(parentPath)
   if (!isValidNoteDirectoryPath(parentPath, rootPath)) return false
-  return isDrawing || isMindMap || isKdbx || isPdf || isNoteAreaName(parentName)
+  return isDrawing || isMindMap || isKdbx || isKdbxe || isPdf || isNoteAreaName(parentName)
 }
 
 export const getNoteNodeKind = (
@@ -337,7 +340,7 @@ export const getVisibleNoteFiles = (
   if (kind === 'root' || kind === 'group') {
     return node.files.filter(
       (child) =>
-        (child.isDrawing || child.isMindMap || child.isKdbx || isDrawingFileName(child.name) || isMindMapFileName(child.name) || isKdbxFileName(child.name)) &&
+        (child.isDrawing || child.isMindMap || child.isKdbx || child.isKdbxe || isDrawingFileName(child.name) || isMindMapFileName(child.name) || isKdbxFileName(child.name) || isKdbxeFileName(child.name)) &&
         getNoteNodeKind(child, rootPath) === 'document'
     )
   }

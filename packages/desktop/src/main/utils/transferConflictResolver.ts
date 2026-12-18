@@ -56,7 +56,7 @@ export function isSameOrChildDirectory(rootDir: string, targetDir: string): bool
 }
 
 export function isMarkNoteGroupVisibleSpecialDoc(fileName: string): boolean {
-  return /\.(drawio|smm|kdbx|pdf)$/i.test(fileName)
+  return /\.(drawio|smm|kdbx|kdbxe|pdf)$/i.test(fileName)
 }
 
 export function allocateUniqueRelativeFilePath(

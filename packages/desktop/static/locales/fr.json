@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "Nom de la première clé par défaut",
     "shareTitleHint": "Utilise le nom de la première clé si plusieurs sont sélectionnées ; caractères invalides filtrés",
     "incomingFileNameLabel": "Nom du fichier (modifiable)",
-    "incomingFileNamePlaceholder": "Saisir le nom du fichier"
+    "incomingFileNamePlaceholder": "Saisir le nom du fichier",
+    "invalidFileNameRule": "Le nom ne peut pas contenir de caractères interdits (\\ / : * ? \" < > |)",
+    "kdbxeClickRequireVaultTitle": "Coffre-fort requis",
+    "kdbxeClickRequireVaultDesc": "Veuillez créer ou ouvrir et déverrouiller un coffre-fort (.kdbx) avant d’importer ce fichier KDBXE."
   },
   "dialog": {
     "cancel": "Annuler",

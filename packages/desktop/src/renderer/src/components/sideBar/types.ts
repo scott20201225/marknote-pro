@@ -24,6 +24,7 @@ export interface TreeFileNode {
   isDrawing?: boolean
   isMindMap?: boolean
   isKdbx?: boolean
+  isKdbxe?: boolean
   isPdf?: boolean
 }
 

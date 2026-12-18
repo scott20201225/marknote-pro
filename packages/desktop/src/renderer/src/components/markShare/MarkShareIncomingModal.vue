@@ -79,7 +79,10 @@
           >
             <template #append>.kdbxe</template>
           </el-input>
-          <div v-if="effectiveCustomFileName" class="ms-save-current-path" :title="effectiveCustomFileName">
+          <div v-if="customFileNameInvalid" class="ms-filename-error">
+            {{ t('kdbx.invalidFileNameRule') }}
+          </div>
+          <div v-else-if="effectiveCustomFileName" class="ms-save-current-path" :title="effectiveCustomFileName">
             {{ effectiveCustomFileName }}
           </div>
         </div>
@@ -172,7 +175,7 @@
         </el-button>
         <el-button
           type="primary"
-          :disabled="!chosenDir"
+          :disabled="!chosenDir || (isMemoryStream && (!customFileStem.trim() || customFileNameInvalid))"
           :loading="busy"
           @click="handleAccept"
         >
@@ -189,7 +192,7 @@ import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
 import { useProjectStore } from '@/store/project'
-import { sanitizeKdbxeFileStem } from '@shared/safePath'
+import { hasInvalidKdbxeFileNameChars, sanitizeKdbxeFileStem } from '@shared/safePath'
 import OsDeviceIcon from './OsDeviceIcon.vue'
 
 import type {
@@ -226,6 +229,9 @@ const conflictStrategy = ref<MarkShareConflictStrategy>('rename')
 const conflictPreview = ref<MarkShareConflictPreview | null>(null)
 
 const isMemoryStream = computed(() => offer.value?.payloadKind === 'kdbx-stream')
+const customFileNameInvalid = computed(
+  () => isMemoryStream.value && hasInvalidKdbxeFileNameChars(customFileStem.value)
+)
 const effectiveCustomFileName = computed(() => {
   if (!isMemoryStream.value || !offer.value) return undefined
   const fallbackRaw = offer.value.items?.[0]?.name || offer.value.rootLabel || 'keys'
@@ -595,7 +601,13 @@ const handleChooseDir = async (): Promise<void> => {
 }
 
 const handleAccept = async (): Promise<void> => {
-  if (!offer.value || !chosenDir.value) return
+  if (
+    !offer.value ||
+    !chosenDir.value ||
+    (isMemoryStream.value && (!customFileStem.value.trim() || customFileNameInvalid.value))
+  ) {
+    return
+  }
   busy.value = true
   try {
     await markShareStore.acceptOffer(
@@ -759,6 +771,11 @@ const handleReject = async (): Promise<void> => {
   flex-direction: column;
   gap: 5px;
   margin-bottom: 10px;
+}
+
+.ms-filename-error {
+  font-size: 11px;
+  color: var(--el-color-danger, #f56c6c);
 }
 
 .ms-payload-box {

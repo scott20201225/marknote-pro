@@ -45,6 +45,16 @@ export function isSafeFileId(fileId: unknown): fileId is string {
 const FORBIDDEN_FILENAME_CHARS_RE = /[\\/:*?"<>|\x00-\x1f\x7f]/g
 const WINDOWS_RESERVED_NAME_RE = /^(CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9])$/i
 
+export function hasInvalidKdbxeFileNameChars(raw: string): boolean {
+  if (typeof raw !== 'string') return false
+  const trimmed = raw.trim()
+  if (!trimmed) return false
+  if (/[\\/:*?"<>|\x00-\x1f\x7f]/.test(trimmed)) return true
+  const bare = trimmed.replace(/\.kdbxe$/i, '').trim()
+  if (!bare || bare === '.' || bare === '..' || WINDOWS_RESERVED_NAME_RE.test(bare)) return true
+  return false
+}
+
 /**
  * Sanitize a user- or entry-supplied name into a cross-platform safe `.kdbxe` filename stem.
  */

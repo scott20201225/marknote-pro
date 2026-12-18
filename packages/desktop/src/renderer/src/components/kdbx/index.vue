@@ -291,7 +291,9 @@
             :placeholder="t('kdbx.shareTitlePlaceholder')"
             autocomplete="off"
           />
-          <div class="kdbx-share-rule">{{ t('kdbx.shareTitleHint') }}</div>
+          <div class="kdbx-share-rule" :class="{ error: shareTitleInvalid }">
+            {{ shareTitleInvalid ? t('kdbx.invalidFileNameRule') : t('kdbx.shareTitleHint') }}
+          </div>
         </div>
         <div class="kdbx-share-field">
           <div class="kdbx-share-label-row">
@@ -349,7 +351,7 @@
           <el-button :disabled="sharingEntries" @click="shareDialogVisible = false">{{ t('common.cancel') }}</el-button>
           <el-button
             type="primary"
-            :disabled="!isKdbxPasswordValid(shareExtractionCode) || shareSelectedPeerKeys.length === 0"
+            :disabled="shareTitleInvalid || !shareTitle.trim() || !isKdbxPasswordValid(shareExtractionCode) || shareSelectedPeerKeys.length === 0"
             @click="goToShareConfirmStep"
           >
             {{ t('kdbx.shareNextStep') }}
@@ -386,7 +388,7 @@ import { useTerminalStore } from '@/store/terminal'
 import type { KdbxEntryDetail, KdbxEntryInput, KdbxEntryRevision, KdbxEntrySummary, KdbxField, KdbxGroupSummary, KdbxVaultSnapshot } from '@shared/types/kdbx'
 import type { ITerminalConnectionConfig, TerminalProtocolType } from '@shared/types/terminal'
 import { isKdbxPasswordValid, KDBX_PASSWORD_PATTERN } from '@shared/kdbxPassword'
-import { sanitizeKdbxeFileStem } from '@shared/safePath'
+import { hasInvalidKdbxeFileNameChars, sanitizeKdbxeFileStem } from '@shared/safePath'
 import { generateTotp, isTotpField, isTotpKey, isTotpValue, parseOtpUri } from '@shared/totp'
 import type { TotpGenerationResult } from '@shared/totp'
 import QrScanDialog from './qrScanDialog.vue'
@@ -983,6 +985,7 @@ const generateShareExtractionCode = (): void => {
   }
   shareExtractionCode.value = chars.join('')
 }
+const shareTitleInvalid = computed(() => hasInvalidKdbxeFileNameChars(shareTitle.value))
 const sanitizedShareFileName = computed(() => {
   const stem = sanitizeKdbxeFileStem(shareTitle.value, vaultDisplayName.value || 'keys')
   return `${stem}.kdbxe`
@@ -1003,14 +1006,21 @@ const copyShareExtractionCode = (): void => {
   shareCodeCopied.value = true
 }
 const goToShareConfirmStep = (): void => {
-  if (!isKdbxPasswordValid(shareExtractionCode.value) || shareSelectedPeerKeys.value.length === 0) return
+  if (
+    shareTitleInvalid.value ||
+    !shareTitle.value.trim() ||
+    !isKdbxPasswordValid(shareExtractionCode.value) ||
+    shareSelectedPeerKeys.length === 0
+  ) {
+    return
+  }
   shareDialogStep.value = 2
 }
 const openShareDialog = async (entryIds: string[]): Promise<void> => {
   if (!filePath.value || entryIds.length === 0) return
   shareEntryIds.value = [...new Set(entryIds)]
   const firstEntry = vault.value?.entries.find((e) => e.id === shareEntryIds.value[0])
-  shareTitle.value = (firstEntry?.title || '').trim() || vaultDisplayName.value || 'keys'
+  shareTitle.value = sanitizeKdbxeFileStem((firstEntry?.title || '').trim() || vaultDisplayName.value || 'keys', 'keys')
   shareSelectedPeerKeys.value = []
   shareDialogStep.value = 1
   shareCodeCopied.value = false
@@ -1032,8 +1042,10 @@ const submitShareViaMarkShare = async (): Promise<void> => {
   if (
     !filePath.value ||
     shareEntryIds.value.length === 0 ||
+    shareTitleInvalid.value ||
+    !shareTitle.value.trim() ||
     !isKdbxPasswordValid(shareExtractionCode.value) ||
-    shareSelectedPeerKeys.value.length === 0
+    shareSelectedPeerKeys.length === 0
   ) {
     return
   }

@@ -29,6 +29,7 @@ const isDrawioFile = (pathname: string): boolean =>
 
 const isMindMapFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.smm'
 const isKdbxFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.kdbx'
+const isKdbxeFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.kdbxe'
 const isPdfFile = (pathname: string): boolean => path.extname(pathname).toLowerCase() === '.pdf'
 
 type WatchType = 'dir' | 'file'
@@ -67,6 +68,7 @@ const add = async (
   const isDrawing = isDrawioFile(pathname)
   const isMindMap = isMindMapFile(pathname)
   const isKdbx = isKdbxFile(pathname)
+  const isKdbxe = isKdbxeFile(pathname)
   const isPdf = isPdfFile(pathname)
   const isDocument = isMarkdown || isCodeOrText
   const file: {
@@ -82,6 +84,7 @@ const add = async (
     isDrawing: boolean
     isMindMap: boolean
     isKdbx: boolean
+    isKdbxe: boolean
     isPdf: boolean
     data?: Awaited<ReturnType<typeof loadMarkdownFile>>
   } = {
@@ -97,6 +100,7 @@ const add = async (
     isDrawing,
     isMindMap,
     isKdbx,
+    isKdbxe,
     isPdf
   }
   if (isDocument) {
@@ -122,7 +126,7 @@ const add = async (
       }
     }
   }
-  if (isDocument || isDrawing || isMindMap || isKdbx || isPdf) {
+  if (isDocument || isDrawing || isMindMap || isKdbx || isKdbxe || isPdf) {
     win.webContents.send(EVENT_NAME[type], { type: 'add', change: file })
   }
 }
@@ -163,6 +167,7 @@ const change = async (
   const isDrawing = isDrawioFile(pathname)
   const isMindMap = isMindMapFile(pathname)
   const isKdbx = isKdbxFile(pathname)
+  const isKdbxe = isKdbxeFile(pathname)
   const isPdf = isPdfFile(pathname)
   const isDocument = isMarkdown || isCodeOrText
   if (isDocument) {
@@ -191,7 +196,7 @@ const change = async (
         })
       }
     }
-  } else if (isDrawing || isMindMap || isKdbx || isPdf) {
+  } else if (isDrawing || isMindMap || isKdbx || isKdbxe || isPdf) {
     try {
       const stats = await fsPromises.stat(pathname)
       win.webContents.send('mt::update-object-tree', {
@@ -302,6 +307,7 @@ class Watcher {
       isDrawioFile(pathname) ||
       isMindMapFile(pathname) ||
       isKdbxFile(pathname) ||
+      isKdbxeFile(pathname) ||
       isPdfFile(pathname)
     )
   }

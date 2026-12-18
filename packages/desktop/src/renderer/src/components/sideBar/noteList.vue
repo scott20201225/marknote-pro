@@ -110,6 +110,7 @@ import type { TreeFileNode, TreeNode } from './types'
 import type { MindMapStructure } from '@shared/types/files'
 import { MIND_MAP_STRUCTURES } from '../../util/mindmap'
 import { getPdfConfiguration } from '../../util/pdfConfiguration'
+import { handleKdbxeFileClick } from '../../util/kdbxeClick'
 
 const props = defineProps<{
   projectTree: TreeNode | null
@@ -275,6 +276,10 @@ const handleFileClick = (file: TreeFileNode): void => {
   }
   if (file.isMindMap || /\.smm$/i.test(pathname)) {
     void window.electron.ipcRenderer.invoke('mt::mindmap::open', pathname, getMindMapConfiguration())
+    return
+  }
+  if (file.isKdbxe || /\.kdbxe$/i.test(pathname)) {
+    void handleKdbxeFileClick(pathname)
     return
   }
   if (file.isKdbx || /\.kdbx$/i.test(pathname)) {

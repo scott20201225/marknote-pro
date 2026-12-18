@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "첫 번째 키 이름이 기본값 (수정 가능)",
     "shareTitleHint": "여러 항목 선택 시 첫 번째 키 이름을 사용하며 사용할 수 없는 기호는 자동 제거됩니다",
     "incomingFileNameLabel": "저장 파일명 (수정 가능)",
-    "incomingFileNamePlaceholder": "파일명 입력 (잘못된 문자 자동 제거)"
+    "incomingFileNamePlaceholder": "파일명 입력 (잘못된 문자 자동 제거)",
+    "invalidFileNameRule": "파일 이름에는 사용할 수 없는 기호(\\ / : * ? \" < > |)나 예약어를 포함할 수 없습니다",
+    "kdbxeClickRequireVaultTitle": "키 보관함 필요",
+    "kdbxeClickRequireVaultDesc": "이 KDBXE 파일을 가져오려면 먼저 키 보관함(.kdbx)을 새로 만들거나 열어 잠금을 해제하세요."
   },
   "dialog": {
     "cancel": "취소",

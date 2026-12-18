@@ -33,6 +33,7 @@ interface TreeFile {
   isDrawing?: boolean
   isMindMap?: boolean
   isKdbx?: boolean
+  isKdbxe?: boolean
 }
 
 type AddFileInput = Omit<TreeFile, 'id'>
@@ -183,6 +184,7 @@ export const addFile = (
     existingFile.isDrawing = file.isDrawing
     existingFile.isMindMap = file.isMindMap
     existingFile.isKdbx = file.isKdbx
+    existingFile.isKdbxe = file.isKdbxe
   } else {
     // Remove file content from object.
     const fileCopy: TreeFile = {
@@ -196,6 +198,7 @@ export const addFile = (
       isDrawing: file.isDrawing,
       isMindMap: file.isMindMap,
       isKdbx: file.isKdbx,
+      isKdbxe: file.isKdbxe,
       name: file.name,
       pathname: file.pathname
     }

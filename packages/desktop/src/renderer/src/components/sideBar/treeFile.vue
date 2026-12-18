@@ -57,6 +57,7 @@ import FileIcon from './icon.vue'
 import { showContextMenu } from '../../contextMenu/sideBar'
 import bus from '../../bus'
 import { getNoteDisplayName, isCodeOrTextFileName } from '../../util/noteWorkspace'
+import { handleKdbxeFileClick } from '../../util/kdbxeClick'
 import type { TreeFileNode } from './types'
 import { getDrawioConfiguration } from '@/util/drawioConfiguration'
 import { getMindMapConfiguration } from '@/util/mindmapConfiguration'
@@ -119,6 +120,8 @@ const isSupportedFile = computed<boolean>(() => {
     !!props.file.isDrawing ||
     !!props.file.isMindMap ||
     !!props.file.isKdbx ||
+    !!props.file.isKdbxe ||
+    /\.kdbxe$/i.test(props.file.pathname) ||
     !!props.file.isPdf ||
     /\.pdf$/i.test(props.file.pathname)
   )
@@ -145,6 +148,10 @@ const handleFileClick = (): void => {
       pathname,
       getMindMapConfiguration()
     )
+    return
+  }
+  if (props.file.isKdbxe || /\.kdbxe$/i.test(pathname)) {
+    void handleKdbxeFileClick(pathname)
     return
   }
   if (props.file.isKdbx || /\.kdbx$/i.test(pathname)) {

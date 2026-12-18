@@ -1175,7 +1175,10 @@
     "shareTitlePlaceholder": "Varsayılan olarak ilk anahtar adı",
     "shareTitleHint": "Birden fazla seçildiğinde ilk ad kullanılır; geçersiz karakterler otomatik temizlenir",
     "incomingFileNameLabel": "Kaydedilecek Dosya Adı",
-    "incomingFileNamePlaceholder": "Dosya adını girin"
+    "incomingFileNamePlaceholder": "Dosya adını girin",
+    "invalidFileNameRule": "Dosya adı geçersiz karakterler (\\ / : * ? \" < > |) içeremez",
+    "kdbxeClickRequireVaultTitle": "Anahtar Kasası Gerekli",
+    "kdbxeClickRequireVaultDesc": "Bu KDBXE dosyasını içe aktarmak için lütfen önce bir anahtar kasası (.kdbx) oluşturun veya açıp kilidini açın."
   },
   "dialog": {
     "cancel": "İptal",

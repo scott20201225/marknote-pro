@@ -1210,7 +1210,10 @@
     "shareTitlePlaceholder": "預設取首個金鑰名稱，可手動修改",
     "shareTitleHint": "多條金鑰預設取第 1 條名稱；儲存時自動過濾不可用於檔名的符號",
     "incomingFileNameLabel": "儲存檔名（可修改）",
-    "incomingFileNamePlaceholder": "輸入儲存檔名（自動過濾非法字元，同名時依下方策略處理）"
+    "incomingFileNamePlaceholder": "輸入儲存檔名（自動過濾非法字元，同名時依下方策略處理）",
+    "invalidFileNameRule": "檔名不可包含系統非法字元（\\ / : * ? \" < > |）或系統保留名稱",
+    "kdbxeClickRequireVaultTitle": "需要金鑰庫才能匯入",
+    "kdbxeClickRequireVaultDesc": "請先新增金鑰庫或開啟並解鎖一個金鑰庫（.kdbx），再匯入此 KDBXE 加密金鑰檔案。"
   },
   "dialog": {
     "cancel": "取消",
