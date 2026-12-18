@@ -8,20 +8,25 @@
   - 修复局域网分享路径穿越、Markdown/HTML 预览 XSS 净化与多端路径冲突处理校验，新增同 IP 暴力破解限流锁定；
   - LAN Share 访问密码改为仅内存驻留（重启后需重新设置），强制启用最长 60 分钟自动关闭限制（支持随时调整关闭倒计时）。
 - **KDBX 密钥通过 MarkShare 加密分享 / KDBX MarkShare .kdbxe Sharing**:
-  - 传输层保持端到端 `X25519 + AES-256-GCM` 自动加密并取消所有 MarkShare 6 位确认码；去除发送方开启被发现限制；
+  - 传输层保持端到端 `X25519 + AES-256-GCM` 自动加密；去除发送方开启被发现限制；
   - 发送方纯内存在 RAM 中生成 `.kdbxe`（零落盘临时文件），自动生成 16 位最强随机提取密钥（明文单次展示、支持复制与动态两步复制确认），分享文件名默认取首条选中密钥名称且支持实时非法字符校验；
   - 接收方默认保存至工作区 `Kdbxes` 目录（MarkNotePro 为 `GROUP_Dump/AREA_Kdbxes`，MarkTextPro 为 `Dump/Kdbxes`），支持修改保存文件名与重名冲突策略；
   - 工作区侧边栏正式识别 `.kdbxe` 文件与点击引导；KDBX 导入优先打开 `Kdbxes` 目录，导入成功后弹窗询问是否清理临时 `.kdbxe` 文件；修复 KDBX 解锁后自动锁定定时器。
+- **MarkShare 设备信息与密码保护增强 / MarkShare Device Info & 16-Char Password Protection**:
+  - 当前设备卡片新增局域网物理 IPv4 展示与「复制设备信息」一键复制按钮，便于接收方发送设备标识给发送方核对；
+  - 新增默认开启的「开启密码保护」选项：开启后为文件/拖拽分享自动生成 16 位强随机提取密码（同批次多设备共享同一密码，KDBX 分享复用提取密码）并将确认超时延长至 120 秒，发送端倒计时悬浮条支持查看与复制密码，接收端支持 5 次错误锁定校验；关闭时保持 60 秒确认免密直传；
+  - 剥离 Electron IPC 远程调用错误前缀并高亮密码错误提示，同时屏蔽测试环境 UDP 发现广播并按端点去重在线设备列表。
 
 ### 🐛 修复与性能优化 / Fixes & Performance Improvements
 
 - **工作区文件/文件夹操作与刷新完善 / Workspace File Lifecycle & Manual Refresh**:
   - 修复 Windows / Linux / macOS 下文件夹重命名与删除失败问题（操作期间挂起受影响目录监听器），删除文件夹后自动关闭对应已打开标签页；
   - 禁止在侧边栏重命名/新建输入状态触发 MarkShare 拖拽浮窗，并在标题栏排序旁新增「刷新工作区」按钮与目录子树扫描。
-- **卡顿、截图标注与毛玻璃优化 / Responsiveness, Capture & Frosted Glass**:
+- **卡顿、截图标注与画布残影修复 / Responsiveness, Capture & Canvas Ghosting Fixes**:
   - 异步化主进程编辑器缓冲持久化、日志写入与快捷键进程检查，按需启停 KDBX 1 秒锁屏轮询定时器；
   - 优化 Windows / Linux 截图标注预热窗口复用、原地 `Uint32Array` 位图转换与延迟马赛克计算，消除 ~2 秒截图延迟与闪烁；
-  - Windows / Linux / 鸿蒙强制关闭毛玻璃并隐藏开关（仅保留 macOS 可用），恢复渲染进程路由同步加载。
+  - Windows / Linux / 鸿蒙强制关闭毛玻璃并隐藏开关（仅保留 macOS 可用），恢复渲染进程路由同步加载；
+  - 修复关闭毛玻璃时 MindMap / Draw.io 的 `WebContentsView` 仍使用透明底色导致画布拖拽残影的问题，并在开启毛玻璃时隔离背景与 SVG 合成层。
 
 ## [1.4.2] - 2026-12-17
 
