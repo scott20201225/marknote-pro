@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "Hedef Cihazlar",
     "shareMarkShareDisabledTip": "Önce kenar çubuğundan MarkShare hizmetini açın",
     "shareSendBtn": "Şifreli Gönder",
-    "shareSentSuccess": "Gönderildi. Alıcıya ({sas}) kodunu ve çıkarma kodunu iletin.",
+    "shareSentSuccess": "Şifreli anahtar akışı gönderildi. Çıkarma kodunu alıcıyla paylaşın.",
     "shareImportTitle": "Alınan Anahtarları İçe Aktar (.kdbxe)",
     "shareImportFileLabel": "Anahtar Paketi (.kdbxe)",
     "shareImportFilePlaceholder": "Alınan .kdbxe dosyasını seçin",

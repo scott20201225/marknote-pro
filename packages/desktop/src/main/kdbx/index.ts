@@ -859,10 +859,6 @@ export const registerKdbxHandlers = (): void => {
     const encryptedBuffer = await createEncryptedKdbxeBuffer(entries, req.extractionCode, copyEntryToGroup)
 
     const manager = getMarkShareManager()
-    if (!manager.getConfigState().enabled) {
-      encryptedBuffer.fill(0)
-      throw new Error('请先开启 MarkShare 服务后再分享密钥')
-    }
 
     const baseStem =
       path

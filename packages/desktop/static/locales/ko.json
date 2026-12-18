@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "수신 기기 선택",
     "shareMarkShareDisabledTip": "먼저 사이드바에서 MarkShare를 활성화하세요",
     "shareSendBtn": "암호화 전송",
-    "shareSentSuccess": "암호화된 키를 전송했습니다. 수신자에게 확인 코드 ({sas})와 추출 코드를 전달하세요.",
+    "shareSentSuccess": "암호화된 키 스트림을 전송했습니다. 수신자에게 추출 코드를 알려주세요.",
     "shareImportTitle": "수신한 키 가져오기 (.kdbxe)",
     "shareImportFileLabel": "키 패키지 (.kdbxe)",
     "shareImportFilePlaceholder": "수신한 .kdbxe 파일 선택",

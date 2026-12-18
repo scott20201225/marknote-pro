@@ -1176,7 +1176,7 @@
     "shareTargetDevices": "選擇接收裝置",
     "shareMarkShareDisabledTip": "請先在左側邊欄開啟 MarkShare 服務",
     "shareSendBtn": "加密傳送",
-    "shareSentSuccess": "加密密鑰包已傳送，請告知接收方 6 位確認碼 ({sas}) 與提取碼",
+    "shareSentSuccess": "加密金鑰包已發送，請告知接收方提取碼",
     "shareImportTitle": "匯入收到的密鑰 (.kdbxe)",
     "shareImportFileLabel": "密鑰包檔案 (.kdbxe)",
     "shareImportFilePlaceholder": "請選擇收到的 .kdbxe 密鑰包檔案",

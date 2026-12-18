@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "Dispositivos de destino",
     "shareMarkShareDisabledTip": "Ative o MarkShare na barra lateral primeiro",
     "shareSendBtn": "Enviar criptografado",
-    "shareSentSuccess": "Enviado. Informe o código ({sas}) e o código de extração ao destinatário.",
+    "shareSentSuccess": "Fluxo de chaves criptografado enviado. Compartilhe o código de extração com o destinatário.",
     "shareImportTitle": "Importar chaves recebidas (.kdbxe)",
     "shareImportFileLabel": "Arquivo (.kdbxe)",
     "shareImportFilePlaceholder": "Selecione o arquivo .kdbxe recebido",

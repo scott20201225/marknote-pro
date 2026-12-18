@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "Dispositivos destino",
     "shareMarkShareDisabledTip": "Activa MarkShare primero en la barra lateral",
     "shareSendBtn": "Enviar cifrado",
-    "shareSentSuccess": "Enviado. Comparte el código ({sas}) y el código de extracción con el receptor.",
+    "shareSentSuccess": "Flujo de claves cifrado enviado. Comparta el código de extracción con el destinatario.",
     "shareImportTitle": "Importar claves recibidas (.kdbxe)",
     "shareImportFileLabel": "Archivo (.kdbxe)",
     "shareImportFilePlaceholder": "Selecciona el archivo .kdbxe recibido",

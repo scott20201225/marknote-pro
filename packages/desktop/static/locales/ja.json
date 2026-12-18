@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "送信先デバイス",
     "shareMarkShareDisabledTip": "先にサイドバーで MarkShare を有効にしてください",
     "shareSendBtn": "暗号化して送信",
-    "shareSentSuccess": "暗号化キーを送信しました。6 桁の確認コード ({sas}) と抽出コードを受信者に伝えてください。",
+    "shareSentSuccess": "暗号化キーストリームを送信しました。受信者に抽出コードをお伝えください。",
     "shareImportTitle": "受信したキーをインポート (.kdbxe)",
     "shareImportFileLabel": "キーファイル (.kdbxe)",
     "shareImportFilePlaceholder": "受信した .kdbxe ファイルを選択",

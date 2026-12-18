@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "Zielgeräte",
     "shareMarkShareDisabledTip": "Bitte MarkShare zuerst in der Seitenleiste aktivieren",
     "shareSendBtn": "Verschlüsselt senden",
-    "shareSentSuccess": "Gesendet. Code ({sas}) und Extraktionscode an den Empfänger weitergeben.",
+    "shareSentSuccess": "Verschlüsselter Schlüsselstream gesendet. Teilen Sie dem Empfänger den Abrufcode mit.",
     "shareImportTitle": "Empfangene Schlüssel importieren (.kdbxe)",
     "shareImportFileLabel": "Schlüsselpaket (.kdbxe)",
     "shareImportFilePlaceholder": "Empfangene .kdbxe-Datei wählen",

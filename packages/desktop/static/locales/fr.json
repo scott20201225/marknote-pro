@@ -1141,7 +1141,7 @@
     "shareTargetDevices": "Appareils cibles",
     "shareMarkShareDisabledTip": "Activez d’abord MarkShare dans la barre latérale",
     "shareSendBtn": "Envoyer chiffré",
-    "shareSentSuccess": "Envoyé. Communiquez le code ({sas}) et le code d’extraction au destinataire.",
+    "shareSentSuccess": "Flux de clés chiffré envoyé. Partagez le code d’extraction avec le destinataire.",
     "shareImportTitle": "Importer les clés reçues (.kdbxe)",
     "shareImportFileLabel": "Paquet de clés (.kdbxe)",
     "shareImportFilePlaceholder": "Sélectionner le fichier .kdbxe reçu",

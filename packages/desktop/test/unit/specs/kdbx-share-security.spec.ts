@@ -208,11 +208,11 @@ describe('KDBX Security, Lock Reliability & MarkShare Key Sharing', () => {
     })
     expect(sentOffer.payloadKind).toBe('kdbx-stream')
     expect(sentOffer.sourcePaths).toBeUndefined()
+    expect(sentOffer.sasCode).toBeUndefined()
 
     const incomingOfferId = await incomingOfferIdPromise
     await manager.acceptIncomingOffer({
-      offerId: incomingOfferId,
-      sasCode: sentOffer.sasCode
+      offerId: incomingOfferId
     })
 
     await endedPromise

@@ -951,7 +951,7 @@ const submitShareViaMarkShare = async (): Promise<void> => {
   }
   sharingEntries.value = true
   try {
-    const offers = await window.electron.ipcRenderer.invoke('mt::kdbx::share-entries-via-markshare', {
+    await window.electron.ipcRenderer.invoke('mt::kdbx::share-entries-via-markshare', {
       pathname: filePath.value,
       entryIds: [...shareEntryIds.value],
       extractionCode: shareExtractionCode.value,
@@ -959,8 +959,7 @@ const submitShareViaMarkShare = async (): Promise<void> => {
     })
     shareDialogVisible.value = false
     clearEntrySelection()
-    const sasCodes = Array.isArray(offers) ? offers.map((o) => o.sasCode).filter(Boolean).join(', ') : ''
-    ElMessage.success(t('kdbx.shareSentSuccess', { sas: sasCodes }))
+    ElMessage.success(t('kdbx.shareSentSuccess'))
   } catch (err) {
     ElMessage.error(errorMessage(err, t('kdbx.exportFailed')))
   } finally {

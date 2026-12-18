@@ -1367,7 +1367,7 @@
     "shareTargetDevices": "Target Devices",
     "shareMarkShareDisabledTip": "Enable MarkShare in the sidebar first",
     "shareSendBtn": "Send Encrypted",
-    "shareSentSuccess": "Encrypted key bundle sent. Share security code ({sas}) and extraction code with the recipient.",
+    "shareSentSuccess": "Encrypted key stream sent. Share the extraction code with the recipient.",
     "shareImportTitle": "Import Received Keys (.kdbxe)",
     "shareImportFileLabel": "Key Bundle (.kdbxe)",
     "shareImportFilePlaceholder": "Select received .kdbxe file",

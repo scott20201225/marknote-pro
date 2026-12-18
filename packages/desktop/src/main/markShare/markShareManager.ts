@@ -896,7 +896,7 @@ export class MarkShareManager extends EventEmitter {
       offerId,
       direction: 'send',
       peerDevice: peer,
-      sasCode,
+      ...(params.payloadKind === 'kdbx-stream' ? {} : { sasCode }),
       payloadKind: params.payloadKind,
       rootLabel: params.rootLabel,
       rootType: params.rootType,
@@ -1075,19 +1075,21 @@ export class MarkShareManager extends EventEmitter {
       throw new Error(t('markShare.errOfferAlreadyHandled'))
     }
 
-    if (!this.verifySasCode(session.offer.sasCode, request.sasCode)) {
-      session.sasFailedAttempts += 1
-      if (session.sasFailedAttempts >= MAX_SAS_ATTEMPTS) {
-        session.aborted = true
-        this.pushSseEvent(session, 'reject', { reason: 'sas_failed' })
-        await this.finalizeIncomingSession(session, 'failed', t('markShare.errSasLockout'))
-        throw new Error(t('markShare.errSasLockout'))
+    if (!session.isMemoryStream) {
+      if (!this.verifySasCode(session.offer.sasCode, request.sasCode)) {
+        session.sasFailedAttempts += 1
+        if (session.sasFailedAttempts >= MAX_SAS_ATTEMPTS) {
+          session.aborted = true
+          this.pushSseEvent(session, 'reject', { reason: 'sas_failed' })
+          await this.finalizeIncomingSession(session, 'failed', t('markShare.errSasLockout'))
+          throw new Error(t('markShare.errSasLockout'))
+        }
+        throw new Error(
+          t('markShare.errSasMismatch', {
+            remaining: MAX_SAS_ATTEMPTS - session.sasFailedAttempts
+          })
+        )
       }
-      throw new Error(
-        t('markShare.errSasMismatch', {
-          remaining: MAX_SAS_ATTEMPTS - session.sasFailedAttempts
-        })
-      )
     }
 
     if (session.isMemoryStream) {
