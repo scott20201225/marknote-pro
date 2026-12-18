@@ -2103,7 +2103,9 @@
     "errResponseTooLarge": "La respuesta del servidor supera el límite de tamaño",
     "errDownloadExceedsLimit": "La descarga supera el límite de 500 MB y ha sido cancelada",
     "errTooManyConcurrentZips": "Demasiadas descargas ZIP simultáneas; inténtalo más tarde",
-    "errPreviewTooLarge": "Los archivos de más de 20 MB no se pueden previsualizar en línea; descárgalos directamente"
+    "errPreviewTooLarge": "Los archivos de más de 20 MB no se pueden previsualizar en línea; descárgalos directamente",
+    "errDownloadIntegrityFailed": "Error en la verificación de integridad del archivo descargado; archivo temporal eliminado",
+    "errDownloadIncomplete": "La transferencia de descarga no finalizó por completo; archivo temporal eliminado"
   },
   "workspaceMigration": {
     "switchGitTitle": "Cambiar espacio de trabajo",

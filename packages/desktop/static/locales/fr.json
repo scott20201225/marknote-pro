@@ -2103,7 +2103,9 @@
     "errResponseTooLarge": "La réponse du serveur dépasse la taille maximale autorisée",
     "errDownloadExceedsLimit": "Le téléchargement dépasse la limite de 500 Mo et a été annulé",
     "errTooManyConcurrentZips": "Trop de téléchargements ZIP simultanés, veuillez réessayer plus tard",
-    "errPreviewTooLarge": "Les fichiers de plus de 20 Mo ne peuvent pas être prévisualisés en ligne ; veuillez les télécharger"
+    "errPreviewTooLarge": "Les fichiers de plus de 20 Mo ne peuvent pas être prévisualisés en ligne ; veuillez les télécharger",
+    "errDownloadIntegrityFailed": "Échec de la vérification d’intégrité du fichier téléchargé ; fichier temporaire supprimé",
+    "errDownloadIncomplete": "Le téléchargement ne s’est pas terminé correctement ; fichier temporaire supprimé"
   },
   "workspaceMigration": {
     "switchGitTitle": "Changer d'espace de travail",

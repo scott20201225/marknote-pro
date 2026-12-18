@@ -543,7 +543,9 @@
     "errResponseTooLarge": "Server response exceeds size limit",
     "errDownloadExceedsLimit": "Download exceeds 500 MB limit and has been aborted",
     "errTooManyConcurrentZips": "Too many concurrent ZIP downloads, please try again later",
-    "errPreviewTooLarge": "Files exceeding 20 MB cannot be previewed online; please download directly"
+    "errPreviewTooLarge": "Files exceeding 20 MB cannot be previewed online; please download directly",
+    "errDownloadIntegrityFailed": "Downloaded file integrity check failed; temporary file removed",
+    "errDownloadIncomplete": "Download transfer did not complete cleanly; temporary file removed"
   },
   "commandPalette": {
     "placeholder": "Type a command to execute",

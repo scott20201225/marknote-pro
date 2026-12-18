@@ -543,7 +543,9 @@
     "errResponseTooLarge": "服务器响应超过大小限制",
     "errDownloadExceedsLimit": "下载文件大小超过 500MB 上限，已中止下载",
     "errTooManyConcurrentZips": "当前打包下载请求过多，请稍后重试",
-    "errPreviewTooLarge": "文件超过 20MB，不允许在线预览，请直接下载查看"
+    "errPreviewTooLarge": "文件超过 20MB，不允许在线预览，请直接下载查看",
+    "errDownloadIntegrityFailed": "下载文件完整性校验失败，临时文件已清理",
+    "errDownloadIncomplete": "下载传输未完整结束，临时文件已清理"
   },
   "commandPalette": {
     "placeholder": "输入要执行的命令",

@@ -154,6 +154,10 @@
       <div v-if="downloading" class="download-progress-box">
         <span>{{ t('lanShare.downloadingProgress', { progress: downloadProgressText }) }}</span>
       </div>
+
+      <div v-if="isOverDownloadLimit" class="size-limit-warn">
+        {{ t('lanShare.errDownloadExceedsLimit') }}
+      </div>
     </div>
 
     <template #footer>
@@ -162,7 +166,7 @@
         <el-button
           v-if="isVerified || !needPassword"
           type="primary"
-          :disabled="selectedIds.length === 0 || downloading"
+          :disabled="selectedIds.length === 0 || downloading || isOverDownloadLimit"
           :loading="downloading"
           @click="startDownload"
         >
@@ -179,6 +183,8 @@ import { ElMessage } from 'element-plus'
 import { useI18n } from 'vue-i18n'
 import bus from '@/bus'
 import { useProjectStore } from '@/store/project'
+import { extractIpcErrorMessage } from '@/util/ipcError'
+import { MAX_LAN_SHARE_TOTAL_BYTES } from '@/utils/lanShareHelpers'
 import type {
   DiscoveredLanShare,
   LanShareConflictPreview,
@@ -569,6 +575,18 @@ const fetchFiles = async () => {
   }
 }
 
+const selectedTotalBytes = computed(() => {
+  let total = 0
+  for (const f of remoteFiles.value) {
+    if (selectedIds.value.includes(f.id) && typeof f.size === 'number' && Number.isFinite(f.size) && f.size > 0) {
+      total += f.size
+    }
+  }
+  return total
+})
+
+const isOverDownloadLimit = computed(() => selectedTotalBytes.value > MAX_LAN_SHARE_TOTAL_BYTES)
+
 const buildBatchFileItem = (f: any) => {
   if (!isSafeFileId(f?.id)) {
     throw new Error(t('lanShare.errInvalidFileIdHeading'))
@@ -583,7 +601,8 @@ const buildBatchFileItem = (f: any) => {
   return {
     id: f.id,
     name: String(f.name || safeRel.split('/').pop() || 'file'),
-    relativePath: normalizeSafeRelativePosix(withRoot)
+    relativePath: normalizeSafeRelativePosix(withRoot),
+    size: typeof f?.size === 'number' && Number.isFinite(f.size) && f.size >= 0 ? f.size : undefined
   }
 }
 
@@ -628,6 +647,11 @@ watch(
 
 const startDownload = async () => {
   if (!share.value || selectedIds.value.length === 0) return
+
+  if (isOverDownloadLimit.value) {
+    ElMessage.warning(t('lanShare.errDownloadExceedsLimit'))
+    return
+  }
 
   let targetDir = targetSavePath.value
   if (!targetDir) {
@@ -685,7 +709,7 @@ const startDownload = async () => {
 
     visible.value = false
   } catch (err: any) {
-    ElMessage.error(t('lanShare.downloadErrorErr', { error: err.message }))
+    ElMessage.error(t('lanShare.downloadErrorErr', { error: extractIpcErrorMessage(err) }))
   } finally {
     unsubscribeProgress()
     downloading.value = false
@@ -930,6 +954,15 @@ onBeforeUnmount(() => {
 .conflict-preview-tip.strategy-overwrite {
   background: rgba(245, 108, 108, 0.14);
   color: #f56c6c;
+}
+
+.size-limit-warn {
+  padding: 8px 12px;
+  border-radius: 6px;
+  font-size: 12px;
+  color: var(--el-color-danger, #f56c6c);
+  background: color-mix(in srgb, var(--el-color-danger, #f56c6c) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--el-color-danger, #f56c6c) 35%, transparent);
 }
 </style>
 

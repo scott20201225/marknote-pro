@@ -484,8 +484,133 @@ with zipfile.ZipFile(sys.argv[1], 'r') as z:
       expect(extracted['hello.txt']).toBe('Hello streaming zip world!'.repeat(200))
       expect(extracted['nested/中文笔记.md']).toBe('# 标题\n内容测试 123')
       expect(extracted['nested/empty.md']).toBe('')
+
+      // End-to-end downloadRemoteFilesBatch with size + X-Content-Sha256 trailer verification
+      const e2eDestDir = path.join(tempUserDataDir, 'e2e-downloads')
+      const batchResult = await manager.downloadRemoteFilesBatch({
+        remoteUrl: `http://127.0.0.1:${zipPort}`,
+        targetDir: e2eDestDir,
+        conflictStrategy: 'rename',
+        files: [
+          {
+            id: 'f_1',
+            name: 'hello.txt',
+            relativePath: 'hello.txt',
+            size: fs.statSync(f1).size
+          },
+          {
+            id: 'f_3',
+            name: 'empty.md',
+            relativePath: 'nested/empty.md',
+            size: 0
+          }
+        ]
+      })
+      expect(batchResult.downloadedCount).toBe(2)
+      expect(await fsPromises.readFile(path.join(e2eDestDir, 'hello.txt'), 'utf8')).toBe(
+        'Hello streaming zip world!'.repeat(200)
+      )
+      expect(await fsPromises.readFile(path.join(e2eDestDir, 'nested/empty.md'), 'utf8')).toBe('')
     } finally {
       await zipServer.stop()
+      await manager.cleanup()
+    }
+  })
+
+  it('Download Integrity: passes declared batch size guard and rejects truncated or tampered downloads', async () => {
+    const manager = new LanShareManager('marknotepro')
+    await manager.init()
+
+    // 1. Declared batch total > 500MB is rejected before any HTTP call
+    await expect(
+      manager.downloadRemoteFilesBatch({
+        remoteUrl: 'http://127.0.0.1:1',
+        targetDir: path.join(tempUserDataDir, 'batch-oversize'),
+        conflictStrategy: 'rename',
+        files: [
+          { id: 'f_a', name: 'a.bin', relativePath: 'a.bin', size: 300 * 1024 * 1024 },
+          { id: 'f_b', name: 'b.bin', relativePath: 'b.bin', size: 250 * 1024 * 1024 }
+        ]
+      })
+    ).rejects.toThrow(/500MB|500 MB/)
+
+    const mockServer = http.createServer((req, res) => {
+      if (req.url?.startsWith('/api/download/truncated_size')) {
+        // Claims 100 bytes but closes socket after sending only 20 bytes
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': '100'
+        })
+        res.write(Buffer.alloc(20, 0x41))
+        res.socket?.destroy()
+        return
+      }
+      if (req.url?.startsWith('/api/download/wrong_expected')) {
+        // Valid HTTP 200 of 16 bytes, but frontend expectedSize is 32
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'Content-Length': '16'
+        })
+        res.end(Buffer.alloc(16, 0x42))
+        return
+      }
+      if (req.url?.startsWith('/api/download/bad_sha_trailer')) {
+        res.writeHead(200, {
+          'Content-Type': 'application/octet-stream',
+          'X-Expected-Size': '12',
+          Trailer: 'X-Content-Sha256'
+        })
+        res.write(Buffer.from('hello-world!', 'utf8'))
+        res.addTrailers({ 'X-Content-Sha256': '0'.repeat(64) })
+        res.end()
+        return
+      }
+      res.writeHead(404)
+      res.end()
+    })
+
+    await new Promise<void>((resolve) => mockServer.listen(0, '127.0.0.1', resolve))
+    const addr = mockServer.address() as { port: number }
+    const baseUrl = `http://127.0.0.1:${addr.port}`
+    const outDir = path.join(tempUserDataDir, 'integrity-out')
+
+    try {
+      await expect(
+        manager.downloadRemoteFile(baseUrl, 'truncated_size', path.join(outDir, 't.bin'))
+      ).rejects.toThrow()
+      expect(fs.existsSync(path.join(outDir, 't.bin'))).toBe(false)
+
+      await expect(
+        manager.downloadRemoteFile(
+          baseUrl,
+          'wrong_expected',
+          path.join(outDir, 'w.bin'),
+          undefined,
+          undefined,
+          MAX_LAN_SHARE_TOTAL_BYTES,
+          32
+        )
+      ).rejects.toThrow(/完整性|integrity/i)
+      expect(fs.existsSync(path.join(outDir, 'w.bin'))).toBe(false)
+
+      await expect(
+        manager.downloadRemoteFile(
+          baseUrl,
+          'bad_sha_trailer',
+          path.join(outDir, 's.bin'),
+          undefined,
+          undefined,
+          MAX_LAN_SHARE_TOTAL_BYTES,
+          12
+        )
+      ).rejects.toThrow(/完整性|integrity/i)
+      expect(fs.existsSync(path.join(outDir, 's.bin'))).toBe(false)
+
+      if (fs.existsSync(outDir)) {
+        expect(fs.readdirSync(outDir).filter((n) => n.includes('.part'))).toHaveLength(0)
+      }
+    } finally {
+      mockServer.close()
       await manager.cleanup()
     }
   })

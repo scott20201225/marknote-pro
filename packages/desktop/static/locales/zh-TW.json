@@ -2140,7 +2140,9 @@
     "errResponseTooLarge": "伺服器回應超過大小限制",
     "errDownloadExceedsLimit": "下載檔案大小超過 500MB 上限，已中止下載",
     "errTooManyConcurrentZips": "目前打包下載請求過多，請稍後重試",
-    "errPreviewTooLarge": "檔案超過 20MB，不允許線上預覽，請直接下載檢視"
+    "errPreviewTooLarge": "檔案超過 20MB，不允許線上預覽，請直接下載檢視",
+    "errDownloadIntegrityFailed": "下載檔案完整性校驗失敗，暫存檔已清理",
+    "errDownloadIncomplete": "下載傳輸未完整結束，暫存檔已清理"
   },
   "workspaceMigration": {
     "switchGitTitle": "切換工作區",

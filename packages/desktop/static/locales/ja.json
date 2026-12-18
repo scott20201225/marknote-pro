@@ -2103,7 +2103,9 @@
     "errResponseTooLarge": "サーバーのレスポンスがサイズ上限を超えています",
     "errDownloadExceedsLimit": "ダウンロードが 500MB の上限を超えたため中止されました",
     "errTooManyConcurrentZips": "同時 ZIP ダウンロード数が多すぎます。しばらくしてから再試行してください",
-    "errPreviewTooLarge": "20MB を超えるファイルはオンラインプレビューできません。直接ダウンロードしてください"
+    "errPreviewTooLarge": "20MB を超えるファイルはオンラインプレビューできません。直接ダウンロードしてください",
+    "errDownloadIntegrityFailed": "ダウンロードしたファイルの整合性チェックに失敗しました（一時ファイルを削除しました）",
+    "errDownloadIncomplete": "ダウンロードが正常に完了しませんでした（一時ファイルを削除しました）"
   },
   "workspaceMigration": {
     "switchGitTitle": "ワークスペースを切り替え",

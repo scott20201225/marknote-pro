@@ -543,12 +543,9 @@ export class LanShareServer {
           return
         }
         const encodedName = encodeURIComponent(file.name)
-        res.writeHead(200, {
-          'Content-Type': 'application/octet-stream',
-          'Content-Length': stat.size,
-          'Content-Disposition': `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
-        })
+        const wantsChecksumTrailer = req.headers['x-checksum-trailer'] === '1'
         const readStream = fs.createReadStream(resolvedPath)
+
         readStream.on('error', (streamErr) => {
           if (!res.headersSent) {
             res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })
@@ -560,7 +557,39 @@ export class LanShareServer {
         res.on('close', () => {
           readStream.destroy()
         })
-        readStream.pipe(res)
+
+        if (wantsChecksumTrailer) {
+          res.writeHead(200, {
+            'Content-Type': 'application/octet-stream',
+            'X-Expected-Size': String(stat.size),
+            Trailer: 'X-Content-Sha256',
+            'Content-Disposition': `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
+          })
+          const hash = crypto.createHash('sha256')
+          readStream.on('data', (chunk: Buffer | string) => {
+            const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+            hash.update(buf)
+            if (!res.write(buf)) {
+              readStream.pause()
+            }
+          })
+          res.on('drain', () => {
+            readStream.resume()
+          })
+          readStream.on('end', () => {
+            if (!res.destroyed && !res.writableEnded) {
+              res.addTrailers({ 'X-Content-Sha256': hash.digest('hex') })
+              res.end()
+            }
+          })
+        } else {
+          res.writeHead(200, {
+            'Content-Type': 'application/octet-stream',
+            'Content-Length': stat.size,
+            'Content-Disposition': `attachment; filename="${encodedName}"; filename*=UTF-8''${encodedName}`
+          })
+          readStream.pipe(res)
+        }
       } catch (err) {
         if (!res.headersSent) {
           res.writeHead(500, { 'Content-Type': 'text/plain; charset=utf-8' })

@@ -2104,7 +2104,9 @@
     "errResponseTooLarge": "Serverantwort überschreitet das Größenlimit",
     "errDownloadExceedsLimit": "Download überschreitet das 500-MB-Limit und wurde abgebrochen",
     "errTooManyConcurrentZips": "Zu viele gleichzeitige ZIP-Downloads, bitte später erneut versuchen",
-    "errPreviewTooLarge": "Dateien über 20 MB können nicht online in der Vorschau angezeigt werden; bitte direkt herunterladen"
+    "errPreviewTooLarge": "Dateien über 20 MB können nicht online in der Vorschau angezeigt werden; bitte direkt herunterladen",
+    "errDownloadIntegrityFailed": "Integritätsprüfung der heruntergeladenen Datei fehlgeschlagen; temporäre Datei entfernt",
+    "errDownloadIncomplete": "Download-Übertragung nicht vollständig abgeschlossen; temporäre Datei entfernt"
   },
   "workspaceMigration": {
     "switchGitTitle": "Arbeitsbereich wechseln",
