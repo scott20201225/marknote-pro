@@ -89,10 +89,17 @@ const CUT_RELATED_MENU_IDS = new Set(['cutMenuItem'])
 const hasSelectedText = (selectionText: string): boolean => selectionText.trim().length > 0
 const hasLineBreak = (selectionText: string): boolean => /[\r\n]/.test(selectionText)
 
-const getEditorContextState = async (win: BrowserWindow): Promise<EditorContextState | null> => {
+const getEditorContextState = async (
+  win: BrowserWindow,
+  params?: Pick<ContextMenuParams, 'x' | 'y'>
+): Promise<EditorContextState | null> => {
   try {
+    const args =
+      params && typeof params.x === 'number' && typeof params.y === 'number'
+        ? `${JSON.stringify(params.x)}, ${JSON.stringify(params.y)}`
+        : ''
     return (await win.webContents.executeJavaScript(
-      'window.__MARKNOTEPRO_GET_EDITOR_CONTEXT_STATE__?.() ?? null',
+      `window.__MARKNOTEPRO_GET_EDITOR_CONTEXT_STATE__?.(${args}) ?? null`,
       true
     )) as EditorContextState | null
   } catch {
@@ -167,9 +174,13 @@ const getParagraphContextState = (): ParagraphContextState => {
 // Dynamically fetch menu items to ensure correct translation
 const getContextItems = (
   selectionText: string,
-  editorContextState: EditorContextState | null = null
+  editorContextState: EditorContextState | null = null,
+  contextPoint?: { x: number; y: number }
 ): MenuItemConstructorOptions[] => {
-  const items: MenuItemConstructorOptions[] = [getInsertBefore(), getInsertAfter()]
+  const items: MenuItemConstructorOptions[] = [
+    getInsertBefore(contextPoint),
+    getInsertAfter(contextPoint)
+  ]
   const {
     canCreateOrderedList,
     canCreateBulletList,
@@ -260,9 +271,13 @@ const popupEditorContextMenu = async (
     getLocalLinkOpenWithTargetFromParams(params) ||
     getLocalLinkOpenWithTarget(await getEditorLinkContext(win, params))
 
-  // Make sure that the request comes from a contenteditable inside the editor container.
-  if (isInsideEditor(params) && !hasImageContents) {
-    const editorContextState = await getEditorContextState(win)
+  const editorContextState = !hasImageContents && !params.inputFieldType
+    ? await getEditorContextState(win, params)
+    : null
+
+  // Make sure that the request comes from inside the editor container (including
+  // non-editable regions such as admonition title bars or block previews).
+  if ((isInsideEditor(params) || !!editorContextState?.isInEditor) && !hasImageContents && !params.inputFieldType) {
     const copyMenuAvailability = getCopyMenuAvailability(
       {
         selectionText,
@@ -288,7 +303,10 @@ const popupEditorContextMenu = async (
       menu.append(new MenuItem(SEPARATOR))
     }
 
-    const contextItems = getContextItems(selectionText, editorContextState)
+    const contextItems = getContextItems(selectionText, editorContextState, {
+      x: params.x,
+      y: params.y
+    })
     if (linkOpenWithTarget) {
       contextItems.push(SEPARATOR, {
         label: t('contextMenu.openWith'),

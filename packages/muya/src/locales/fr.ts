@@ -90,6 +90,7 @@ export const fr = {
         // frontMenu
         'Duplicate': 'Dupliquer',
         'New Paragraph': 'Nouveau paragraphe',
+        'Insert Paragraph Here': 'Insérer un paragraphe ici',
         'Delete': 'Supprimer',
         'Continue Previous Numbering': 'Continuer la numérotation précédente',
         'Start New List': 'Commencer une nouvelle liste',

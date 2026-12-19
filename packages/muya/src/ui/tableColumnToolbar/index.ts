@@ -13,8 +13,9 @@ import icons from './config';
 
 import './index.css';
 
-const OFFSET = 27;
-const SHOW_DELAY = 500;
+const OFFSET = 10;
+const INNER_EDGE_INSET = 5;
+const SHOW_DELAY = 250;
 
 const defaultOptions = {
     placement: 'top' as const,
@@ -70,28 +71,43 @@ export class TableColumnToolbar extends BaseFloat {
                 return;
             const bellowEles = [...document.elementsFromPoint(x, y + OFFSET)];
 
-            const hasTableCell = (eles: Element[]) => {
-                return eles.some(
+            const hitCellInEles = eles.find(
+                ele =>
+                    ele[BLOCK_DOM_PROPERTY]
+                    && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
+            );
+            const hitCellBelow = !hitCellInEles
+                ? bellowEles.find(
                     ele =>
                         ele[BLOCK_DOM_PROPERTY]
                         && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-            };
+                )
+                : undefined;
 
-            if (!hasTableCell(eles) && hasTableCell(bellowEles)) {
+            let targetCellEle: Element | undefined;
+            if (hitCellInEles) {
+                const cellBlock = hitCellInEles[BLOCK_DOM_PROPERTY] as CellBlock;
+                const context = resolveTableCellContext(cellBlock);
+                const cellRect = hitCellInEles.getBoundingClientRect();
+                if (context && context.rowOffset === 0 && y <= cellRect.top + INNER_EDGE_INSET)
+                    targetCellEle = hitCellInEles;
+            }
+            else if (hitCellBelow) {
+                const cellBlock = hitCellBelow[BLOCK_DOM_PROPERTY] as CellBlock;
+                const context = resolveTableCellContext(cellBlock);
+                if (context && context.rowOffset === 0)
+                    targetCellEle = hitCellBelow;
+            }
+
+            if (targetCellEle) {
                 // No need to show table column tools when format tool bar is shown. or the table column tools will show on the top of format toolbar.
                 const { ui } = this.muya;
                 for (const { name, status } of ui.shownFloat) {
                     if (name === 'mu-format-picker' && status)
                         return this.hide();
                 }
-                const tableCellEle = bellowEles.find(
-                    ele =>
-                        ele[BLOCK_DOM_PROPERTY]
-                        && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-                const cellBlock = tableCellEle![BLOCK_DOM_PROPERTY];
-                this._scheduleShow(tableCellEle as HTMLElement, cellBlock as CellBlock);
+                const cellBlock = targetCellEle[BLOCK_DOM_PROPERTY];
+                this._scheduleShow(targetCellEle as HTMLElement, cellBlock as CellBlock);
             }
             else {
                 this._clearShowTimer();

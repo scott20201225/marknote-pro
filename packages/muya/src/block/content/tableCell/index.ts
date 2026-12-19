@@ -5,6 +5,7 @@ import type Cell from '../../gfm/table/cell';
 import type Row from '../../gfm/table/row';
 import type TableInner from '../../gfm/table/table';
 import { EVENT_KEYS, isOsx } from '../../../config';
+import Selection from '../../../selection';
 import { isKeyboardEvent } from '../../../utils';
 import Format from '../../base/format';
 import { ScrollPage } from '../../scrollPage';
@@ -64,6 +65,7 @@ class TableCellContent extends Format {
 
     private _shiftEnter(event: Event) {
         event.preventDefault();
+        event.stopPropagation();
 
         const { start, end } = this.getCursor()!;
         const { text } = this;
@@ -148,6 +150,12 @@ class TableCellContent extends Format {
             : null;
 
         if (event.key === EVENT_KEYS.ArrowUp) {
+            const { topOffset } = this.domNode
+                ? Selection.getCursorYOffset(this.domNode)
+                : { topOffset: 0 };
+            if (topOffset > 0)
+                return;
+
             event.preventDefault();
             if (previousRow) {
                 const cursorBlock = (
@@ -165,6 +173,12 @@ class TableCellContent extends Format {
             }
         }
         else if (event.key === EVENT_KEYS.ArrowDown) {
+            const { bottomOffset } = this.domNode
+                ? Selection.getCursorYOffset(this.domNode)
+                : { bottomOffset: 0 };
+            if (bottomOffset > 0)
+                return;
+
             event.preventDefault();
 
             if (nextRow) {

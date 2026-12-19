@@ -5,6 +5,7 @@ export interface ContextMenuEditFlags {
 
 export interface EditorContextState {
   hasTableSelection?: boolean
+  isInEditor?: boolean
 }
 
 export interface CopyMenuAvailability {

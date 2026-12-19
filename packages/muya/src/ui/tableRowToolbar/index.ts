@@ -14,7 +14,8 @@ import actions from './config';
 import './index.css';
 
 const OFFSET = 27;
-const SHOW_DELAY = 500;
+const INNER_EDGE_INSET = 5;
+const SHOW_DELAY = 250;
 
 const defaultOptions = {
     placement: 'left-start' as const,
@@ -70,22 +71,38 @@ export class TableRowToolbar extends BaseFloat {
                 return;
             const rightEles = [...document.elementsFromPoint(x + OFFSET, y)];
 
-            const hasTableCell = (elements: Element[]) => {
-                return elements.some(
+            const hitCellInEles = eles.find(
+                element =>
+                    element[BLOCK_DOM_PROPERTY]
+                    && element[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
+            );
+            const hitCellRight = !hitCellInEles
+                ? rightEles.find(
                     element =>
                         element[BLOCK_DOM_PROPERTY]
                         && element[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-            };
+                )
+                : undefined;
 
-            if (!hasTableCell(eles) && hasTableCell(rightEles)) {
-                const tableCellEle = rightEles.find(
-                    element =>
-                        element[BLOCK_DOM_PROPERTY]
-                        && element[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-                const cellBlock = tableCellEle![BLOCK_DOM_PROPERTY] as TableBodyCell;
-                this._scheduleShow(tableCellEle as HTMLElement, cellBlock);
+            let targetCellEle: Element | undefined;
+            if (hitCellInEles) {
+                const cellBlock = hitCellInEles[BLOCK_DOM_PROPERTY] as TableBodyCell;
+                const context = resolveTableCellContext(cellBlock);
+                const cellRect = hitCellInEles.getBoundingClientRect();
+                const inTopRowCorner = context?.rowOffset === 0 && y <= cellRect.top + INNER_EDGE_INSET;
+                if (context && context.columnOffset === 0 && x <= cellRect.left + INNER_EDGE_INSET && !inTopRowCorner)
+                    targetCellEle = hitCellInEles;
+            }
+            else if (hitCellRight) {
+                const cellBlock = hitCellRight[BLOCK_DOM_PROPERTY] as TableBodyCell;
+                const context = resolveTableCellContext(cellBlock);
+                if (context && context.columnOffset === 0)
+                    targetCellEle = hitCellRight;
+            }
+
+            if (targetCellEle) {
+                const cellBlock = targetCellEle[BLOCK_DOM_PROPERTY] as TableBodyCell;
+                this._scheduleShow(targetCellEle as HTMLElement, cellBlock);
             }
             else {
                 this._clearShowTimer();

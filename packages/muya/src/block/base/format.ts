@@ -53,6 +53,29 @@ function isEmojiToken(token: Token): token is CodeEmojiMathToken {
     return token.type === 'emoji';
 }
 
+function findVoidBrAt(
+    tokens: Token[],
+    offset: number,
+    boundary: 'start' | 'end',
+): Token | null {
+    for (const token of tokens) {
+        if (
+            token.type === 'html_tag'
+            && token.tag.toLowerCase() === 'br'
+            && !token.closeTag
+            && token.range[boundary] === offset
+        ) {
+            return token;
+        }
+        if ('children' in token && Array.isArray(token.children)) {
+            const nested = findVoidBrAt(token.children, offset, boundary);
+            if (nested)
+                return nested;
+        }
+    }
+    return null;
+}
+
 const INLINE_UPDATE_FRAGMENTS = [
     '(?:^|\n) {0,3}([*+-] {1,4})', // Bullet list
     '^(\\[[x ]\\] {1,4})', // Task list **match from beginning**
@@ -1408,6 +1431,10 @@ class Format extends Content {
         imageToken: Token | null;
         referenceImageToken: Token | null;
     } {
+        const brToken = findVoidBrAt(tokens, offset, 'end');
+        if (brToken)
+            return { needRender: false, imageToken: null, referenceImageToken: brToken };
+
         for (const token of tokens) {
             // An inline image followed by other content: the caret lands on the
             // next node at the image's end offset. Select the whole image so the
@@ -1418,8 +1445,8 @@ class Format extends Content {
             if (token.range.end === offset && isImageToken)
                 return { needRender: false, imageToken: token, referenceImageToken: null };
 
-            // A reference image (`![alt][ref]`) is editable marked text, so it has
-            // no inline-image wrapper to select. Delete the whole token at once.
+            // A reference image (`![alt][ref]`) is deleted as a single unit when
+            // Backspace lands right after it.
             if (token.range.end === offset && token.type === 'reference_image')
                 return { needRender: false, imageToken: null, referenceImageToken: token };
 
@@ -1505,11 +1532,32 @@ class Format extends Content {
     }
 
     override deleteHandler(event: KeyboardEvent): void {
-        const { start, end } = this.getCursor()!;
+        const cursor = this.getCursor();
+        if (!cursor)
+            return;
+
+        const { start, end } = cursor;
         const { text } = this;
         // Let input handler to handle this case.
-        if (start.offset !== end.offset || start.offset !== text.length)
+        if (start.offset !== end.offset)
             return;
+
+        if (start.offset < text.length) {
+            const { labels } = this.inlineRenderer;
+            const tokens = tokenizer(text, {
+                labels,
+                options: this.muya.options,
+            });
+            const brToken = findVoidBrAt(tokens, start.offset, 'start');
+            if (brToken) {
+                event.preventDefault();
+                event.stopPropagation();
+                this.muya.editor.history.markInputBoundary('deleteContentForward', null);
+                this.text = text.substring(0, brToken.range.start) + text.substring(brToken.range.end);
+                this.setCursor(brToken.range.start, brToken.range.start, true);
+            }
+            return;
+        }
 
         this.muya.editor.history.markInputBoundary('deleteContentForward', null);
 

@@ -15,6 +15,7 @@ import Format from './block/base/format';
 import OrderList from './block/commonMark/orderList';
 import { canTurnInto, insertBlockBelowByLabel, insertFrontMatterAtStart, replaceBlockByLabel } from './block/blockTransforms';
 import { ScrollPage } from './block/scrollPage';
+import { findEnclosingAdmonition, resolveBlockAnchorAtPoint, resolveBlockAnchorForInsertion } from './block/utils/anchor';
 import emptyStates from './config/emptyStates';
 import {
     CLASS_NAMES,
@@ -747,7 +748,8 @@ export class Muya {
         if (!content?.outMostBlock)
             return null;
 
-        return content.getAnchor() ?? null;
+        const anchor = content.getAnchor() ?? null;
+        return findEnclosingAdmonition(anchor) ?? anchor;
     }
 
     private _activeFormatBlock(): Format | null {
@@ -1309,29 +1311,59 @@ export class Muya {
     }
 
     /**
-     * Insert an empty paragraph relative to the block at the current cursor.
-     * @param location Insert `before` or `after` the current block (default `after`).
+     * Resolve the insertion anchor block targeted by a right-click context menu.
+     * Prefers the DOM element at `(x, y)` inside `this.domNode` and falls back to
+     * the cached target from the most recent DOM `contextmenu` event.
+     */
+    resolveContextMenuBlock(x?: number, y?: number): Parent | null {
+        const atPoint = typeof x === 'number' && typeof y === 'number'
+            ? resolveBlockAnchorAtPoint(this, x, y)
+            : null;
+        const cached = this.editor.contextMenuAnchor;
+        this.editor.clearContextMenuAnchor();
+
+        return atPoint ?? cached;
+    }
+
+    /**
+     * Insert an empty paragraph relative to the block at the current cursor
+     * (or an explicit `targetBlock`).
+     * @param location Insert `before` or `after` the target block (default `after`).
      * @param text Initial text of the new paragraph.
      * @param outMost When `true`, anchor the new paragraph to the OUTERMOST
      *   container (the legacy "Create Paragraph Below" behaviour). When `false`
      *   (default), anchor to the IMMEDIATE block at the cursor so the paragraph
-     *   stays as an inner sibling inside a list item / blockquote — the legacy
-     *   context-menu "Insert Paragraph Before/After" behaviour.
+     *   stays as an inner sibling inside a list item / plain blockquote — the
+     *   legacy context-menu "Insert Paragraph Before/After" behaviour — while
+     *   admonition containers always insert outside the alert card.
+     * @param targetBlock Optional explicit block anchor (e.g. from right-click context menu or hover insert bar).
      */
-    insertParagraph(location: 'before' | 'after' = 'after', text = '', outMost = false) {
-        const block = outMost
-            ? this._outmostBlockAtCursor()
-            : this._immediateBlockAtCursor();
-        if (!block || (location === 'before' && block.blockName === 'frontmatter'))
+    insertParagraph(
+        location: 'before' | 'after' = 'after',
+        text = '',
+        outMost = false,
+        targetBlock: Nullable<Parent> = null,
+    ) {
+        const block = targetBlock
+            ? resolveBlockAnchorForInsertion(targetBlock)
+            : (outMost
+                ? this._outmostBlockAtCursor()
+                : this._immediateBlockAtCursor());
+        if (!block || !block.parent || (location === 'before' && block.blockName === 'frontmatter'))
             return;
+
+        this.editor.clearContextMenuAnchor();
 
         const state = deepClone(emptyStates.paragraph);
         state.text = text;
         const newBlock = ScrollPage.loadBlock('paragraph').create(this, state);
         if (location === 'before')
-            block.parent!.insertBefore(newBlock, block);
+            block.parent.insertBefore(newBlock, block);
         else
-            block.parent!.insertAfter(newBlock, block);
+            block.parent.insertAfter(newBlock, block);
+
+        if (document.activeElement !== this.domNode && !this.domNode.contains(document.activeElement))
+            this.domNode.focus({ preventScroll: true });
 
         newBlock.lastContentInDescendant()?.setCursor(0, 0, true);
     }

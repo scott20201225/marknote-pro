@@ -15,6 +15,7 @@ import Format from '../../block/base/format';
 import OrderList from '../../block/commonMark/orderList';
 import { replaceBlockByLabel } from '../../block/blockTransforms';
 import { ScrollPage } from '../../block/scrollPage';
+import { findEnclosingAdmonition } from '../../block/utils/anchor';
 import emptyStates from '../../config/emptyStates';
 
 import { isAnyListState, isAtxHeadingState } from '../../state/types';
@@ -452,6 +453,8 @@ export class ParagraphFrontMenu extends BaseFloat {
             : this._turnIntoBlock(label, block, oldState);
 
         if (cursorBlock) {
+            if (document.activeElement !== this.muya.domNode && !this.muya.domNode.contains(document.activeElement))
+                this.muya.domNode.focus({ preventScroll: true });
             // mock cursorBlock focus
             cursorBlock.setCursor(0, 0, true);
         }
@@ -470,12 +473,13 @@ export class ParagraphFrontMenu extends BaseFloat {
             }
 
             case 'new': {
+                const anchor = findEnclosingAdmonition(block) ?? block;
                 const state = deepClone(emptyStates.paragraph);
                 const newBlock = ScrollPage.loadBlock('paragraph').create(
                     muya,
                     state,
                 );
-                block.parent!.insertAfter(newBlock, block);
+                anchor.parent!.insertAfter(newBlock, anchor);
                 return newBlock.lastContentInDescendant();
             }
 

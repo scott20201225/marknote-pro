@@ -632,8 +632,8 @@ li.mu-task-list-item > span.mu-checkbox-checked::before {
 
 /* table */
 .mu-table {
-    margin: 0.5em 0 0;
-    padding: 0.5em 0;
+    margin: 1.5em 0;
+    padding: 0;
 }
 
 .mu-table-inner {

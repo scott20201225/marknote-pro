@@ -90,6 +90,7 @@ export const tr = {
         // frontMenu
         'Duplicate': 'Çoğalt',
         'New Paragraph': 'Yeni Paragraf',
+        'Insert Paragraph Here': 'Buraya paragraf ekle',
         'Delete': 'Sil',
         'Continue Previous Numbering': 'Önceki Numaralandırmaya Devam Et',
         'Start New List': 'Yeni Liste Başlat',

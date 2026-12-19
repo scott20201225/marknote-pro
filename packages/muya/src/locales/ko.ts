@@ -90,6 +90,7 @@ export const ko = {
         // frontMenu
         'Duplicate': '단락 복제',
         'New Paragraph': '새 단락',
+        'Insert Paragraph Here': '여기에 단락 삽입',
         'Delete': '단락 삭제',
         'Continue Previous Numbering': '이전 번호 매기기 계속',
         'Start New List': '새 목록 시작',

@@ -90,6 +90,7 @@ export const zhCN = {
         // frontMenu
         'Duplicate': '复制段落',
         'New Paragraph': '新建段落',
+        'Insert Paragraph Here': '点击插入段落',
         'Delete': '删除段落',
         'Continue Previous Numbering': '继续之前的编号',
         'Start New List': '开始新列表',

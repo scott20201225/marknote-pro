@@ -76,23 +76,40 @@ export const getPasteAsPlainText = (): MenuItemConstructorOptions => ({
   }
 })
 
-export const getInsertBefore = (): MenuItemConstructorOptions => ({
+export interface InsertParagraphContextPoint {
+  x: number
+  y: number
+}
+
+const sendInsertParagraph = (
+  targetWindow: BrowserWindow | undefined,
+  location: 'before' | 'after',
+  contextPoint?: InsertParagraphContextPoint
+): void => {
+  if (!targetWindow) return
+  const payload = contextPoint
+    ? { location, fromContextMenu: true, x: contextPoint.x, y: contextPoint.y }
+    : location
+  targetWindow.webContents.send('mt::cm-insert-paragraph', payload)
+}
+
+export const getInsertBefore = (
+  contextPoint?: InsertParagraphContextPoint
+): MenuItemConstructorOptions => ({
   label: t('contextMenu.insertParagraphBefore'),
   id: 'insertParagraphBeforeMenuItem',
   click(_menuItem, targetWindow) {
-    if (targetWindow) {
-      ;(targetWindow as BrowserWindow).webContents.send('mt::cm-insert-paragraph', 'before')
-    }
+    sendInsertParagraph(targetWindow as BrowserWindow | undefined, 'before', contextPoint)
   }
 })
 
-export const getInsertAfter = (): MenuItemConstructorOptions => ({
+export const getInsertAfter = (
+  contextPoint?: InsertParagraphContextPoint
+): MenuItemConstructorOptions => ({
   label: t('contextMenu.insertParagraphAfter'),
   id: 'insertParagraphAfterMenuItem',
   click(_menuItem, targetWindow) {
-    if (targetWindow) {
-      ;(targetWindow as BrowserWindow).webContents.send('mt::cm-insert-paragraph', 'after')
-    }
+    sendInsertParagraph(targetWindow as BrowserWindow | undefined, 'after', contextPoint)
   }
 })
 

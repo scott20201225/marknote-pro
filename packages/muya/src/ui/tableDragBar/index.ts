@@ -92,8 +92,10 @@ function getDragCells(tableBlock: Table, barType: BarType, index: number) {
     return dragCells as HTMLTableCellElement[];
 }
 
-const OFFSET = 20;
-const SHOW_DELAY = 500;
+const VERTICAL_OFFSET = 10;
+const HORIZONTAL_OFFSET = 20;
+const INNER_EDGE_INSET = 5;
+const SHOW_DELAY = 250;
 
 const rightOptions = {
     placement: 'right' as const,
@@ -215,28 +217,55 @@ export class TableDragBar extends BaseFloat {
             }
             if (this._isInsideHoverBridge(x, y))
                 return;
-            const aboveEls = [...document.elementsFromPoint(x, y - OFFSET)];
-            const leftEls = [...document.elementsFromPoint(x - OFFSET, y)];
+            const aboveEls = [...document.elementsFromPoint(x, y - VERTICAL_OFFSET)];
+            const leftEls = [...document.elementsFromPoint(x - HORIZONTAL_OFFSET, y)];
 
-            const hasTableCell = (els: Element[]) =>
-                els.some(
+            const hitCellInEls = els.find(
+                ele =>
+                    ele[BLOCK_DOM_PROPERTY]
+                    && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
+            );
+            const hitCellAbove = !hitCellInEls
+                ? aboveEls.find(
                     ele =>
                         ele[BLOCK_DOM_PROPERTY]
                         && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-
-            if (
-                !this._isDragTableBar
-                && !hasTableCell(els)
-                && (hasTableCell(aboveEls) || hasTableCell(leftEls))
-            ) {
-                const tableCellEl = [...aboveEls, ...leftEls].find(
+                )
+                : undefined;
+            const hitCellLeft = !hitCellInEls
+                ? leftEls.find(
                     ele =>
                         ele[BLOCK_DOM_PROPERTY]
                         && ele[BLOCK_DOM_PROPERTY].blockName === 'table.cell',
-                );
-                const cellBlock = tableCellEl![BLOCK_DOM_PROPERTY] as TableBodyCell;
-                const barType = hasTableCell(aboveEls) ? 'bottom' : 'right';
+                )
+                : undefined;
+
+            let tableCellEl: Element | undefined;
+            let barType: BarType | null = null;
+            if (!this._isDragTableBar && hitCellInEls) {
+                const cellBlock = hitCellInEls[BLOCK_DOM_PROPERTY] as TableBodyCell;
+                const context = resolveTableCellContext(cellBlock);
+                const cellRect = hitCellInEls.getBoundingClientRect();
+                if (context) {
+                    const isLastRow = !context.row.next;
+                    const isLastCol = !context.block.next;
+                    if (isLastRow && y >= cellRect.bottom - INNER_EDGE_INSET) {
+                        tableCellEl = hitCellInEls;
+                        barType = 'bottom';
+                    }
+                    else if (isLastCol && x >= cellRect.right - INNER_EDGE_INSET) {
+                        tableCellEl = hitCellInEls;
+                        barType = 'right';
+                    }
+                }
+            }
+            else if (!this._isDragTableBar && (hitCellAbove || hitCellLeft)) {
+                tableCellEl = hitCellAbove ?? hitCellLeft;
+                barType = hitCellAbove ? 'bottom' : 'right';
+            }
+
+            if (tableCellEl && barType) {
+                const cellBlock = tableCellEl[BLOCK_DOM_PROPERTY] as TableBodyCell;
 
                 this.options = Object.assign(
                     {},

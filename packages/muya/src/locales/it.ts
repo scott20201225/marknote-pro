@@ -83,6 +83,7 @@ export const it = {
         'Flags': 'Bandiere',
         'Duplicate': 'Duplica',
         'New Paragraph': 'Nuovo paragrafo',
+        'Insert Paragraph Here': 'Inserisci paragrafo qui',
         'Delete': 'Elimina',
         'Continue Previous Numbering': 'Continua numerazione precedente',
         'Start New List': 'Inizia un nuovo elenco',

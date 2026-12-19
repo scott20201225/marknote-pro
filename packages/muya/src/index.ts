@@ -22,6 +22,7 @@ export { InlineFormatToolbar } from './ui/inlineFormatToolbar';
 export { default as LinkTools } from './ui/linkTools';
 export { ParagraphFrontButton } from './ui/paragraphFrontButton';
 export { ParagraphFrontMenu } from './ui/paragraphFrontMenu';
+export { ParagraphInsertBar } from './ui/paragraphInsertBar';
 export { ParagraphQuickInsertMenu } from './ui/paragraphQuickInsertMenu';
 export { PreviewToolBar } from './ui/previewToolBar';
 export { default as TableChessboard } from './ui/tableChessboard';

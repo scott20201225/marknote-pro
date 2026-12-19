@@ -45,12 +45,15 @@ function buildRawHtmlTag(
     const { tag, attrs } = token;
     const { start, end } = token.range;
 
+    const normalizedTag = tag.toLowerCase();
     // if  tag is a block level element, use a inline element `span` to instead.
     // Because we can not nest a block level element in span element(line is span element)
     // we also recommend user not use block level element in paragraph. use block element in html block.
     // Use code !sanitize(`<${tag}>`) to filter some malicious tags. for example: <embed>.
     let selector
-        = BLOCK_TYPE6.includes(tag) || !sanitize(`<${tag}>`) ? 'span' : tag;
+        = BLOCK_TYPE6.includes(normalizedTag) || !sanitize(`<${normalizedTag}>`)
+            ? 'span'
+            : normalizedTag;
     selector += `.${CLASS_NAMES.MU_INLINE_RULE}.${CLASS_NAMES.MU_RAW_HTML}`;
     const data = {
         attrs: {} as Record<string, string>,
@@ -119,6 +122,7 @@ export default function htmlTag(
 ) {
     const { tag, openTag, closeTag, children } = token;
 
+    const normalizedTag = tag.toLowerCase();
     const className = children?.length
         ? this.getClassName(outerClass, block, token, cursor)
         : CLASS_NAMES.MU_GRAY;
@@ -138,7 +142,7 @@ export default function htmlTag(
 
     const anchor = renderHtmlTagChildren(this, h, cursor, block, token);
 
-    switch (tag) {
+    switch (normalizedTag) {
     // Handle html img.
         case 'img': {
             // `<img>` html_tag tokens and markdown image tokens overlap on the
@@ -153,7 +157,38 @@ export default function htmlTag(
         }
 
         case 'br': {
-            return [h(`span.${CLASS_NAMES.MU_HTML_TAG}`, [...openContent, h(tag)])];
+            const anchorOffset = cursor.anchor?.offset ?? cursor.start?.offset;
+            const focusOffset = cursor.focus?.offset ?? cursor.end?.offset;
+            const isSameBlock = !cursor.block || cursor.block === block;
+            const isStrictlyInside = isSameBlock
+                && anchorOffset != null
+                && focusOffset != null
+                && anchorOffset === focusOffset
+                && anchorOffset > start
+                && anchorOffset < end;
+            const markerClass = outerClass
+                || (isStrictlyInside || token.highlights?.length
+                    ? CLASS_NAMES.MU_GRAY
+                    : CLASS_NAMES.MU_HIDE);
+            const markerVNode = h(
+                `span.${markerClass}.${CLASS_NAMES.MU_REMOVE}.${CLASS_NAMES.MU_HTML_TAG}`,
+                {
+                    attrs: {
+                        spellcheck: 'false',
+                    },
+                    dataset: {
+                        tag: 'br',
+                    },
+                },
+                openContent,
+            );
+            const nodes = [markerVNode, h('br')];
+            // A single trailing <br> inside a block container leaves no empty line
+            // box for the caret; append a sentinel <br> when the tag ends the block.
+            if (end === block.text.length)
+                nodes.push(h('br', { attrs: { 'data-line-end': 'true' } }));
+
+            return nodes;
         }
 
         default:
@@ -161,7 +196,7 @@ export default function htmlTag(
             if (!closeTag) {
                 return [h(`span.${CLASS_NAMES.MU_HTML_TAG}`, openContent)];
             }
-            else if (tag === 'ruby') {
+            else if (normalizedTag === 'ruby') {
                 return this.htmlRuby({
                     h,
                     cursor,

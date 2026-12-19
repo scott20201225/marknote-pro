@@ -1,6 +1,7 @@
 import type { JSONOp, JSONOpComponent, JSONOpList } from 'ot-json1';
 import type Content from '../block/base/content';
 import type Format from '../block/base/format';
+import type Parent from '../block/base/parent';
 import type { Muya } from '../muya';
 import type { IHistorySelection } from '../selection/types';
 import type { TState } from '../state/types';
@@ -9,6 +10,7 @@ import * as otText from 'ot-text-unicode';
 import { fromEvent, merge } from 'rxjs';
 import { registerBlocks } from '../block';
 import { ScrollPage } from '../block/scrollPage';
+import { resolveBlockAnchorAtPoint } from '../block/utils/anchor';
 import Clipboard from '../clipboard';
 import { CLASS_NAMES, isFirefox } from '../config';
 import History from '../history';
@@ -245,6 +247,7 @@ export class Editor {
     scrollPage: Nullable<ScrollPage> = null;
 
     private _activeContentBlock: Nullable<Content> = null;
+    private _contextMenuAnchor: Nullable<Parent> = null;
 
     constructor(private _muya: Muya) {
         const state = _muya.options.json || _muya.options.markdown || '';
@@ -273,6 +276,19 @@ export class Editor {
         }
     }
 
+    get contextMenuAnchor(): Nullable<Parent> {
+        const anchor = this._contextMenuAnchor;
+        if (!anchor || !anchor.parent || anchor.scrollPage !== this.scrollPage) {
+            this._contextMenuAnchor = null;
+            return null;
+        }
+        return anchor;
+    }
+
+    clearContextMenuAnchor() {
+        this._contextMenuAnchor = null;
+    }
+
     init() {
         registerBlocks();
 
@@ -296,7 +312,21 @@ export class Editor {
     private _dispatchEvents() {
         const { domNode } = this._muya;
 
+        const contextMenuHandler = (event: Event) => {
+            const mouseEvent = event as MouseEvent;
+            const target = event.target instanceof Element ? event.target : null;
+            this._contextMenuAnchor = resolveBlockAnchorAtPoint(
+                this._muya,
+                mouseEvent.clientX,
+                mouseEvent.clientY,
+                target,
+            );
+        };
+
         const eventHandler = (event: Event) => {
+            if (event.type === 'click' || event.type === 'keydown' || event.type === 'input')
+                this._contextMenuAnchor = null;
+
             // Live DOM selection can momentarily resolve to null on empty blocks
             // (for example: Enter creates an empty paragraph, then the browser
             // parks the caret on its container rather than the inner
@@ -374,6 +404,8 @@ export class Editor {
             fromEvent(domNode, 'compositionend'),
             fromEvent(domNode, 'compositionstart'),
         ).subscribe(eventHandler);
+
+        fromEvent(domNode, 'contextmenu').subscribe(contextMenuHandler);
     }
 
     focus() {
@@ -516,6 +548,7 @@ export class Editor {
     }
 
     setContent(content: TState[] | string, autoFocus = false) {
+        this._contextMenuAnchor = null;
         this.jsonState.setContent(content);
         const state = this.jsonState.getState();
 

@@ -90,6 +90,7 @@ export const de = {
         // frontMenu
         'Duplicate': 'Duplizieren',
         'New Paragraph': 'Neuer Absatz',
+        'Insert Paragraph Here': 'Absatz hier einfügen',
         'Delete': 'Löschen',
         'Continue Previous Numbering': 'Nummerierung fortsetzen',
         'Start New List': 'Neue Liste beginnen',

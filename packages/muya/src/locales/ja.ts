@@ -90,6 +90,7 @@ export const ja = {
         // frontMenu
         'Duplicate': '段落をコピーする',
         'New Paragraph': '段落を新規作成',
+        'Insert Paragraph Here': 'ここに段落を挿入',
         'Delete': '段落を削除する',
         'Continue Previous Numbering': '前の番号付けを継続',
         'Start New List': '新しいリストを開始',

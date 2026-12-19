@@ -133,6 +133,15 @@ export function getOffsetOfParagraph(
     return offset;
 }
 
+function isBrMarkerElement(node: Node): node is HTMLElement {
+    return (
+        isElement(node)
+        && node.classList.contains(CLASS_NAMES.MU_HTML_TAG)
+        && node instanceof HTMLElement
+        && node.dataset.tag === 'br'
+    );
+}
+
 export function getNodeAndOffset(
     node: Node,
     offset: number,
@@ -153,13 +162,34 @@ export function getNodeAndOffset(
         const child = childNodes[i];
         const textContent = getTextContent(child, OFFSET_BLACKLIST);
         const textLength = textContent.length;
+        const isBrNode = isElement(child) && child.nodeName === 'BR';
+        const isBrMarker = isBrMarkerElement(child);
+        const skipEndBoundary = (/^\n$/.test(textContent) || isBrMarker || isBrNode) && i !== len - 1;
 
         // Fix #1460 - put the cursor at the next text node or element if it can be put at the last of /^\n$/ or the next text node/element.
         if (
-            /^\n$/.test(textContent) && i !== len - 1
+            skipEndBoundary
                 ? count + textLength > offset
                 : count + textLength >= offset
         ) {
+            if (isBrNode) {
+                return {
+                    node,
+                    offset: i,
+                };
+            }
+
+            if (
+                isBrMarker
+                && offset === count
+                && child.classList.contains(CLASS_NAMES.MU_HIDE)
+            ) {
+                return {
+                    node,
+                    offset: i,
+                };
+            }
+
             if (
                 isElement(child)
                 && child.classList

@@ -90,6 +90,7 @@ export const zhTW = {
         // frontMenu
         'Duplicate': '複製段落',
         'New Paragraph': '新增段落',
+        'Insert Paragraph Here': '點擊插入段落',
         'Delete': '刪除段落',
         'Continue Previous Numbering': '繼續先前的編號',
         'Start New List': '開始新清單',

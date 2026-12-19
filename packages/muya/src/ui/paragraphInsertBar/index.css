@@ -1,0 +1,103 @@
+.mu-insert-bar-wrapper {
+    position: fixed;
+    left: -9999px;
+    top: -9999px;
+    z-index: 900;
+
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+    height: 12px;
+    margin: 0;
+    padding: 0;
+
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.12s ease;
+}
+
+.mu-insert-bar-wrapper.active {
+    opacity: 0.85;
+    pointer-events: auto;
+}
+
+.mu-insert-bar-wrapper.active:hover {
+    opacity: 1;
+}
+
+.mu-insert-bar {
+    position: relative;
+
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+
+    background: transparent;
+    border-radius: 999px;
+    cursor: pointer;
+
+    transition: background-color 0.14s ease;
+}
+
+.mu-insert-bar:hover {
+    background: color-mix(in srgb, var(--editor-color-10, #888) 32%, transparent);
+}
+
+.mu-insert-bar-line {
+    width: 100%;
+    height: 1px;
+
+    background: color-mix(in srgb, var(--editor-color-50, #888) 38%, transparent);
+    border-radius: 999px;
+    pointer-events: none;
+
+    transition: background-color 0.14s ease, height 0.14s ease;
+}
+
+.mu-insert-bar:hover .mu-insert-bar-line {
+    height: 1.5px;
+
+    background: color-mix(in srgb, var(--theme-color) 42%, transparent);
+}
+
+.mu-insert-bar-badge {
+    position: absolute;
+    left: 50%;
+    top: 50%;
+
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 18px;
+
+    color: color-mix(in srgb, var(--theme-color) 65%, var(--editor-color-50));
+    background: color-mix(in srgb, var(--float-bg-color, var(--editor-bg-color)) 82%, transparent);
+    border: 1px solid color-mix(in srgb, var(--theme-color) 25%, var(--editor-color-10));
+    border-radius: 999px;
+    box-shadow: 0 1px 3px rgb(0 0 0 / 8%);
+    backdrop-filter: blur(4px);
+    pointer-events: none;
+    transform: translate(-50%, -50%);
+
+    transition:
+        background-color 0.14s ease,
+        border-color 0.14s ease,
+        color 0.14s ease,
+        transform 0.14s ease;
+}
+
+.mu-insert-bar:hover .mu-insert-bar-badge {
+    color: color-mix(in srgb, var(--theme-color) 85%, var(--editor-color));
+    background: color-mix(in srgb, var(--float-bg-color, var(--editor-bg-color)) 92%, var(--theme-color) 8%);
+    border-color: color-mix(in srgb, var(--theme-color) 42%, transparent);
+    transform: translate(-50%, -50%) scale(1.04);
+}
+
+.mu-insert-bar-badge svg {
+    display: block;
+    width: 14px;
+    height: 12px;
+}
