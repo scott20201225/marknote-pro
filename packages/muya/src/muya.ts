@@ -1349,7 +1349,7 @@ export class Muya {
             : (outMost
                 ? this._outmostBlockAtCursor()
                 : this._immediateBlockAtCursor());
-        if (!block || !block.parent || (location === 'before' && block.blockName === 'frontmatter'))
+        if (!block || !block.parent)
             return;
 
         this.editor.clearContextMenuAnchor();

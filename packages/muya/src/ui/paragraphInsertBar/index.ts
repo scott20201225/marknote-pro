@@ -1,14 +1,14 @@
 import type Parent from '../../block/base/parent';
 import type { Muya } from '../../index';
 import { BLOCK_DOM_PROPERTY } from '../../config';
-import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
 import { throttle } from '../../utils';
+import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
 import './index.css';
 
 const BAR_HEIGHT = 12;
 const PROBE_OFFSETS = [8, 16, 26];
 const BLOCK_INNER_PADDING = 1;
-const TOP_GAP_BAND = 20;
+const TOP_GAP_BAND = 36;
 const BOTTOM_GAP_BAND = 16;
 const HORIZONTAL_GAP_CLEARANCE = 10;
 
@@ -351,13 +351,10 @@ export class ParagraphInsertBar {
             }
         }
 
-        // Case 1: Above first block (cannot insert before YAML frontmatter).
-        // When the first block is a table, reserve the lower 8px hugging the
+        // Case 1: Above first block.
+        // When the first block is a table, reserve the lower 11px hugging the
         // table top border for TableColumnToolbar and trigger insert bar above it.
         if (!prevBlock && nextBlock?.domNode) {
-            if (nextBlock.blockName === 'frontmatter')
-                return null;
-
             const nextRect = nextBlock.domNode.getBoundingClientRect();
             const effectiveBottom = nextBlock.blockName === 'table'
                 ? (getTableInnerRect(nextBlock)?.top ?? nextRect.top) - TABLE_TOP_TOOLBAR_ZONE

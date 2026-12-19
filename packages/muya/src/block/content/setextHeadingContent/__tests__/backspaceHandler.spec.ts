@@ -78,4 +78,23 @@ describe('setextHeadingContent.backspaceHandler (#5035)', () => {
 
         expect(event.defaultPrevented).toBe(false);
     });
+
+    it('deletes an empty preceding paragraph and keeps the setext heading level at offset 0', () => {
+        const muya = bootMuya('para\n\nHeading\n---\n');
+        const heading = findContent(muya, 'setextheading.content');
+        heading.setCursor(0, 0, true);
+        muya.insertParagraph('before');
+        muya.flush();
+        expect(muya.getState().map(b => b.name)).toEqual(['paragraph', 'paragraph', 'setext-heading']);
+
+        const headingAfter = findContent(muya, 'setextheading.content');
+        headingAfter.setCursor(0, 0, true);
+        const event = pressBackspace(headingAfter);
+
+        expect(event.defaultPrevented).toBe(true);
+        muya.editor.jsonState.flush();
+        const state = muya.getState();
+        expect(state.map(b => b.name)).toEqual(['paragraph', 'setext-heading']);
+        expect((state[1] as { meta: { level: number } }).meta.level).toBe(2);
+    });
 });

@@ -4,6 +4,7 @@ import type AtxHeading from '../../commonMark/atxHeading';
 import { isKeyboardEvent } from '../../../utils';
 import Format from '../../base/format';
 import { ScrollPage } from '../../scrollPage';
+import { pullUpOverEmptyParagraph } from '../../utils/anchor';
 
 class AtxHeadingContent extends Format {
     public override parent: AtxHeading | null = null;
@@ -63,6 +64,13 @@ class AtxHeadingContent extends Format {
 
     override backspaceHandler(event: Event) {
         const { start, end } = this.getCursor()!;
+        const prefixMatch = /^ {0,3}#{1,6} +/.exec(this.text);
+        const isAtHeadingStart = start.offset === end.offset
+            && (start.offset === 0 || (prefixMatch !== null && start.offset === prefixMatch[0].length));
+
+        if (isAtHeadingStart && pullUpOverEmptyParagraph(this, event, start.offset))
+            return;
+
         if (start.offset === 0 && end.offset === 0) {
             event.preventDefault();
             this.text = this.text.replace(/^ {0,3}#{1,6} */, '');

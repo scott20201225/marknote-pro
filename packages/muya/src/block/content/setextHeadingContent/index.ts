@@ -3,6 +3,7 @@ import type { IRenderCursor } from '../../../selection/types';
 import { isKeyboardEvent } from '../../../utils';
 import Format from '../../base/format';
 import { ScrollPage } from '../../scrollPage';
+import { pullUpOverEmptyParagraph } from '../../utils/anchor';
 
 class SetextHeadingContent extends Format {
     static override blockName = 'setextheading.content';
@@ -72,6 +73,9 @@ class SetextHeadingContent extends Format {
     override backspaceHandler(event: Event) {
         const { start, end } = this.getCursor()!;
         if (start.offset === 0 && end.offset === 0) {
+            if (pullUpOverEmptyParagraph(this, event, 0))
+                return;
+
             event.preventDefault();
             this.convertToParagraph(true);
         }

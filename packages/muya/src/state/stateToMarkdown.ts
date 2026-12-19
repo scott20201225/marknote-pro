@@ -152,6 +152,7 @@ export default class ExportMarkdown {
     ) {
         switch (state.name) {
             case 'frontmatter':
+                this._insertLineBreak(result, indent);
                 result.push(this._serializeFrontMatter(state));
                 break;
 

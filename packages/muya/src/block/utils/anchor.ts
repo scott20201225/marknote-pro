@@ -166,3 +166,28 @@ export function resolveBlockAnchorAtPoint(
 
     return null;
 }
+
+/**
+ * If the heading block's immediate previous sibling in the same container is
+ * an empty paragraph (whitespace-only or empty string), remove that empty line
+ * and preserve the heading's level and caret position.
+ */
+export function pullUpOverEmptyParagraph(
+    content: { parent: Nullable<Parent>; setCursor: (start: number, end: number, update?: boolean) => unknown },
+    event: Event,
+    offset: number,
+): boolean {
+    const prev = content.parent?.prev as Nullable<Parent>;
+    if (!prev || prev.blockName !== 'paragraph')
+        return false;
+
+    const prevText = prev.firstContentInDescendant()?.text ?? '';
+    if (/\S/.test(prevText))
+        return false;
+
+    event.preventDefault();
+    event.stopPropagation();
+    prev.remove();
+    content.setCursor(offset, offset, true);
+    return true;
+}

@@ -2,8 +2,8 @@
 
 import type Parent from '../block/base/parent';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { ParagraphInsertBar } from '../ui/paragraphInsertBar';
 import { Muya } from '../muya';
+import { ParagraphInsertBar } from '../ui/paragraphInsertBar';
 
 vi.mock('../utils/prism/index', () => ({
     default: {},
@@ -66,7 +66,7 @@ function bootWithInsertBar(markdown: string): { muya: Muya; plugin: ParagraphIns
     return { muya, plugin };
 }
 
-describe('ParagraphInsertBar hover strip', () => {
+describe('paragraphInsertBar hover strip', () => {
     it('shows above the first non-frontmatter block and clicking anywhere on the strip inserts at index 0', () => {
         const { muya } = bootWithInsertBar('# First Heading\n\nSecond paragraph\n');
         const containerDom = muya.editor.scrollPage!.domNode!;
@@ -179,7 +179,7 @@ describe('ParagraphInsertBar hover strip', () => {
         expect(Number.parseFloat(wrapper.style.left)).toBeGreaterThanOrEqual(330);
     });
 
-    it('never shows before frontmatter and allows inserting after the last block', async () => {
+    it('shows before frontmatter at document start and allows inserting before it or after the last block', async () => {
         const { muya } = bootWithInsertBar('---\ntitle: doc\n---\n\nLast body\n');
         const containerDom = muya.editor.scrollPage!.domNode!;
         const blocks: Parent[] = [];
@@ -187,32 +187,52 @@ describe('ParagraphInsertBar hover strip', () => {
 
         setMockRect(muya.domNode, { left: 0, top: 0, width: 800, height: 600 });
         setMockRect(containerDom, { left: 50, top: 0, width: 700, height: 600 });
-        setMockRect(blocks[0].domNode!, { left: 100, top: 20, width: 600, height: 40 });
-        setMockRect(blocks[1].domNode!, { left: 100, top: 76, width: 600, height: 24 });
+        setMockRect(blocks[0].domNode!, { left: 100, top: 36, width: 600, height: 40 });
+        setMockRect(blocks[1].domNode!, { left: 100, top: 92, width: 600, height: 24 });
 
         document.elementsFromPoint = (_x: number, y: number) => {
-            if (y >= 20 && y <= 60)
+            if (y >= 36 && y <= 76)
                 return [blocks[0].domNode!, containerDom, muya.domNode];
-            if (y >= 76 && y <= 100)
+            if (y >= 92 && y <= 116)
                 return [blocks[1].domNode!, containerDom, muya.domNode];
             return [containerDom, muya.domNode];
         };
 
-        // Hover above frontmatter -> must stay hidden
-        document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 12 }));
+        // Hover above frontmatter -> shows insert bar and clicking inserts at index 0
+        document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 16 }));
         const wrapper = document.querySelector('.mu-insert-bar-wrapper') as HTMLElement;
-        expect(wrapper.classList.contains('active')).toBe(false);
+        expect(wrapper.classList.contains('active')).toBe(true);
+
+        const bar = wrapper.querySelector('.mu-insert-bar') as HTMLElement;
+        bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 16 }));
+        muya.flush();
+        expect(muya.getState().map(b => b.name)).toEqual(['paragraph', 'frontmatter', 'paragraph']);
+
+        // Re-sync rects with the new leading paragraph before hovering after last block
+        const updated: Parent[] = [];
+        muya.editor.scrollPage!.forEach(b => updated.push(b as Parent));
+        setMockRect(updated[0].domNode!, { left: 100, top: 10, width: 600, height: 20 });
+        setMockRect(updated[1].domNode!, { left: 100, top: 36, width: 600, height: 40 });
+        setMockRect(updated[2].domNode!, { left: 100, top: 92, width: 600, height: 24 });
+        document.elementsFromPoint = (_x: number, y: number) => {
+            if (y >= 10 && y <= 30)
+                return [updated[0].domNode!, containerDom, muya.domNode];
+            if (y >= 36 && y <= 76)
+                return [updated[1].domNode!, containerDom, muya.domNode];
+            if (y >= 92 && y <= 116)
+                return [updated[2].domNode!, containerDom, muya.domNode];
+            return [containerDom, muya.domNode];
+        };
 
         await new Promise(resolve => setTimeout(resolve, 60));
 
         // Hover below the last block -> shows bar and inserts after last block
-        document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 108 }));
+        document.dispatchEvent(new MouseEvent('mousemove', { clientX: 200, clientY: 124 }));
         expect(wrapper.classList.contains('active')).toBe(true);
-        const bar = wrapper.querySelector('.mu-insert-bar') as HTMLElement;
-        bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 108 }));
+        bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 200, clientY: 124 }));
         muya.flush();
 
-        expect(muya.getState().map(b => b.name)).toEqual(['frontmatter', 'paragraph', 'paragraph']);
+        expect(muya.getState().map(b => b.name)).toEqual(['paragraph', 'frontmatter', 'paragraph', 'paragraph']);
     });
 
     it('separates outer inter-block insert zones cleanly from 10px+3px table toolbar/drag zones', async () => {
