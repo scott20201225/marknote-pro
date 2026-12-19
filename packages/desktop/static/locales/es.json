@@ -248,7 +248,13 @@
       "showInFinder": "Mostrar en Finder",
       "showInExplorer": "Mostrar en el Explorador",
       "showInFileManager": "Mostrar en el gestor de archivos",
-      "showInHarmonyFiles": "Mostrar en Archivos"
+      "showInHarmonyFiles": "Mostrar en Archivos",
+      "trashFallbackConfirmTitleMac": "No se pudo mover a la papelera",
+      "trashFallbackConfirmTitleOther": "No se pudo mover a la papelera de reciclaje",
+      "trashFallbackConfirmMessageMac": "No se pudo mover \"{name}\" a la papelera. ¿Eliminarlo permanentemente? Esta acción no se puede deshacer.",
+      "trashFallbackConfirmMessageOther": "No se pudo mover \"{name}\" a la papelera de reciclaje. ¿Eliminarlo permanentemente? Esta acción no se puede deshacer.",
+      "permanentDeleteConfirmBtn": "Eliminar permanentemente",
+      "trashFallbackCancelBtn": "Cancelar"
     },
     "tabs": {
       "close": "Cerrar",

@@ -257,7 +257,13 @@
       "showInFinder": "在访达中显示",
       "showInExplorer": "在资源管理器中显示",
       "showInFileManager": "在文件管理器中显示",
-      "showInHarmonyFiles": "在文件管理中显示"
+      "showInHarmonyFiles": "在文件管理中显示",
+      "trashFallbackConfirmTitleMac": "无法移动到废纸篓",
+      "trashFallbackConfirmTitleOther": "无法移动到回收站",
+      "trashFallbackConfirmMessageMac": "无法将“{name}”移动到废纸篓。是否要永久删除？此操作无法撤销。",
+      "trashFallbackConfirmMessageOther": "无法将“{name}”移动到回收站。是否要永久删除？此操作无法撤销。",
+      "permanentDeleteConfirmBtn": "永久删除",
+      "trashFallbackCancelBtn": "取消"
     },
     "tabs": {
       "close": "关闭",

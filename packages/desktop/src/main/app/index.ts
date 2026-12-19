@@ -31,7 +31,12 @@ import { isMindMapFile, openMindMapFile } from '../mindmap'
 import { isKdbxFile, openKdbxFile } from '../kdbx'
 import { isPdfFile } from '../pdf'
 import { zoomIn, zoomOut } from '../windows/utils'
-import { setLanguage } from '../i18n'
+import { setLanguage, t } from '../i18n'
+import {
+  pickOsLocaleKey,
+  SIDEBAR_TRASH_FALLBACK_MESSAGE_KEYS,
+  SIDEBAR_TRASH_FALLBACK_TITLE_KEYS
+} from '../../shared/platformTerms'
 import { getClipboardService } from '../clipboard'
 import { withSuspendedWatchersForPath } from '../filesystem/watcher'
 import { getNativeThemeSource, isDarkApplicationTheme } from './nativeTheme'
@@ -999,14 +1004,37 @@ class App {
       return saved
     })
 
-    ipcMain.handle('mt::fs-trash-item', async (_event, fullPath: string) => {
+    ipcMain.handle('mt::fs-trash-item', async (event, fullPath: string) => {
       const targetPath = normalizeIpcPath(fullPath)
       return withSuspendedWatchersForPath(targetPath, async () => {
         try {
           await shell.trashItem(targetPath)
+          return true
         } catch (err) {
-          log.warn('[fs-trash-item] shell.trashItem failed, falling back to fsPromises.rm:', err)
+          log.warn('[fs-trash-item] shell.trashItem failed:', err)
+          const itemName = path.basename(targetPath) || targetPath
+          const options = {
+            type: 'warning' as const,
+            title: t(pickOsLocaleKey(SIDEBAR_TRASH_FALLBACK_TITLE_KEYS)),
+            message: t(pickOsLocaleKey(SIDEBAR_TRASH_FALLBACK_MESSAGE_KEYS), { name: itemName }),
+            buttons: [
+              t('contextMenu.sideBar.permanentDeleteConfirmBtn'),
+              t('contextMenu.sideBar.trashFallbackCancelBtn')
+            ],
+            defaultId: 1,
+            cancelId: 1,
+            noLink: true
+          }
+          const ownerWin = BrowserWindow.fromWebContents(event.sender)
+          const { response } =
+            ownerWin && !ownerWin.isDestroyed()
+              ? await dialog.showMessageBox(ownerWin, options)
+              : await dialog.showMessageBox(options)
+          if (response !== 0) {
+            return false
+          }
           await fsPromises.rm(targetPath, { recursive: true, force: true })
+          return true
         }
       })
     })

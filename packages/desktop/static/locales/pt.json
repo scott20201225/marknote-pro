@@ -248,7 +248,13 @@
       "showInFinder": "Mostrar no Finder",
       "showInExplorer": "Mostrar no Explorador",
       "showInFileManager": "Mostrar no Gerenciador de Arquivos",
-      "showInHarmonyFiles": "Mostrar em Arquivos"
+      "showInHarmonyFiles": "Mostrar em Arquivos",
+      "trashFallbackConfirmTitleMac": "Não foi possível mover para o Lixo",
+      "trashFallbackConfirmTitleOther": "Não foi possível mover para a Lixeira",
+      "trashFallbackConfirmMessageMac": "Não foi possível mover \"{name}\" para o Lixo. Excluir permanentemente? Esta ação não pode ser desfeita.",
+      "trashFallbackConfirmMessageOther": "Não foi possível mover \"{name}\" para a Lixeira. Excluir permanentemente? Esta ação não pode ser desfeita.",
+      "permanentDeleteConfirmBtn": "Excluir permanentemente",
+      "trashFallbackCancelBtn": "Cancelar"
     },
     "tabs": {
       "close": "Fechar",

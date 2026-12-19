@@ -257,7 +257,13 @@
       "showInFinder": "Show in Finder",
       "showInExplorer": "Show in Explorer",
       "showInFileManager": "Show in File Manager",
-      "showInHarmonyFiles": "Show in Files"
+      "showInHarmonyFiles": "Show in Files",
+      "trashFallbackConfirmTitleMac": "Could Not Move to Trash",
+      "trashFallbackConfirmTitleOther": "Could Not Move to Recycle Bin",
+      "trashFallbackConfirmMessageMac": "Could not move \"{name}\" to Trash. Permanently delete it instead? This cannot be undone.",
+      "trashFallbackConfirmMessageOther": "Could not move \"{name}\" to Recycle Bin. Permanently delete it instead? This cannot be undone.",
+      "permanentDeleteConfirmBtn": "Permanently Delete",
+      "trashFallbackCancelBtn": "Cancel"
     },
     "tabs": {
       "close": "Close",

@@ -248,7 +248,13 @@
       "showInFinder": "Finder에서 보기",
       "showInExplorer": "파일 탐색기에서 보기",
       "showInFileManager": "파일 관리자에서 보기",
-      "showInHarmonyFiles": "파일 관리에서 보기"
+      "showInHarmonyFiles": "파일 관리에서 보기",
+      "trashFallbackConfirmTitleMac": "휴지통으로 이동할 수 없음",
+      "trashFallbackConfirmTitleOther": "휴지통으로 이동할 수 없음",
+      "trashFallbackConfirmMessageMac": "\"{name}\"을(를) 휴지통으로 이동할 수 없습니다. 대신 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "trashFallbackConfirmMessageOther": "\"{name}\"을(를) 휴지통으로 이동할 수 없습니다. 대신 영구 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "permanentDeleteConfirmBtn": "영구 삭제",
+      "trashFallbackCancelBtn": "취소"
     },
     "tabs": {
       "close": "닫기",

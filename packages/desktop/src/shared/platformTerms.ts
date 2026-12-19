@@ -65,6 +65,20 @@ export const SIDEBAR_TRASH_DIR_CONFIRM_KEYS: Readonly<Record<RuntimeOsFamily, st
   harmonyos: 'contextMenu.sideBar.moveToRecycleBinDirectoryConfirm'
 }
 
+export const SIDEBAR_TRASH_FALLBACK_TITLE_KEYS: Readonly<Record<RuntimeOsFamily, string>> = {
+  darwin: 'contextMenu.sideBar.trashFallbackConfirmTitleMac',
+  win32: 'contextMenu.sideBar.trashFallbackConfirmTitleOther',
+  linux: 'contextMenu.sideBar.trashFallbackConfirmTitleOther',
+  harmonyos: 'contextMenu.sideBar.trashFallbackConfirmTitleOther'
+}
+
+export const SIDEBAR_TRASH_FALLBACK_MESSAGE_KEYS: Readonly<Record<RuntimeOsFamily, string>> = {
+  darwin: 'contextMenu.sideBar.trashFallbackConfirmMessageMac',
+  win32: 'contextMenu.sideBar.trashFallbackConfirmMessageOther',
+  linux: 'contextMenu.sideBar.trashFallbackConfirmMessageOther',
+  harmonyos: 'contextMenu.sideBar.trashFallbackConfirmMessageOther'
+}
+
 export const SIDEBAR_SHOW_IN_FOLDER_KEYS: Readonly<Record<RuntimeOsFamily, string>> = {
   darwin: 'contextMenu.sideBar.showInFinder',
   win32: 'contextMenu.sideBar.showInExplorer',

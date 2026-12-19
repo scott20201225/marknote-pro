@@ -258,7 +258,13 @@
       "showInFinder": "在 Finder 中顯示",
       "showInExplorer": "在檔案總管中顯示",
       "showInFileManager": "在檔案管理員中顯示",
-      "showInHarmonyFiles": "在檔案管理中顯示"
+      "showInHarmonyFiles": "在檔案管理中顯示",
+      "trashFallbackConfirmTitleMac": "無法移至垃圾桶",
+      "trashFallbackConfirmTitleOther": "無法移至資源回收筒",
+      "trashFallbackConfirmMessageMac": "無法將「{name}」移至垃圾桶。是否要永久刪除？此操作無法復原。",
+      "trashFallbackConfirmMessageOther": "無法將「{name}」移至資源回收筒。是否要永久刪除？此操作無法復原。",
+      "permanentDeleteConfirmBtn": "永久刪除",
+      "trashFallbackCancelBtn": "取消"
     },
     "tabs": {
       "close": "關閉",

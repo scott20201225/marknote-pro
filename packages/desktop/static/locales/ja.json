@@ -248,7 +248,13 @@
       "showInFinder": "Finder で表示",
       "showInExplorer": "エクスプローラーで表示",
       "showInFileManager": "ファイルマネージャーで表示",
-      "showInHarmonyFiles": "ファイル管理で表示"
+      "showInHarmonyFiles": "ファイル管理で表示",
+      "trashFallbackConfirmTitleMac": "ゴミ箱に移動できませんでした",
+      "trashFallbackConfirmTitleOther": "ごみ箱に移動できませんでした",
+      "trashFallbackConfirmMessageMac": "「{name}」をゴミ箱に移動できませんでした。完全に削除しますか？この操作は元に戻せません。",
+      "trashFallbackConfirmMessageOther": "「{name}」をごみ箱に移動できませんでした。完全に削除しますか？この操作は元に戻せません。",
+      "permanentDeleteConfirmBtn": "完全に削除",
+      "trashFallbackCancelBtn": "キャンセル"
     },
     "tabs": {
       "close": "閉じる",

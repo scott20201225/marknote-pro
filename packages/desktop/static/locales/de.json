@@ -248,7 +248,13 @@
       "showInFinder": "Im Finder anzeigen",
       "showInExplorer": "Im Explorer anzeigen",
       "showInFileManager": "Im Dateimanager anzeigen",
-      "showInHarmonyFiles": "In Dateien anzeigen"
+      "showInHarmonyFiles": "In Dateien anzeigen",
+      "trashFallbackConfirmTitleMac": "In den Papierkorb verschieben fehlgeschlagen",
+      "trashFallbackConfirmTitleOther": "In den Papierkorb verschieben fehlgeschlagen",
+      "trashFallbackConfirmMessageMac": "„{name}“ konnte nicht in den Papierkorb verschoben werden. Stattdessen endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
+      "trashFallbackConfirmMessageOther": "„{name}“ konnte nicht in den Papierkorb verschoben werden. Stattdessen endgültig löschen? Dies kann nicht rückgängig gemacht werden.",
+      "permanentDeleteConfirmBtn": "Endgültig löschen",
+      "trashFallbackCancelBtn": "Abbrechen"
     },
     "tabs": {
       "close": "Schließen",

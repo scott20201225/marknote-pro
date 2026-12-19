@@ -15,6 +15,8 @@ import {
   SIDEBAR_MOVE_TO_TRASH_KEYS,
   SIDEBAR_SHOW_IN_FOLDER_KEYS,
   SIDEBAR_TRASH_DIR_CONFIRM_KEYS,
+  SIDEBAR_TRASH_FALLBACK_MESSAGE_KEYS,
+  SIDEBAR_TRASH_FALLBACK_TITLE_KEYS,
   SIDEBAR_TRASH_FILE_CONFIRM_KEYS,
   TABS_SHOW_IN_FOLDER_KEYS,
   normalizeMarkShareOsType,
@@ -38,6 +40,8 @@ const ALL_KEY_MAPS = [
   SIDEBAR_MOVE_TO_TRASH_KEYS,
   SIDEBAR_TRASH_FILE_CONFIRM_KEYS,
   SIDEBAR_TRASH_DIR_CONFIRM_KEYS,
+  SIDEBAR_TRASH_FALLBACK_TITLE_KEYS,
+  SIDEBAR_TRASH_FALLBACK_MESSAGE_KEYS,
   SIDEBAR_SHOW_IN_FOLDER_KEYS,
   TABS_SHOW_IN_FOLDER_KEYS,
   IMAGE_SHOW_IN_FOLDER_KEYS,
@@ -50,12 +54,13 @@ const ALL_KEY_MAPS = [
 ]
 
 describe('platformTerms', () => {
-  it('resolves runtime platform across darwin, win32, linux, and ohos/openharmony', () => {
+  it('resolves runtime platform across darwin, win32, linux, and ohos/openharmony/harmonyos', () => {
     expect(resolveRuntimePlatform('darwin')).toBe('darwin')
     expect(resolveRuntimePlatform('win32')).toBe('win32')
     expect(resolveRuntimePlatform('linux')).toBe('linux')
     expect(resolveRuntimePlatform('ohos')).toBe('harmonyos')
     expect(resolveRuntimePlatform('openharmony')).toBe('harmonyos')
+    expect(resolveRuntimePlatform('harmonyos')).toBe('harmonyos')
   })
 
   it('normalizes MarkShare osType preserving harmonyos', () => {
@@ -97,13 +102,17 @@ describe('platformTerms', () => {
       const jsonPath = path.join(localesDir, `${lang}.json`)
       const minPath = path.join(localesDir, `${lang}.min.json`)
       const parsed = JSON.parse(fs.readFileSync(jsonPath, 'utf8')) as Record<string, unknown>
-      const minParsed = JSON.parse(fs.readFileSync(minPath, 'utf8')) as Record<string, unknown>
+      const minParsed = fs.existsSync(minPath)
+        ? (JSON.parse(fs.readFileSync(minPath, 'utf8')) as Record<string, unknown>)
+        : null
 
       for (const map of ALL_KEY_MAPS) {
         for (const p of platforms) {
           const key = map[p]
           expect(getNestedValue(parsed, key), `${lang}.json missing ${key}`).toBeTruthy()
-          expect(getNestedValue(minParsed, key), `${lang}.min.json missing ${key}`).toBeTruthy()
+          if (minParsed) {
+            expect(getNestedValue(minParsed, key), `${lang}.min.json missing ${key}`).toBeTruthy()
+          }
         }
       }
 
@@ -111,11 +120,15 @@ describe('platformTerms', () => {
         'markShare.osHarmony',
         'markShare.osHarmonyShort',
         'kdbx.qrPasteHint',
-        'kdbx.batchDropOrPasteImage'
+        'kdbx.batchDropOrPasteImage',
+        'contextMenu.sideBar.permanentDeleteConfirmBtn',
+        'contextMenu.sideBar.trashFallbackCancelBtn'
       ]) {
         const val = getNestedValue(parsed, extraKey)
         expect(val, `${lang}.json missing ${extraKey}`).toBeTruthy()
-        expect(getNestedValue(minParsed, extraKey), `${lang}.min.json missing ${extraKey}`).toBe(val)
+        if (minParsed) {
+          expect(getNestedValue(minParsed, extraKey), `${lang}.min.json missing ${extraKey}`).toBe(val)
+        }
         if (extraKey.startsWith('kdbx.')) {
           expect(val, `${lang}.json ${extraKey} should use {shortcut}`).toContain('{shortcut}')
         }

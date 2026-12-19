@@ -248,7 +248,13 @@
       "showInFinder": "Finder’da Göster",
       "showInExplorer": "Dosya Gezgini’nde Göster",
       "showInFileManager": "Dosya Yöneticisinde Göster",
-      "showInHarmonyFiles": "Dosyalar’da Göster"
+      "showInHarmonyFiles": "Dosyalar’da Göster",
+      "trashFallbackConfirmTitleMac": "Çöp Sepeti'ne taşınamadı",
+      "trashFallbackConfirmTitleOther": "Geri Dönüşüm Kutusu'na taşınamadı",
+      "trashFallbackConfirmMessageMac": "\"{name}\" Çöp Sepeti'ne taşınamadı. Kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+      "trashFallbackConfirmMessageOther": "\"{name}\" Geri Dönüşüm Kutusu'na taşınamadı. Kalıcı olarak silinsin mi? Bu işlem geri alınamaz.",
+      "permanentDeleteConfirmBtn": "Kalıcı olarak sil",
+      "trashFallbackCancelBtn": "İptal"
     },
     "tabs": {
       "close": "Kapat",

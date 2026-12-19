@@ -248,7 +248,13 @@
       "showInFinder": "Mostra nel Finder",
       "showInExplorer": "Mostra in Esplora file",
       "showInFileManager": "Mostra nel Gestore file",
-      "showInHarmonyFiles": "Mostra in File"
+      "showInHarmonyFiles": "Mostra in File",
+      "trashFallbackConfirmTitleMac": "Impossibile spostare nel Cestino",
+      "trashFallbackConfirmTitleOther": "Impossibile spostare nel Cestino",
+      "trashFallbackConfirmMessageMac": "Impossibile spostare \"{name}\" nel Cestino. Eliminarlo definitivamente? Questa azione non può essere annullata.",
+      "trashFallbackConfirmMessageOther": "Impossibile spostare \"{name}\" nel Cestino. Eliminarlo definitivamente? Questa azione non può essere annullata.",
+      "permanentDeleteConfirmBtn": "Elimina definitivamente",
+      "trashFallbackCancelBtn": "Annulla"
     },
     "tabs": {
       "close": "Close",

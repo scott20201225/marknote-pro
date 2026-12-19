@@ -304,7 +304,7 @@ export interface IpcInvokeChannels {
     args: [service: string, account: string, password: string]
     ret: boolean
   }
-  'mt::fs-trash-item': { args: [pathname: string]; ret: void }
+  'mt::fs-trash-item': { args: [pathname: string]; ret: boolean | void }
   'mt::fs::copy': { args: [src: string, dest: string]; ret: void }
   'mt::fs::empty-dir': { args: [path: string]; ret: void }
   'mt::fs::ensure-dir': { args: [path: string]; ret: void }

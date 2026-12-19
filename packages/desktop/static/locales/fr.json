@@ -248,7 +248,13 @@
       "showInFinder": "Afficher dans le Finder",
       "showInExplorer": "Afficher dans l'Explorateur",
       "showInFileManager": "Afficher dans le gestionnaire de fichiers",
-      "showInHarmonyFiles": "Afficher dans Fichiers"
+      "showInHarmonyFiles": "Afficher dans Fichiers",
+      "trashFallbackConfirmTitleMac": "Impossible de placer dans la corbeille",
+      "trashFallbackConfirmTitleOther": "Impossible de placer dans la Corbeille",
+      "trashFallbackConfirmMessageMac": "Impossible de déplacer « {name} » dans la corbeille. Le supprimer définitivement ? Cette action est irréversible.",
+      "trashFallbackConfirmMessageOther": "Impossible de déplacer « {name} » vers la Corbeille. Le supprimer définitivement ? Cette action est irréversible.",
+      "permanentDeleteConfirmBtn": "Supprimer définitivement",
+      "trashFallbackCancelBtn": "Annuler"
     },
     "tabs": {
       "close": "Fermer",

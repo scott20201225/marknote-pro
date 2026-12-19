@@ -1052,7 +1052,8 @@ export const useProjectStore = defineStore('project', () => {
       }
 
       try {
-        await window.electron.ipcRenderer.invoke('mt::fs-trash-item', item.pathname)
+        const deleted = await window.electron.ipcRenderer.invoke('mt::fs-trash-item', item.pathname)
+        if (deleted === false) return
         editorStore.CLOSE_TABS_BY_PATH(item.pathname, { includeDescendants: isDirectory })
         removeDeletedPathFromTree(item.pathname, isDirectory)
         syncPathReferencesAfterDelete(item.pathname, isDirectory)
