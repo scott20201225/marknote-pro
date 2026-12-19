@@ -549,3 +549,224 @@ describe('arrow navigation in reference/footnote definition markers', () => {
         expect(content.getCursor()?.start.offset).toBe(contentStart);
     });
 });
+
+describe('backspace on empty first paragraph — remove leading empty line', () => {
+    function bootWithLeadingEmpty(secondBlock: Record<string, unknown>): Muya {
+        return bootMuya({
+            json: [
+                { name: 'paragraph', text: '' },
+                secondBlock,
+            ],
+        } as ConstructorParameters<typeof Muya>[1]);
+    }
+
+    it('deletes empty first line before code-block and focuses code content at offset 0', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'code-block',
+            meta: { type: 'fenced', lang: 'js' },
+            text: 'const x = 1;',
+        });
+        await flush();
+        await flush();
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0]).toMatchObject({
+            name: 'code-block',
+            text: 'const x = 1;',
+        });
+        const codeContent = contentByText(muya, 'const x = 1;');
+        expect(codeContent.blockName).toBe('codeblock.content');
+        expect(codeContent.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before order-list and keeps cursor at first item start', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'order-list',
+            meta: { start: 1, loose: false, delimiter: '.' },
+            children: [
+                { name: 'list-item', children: [{ name: 'paragraph', text: 'first item' }] },
+                { name: 'list-item', children: [{ name: 'paragraph', text: 'second item' }] },
+            ],
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0].name).toBe('order-list');
+        const firstItem = contentByText(muya, 'first item');
+        expect(firstItem.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before bullet-list and keeps cursor at first item start', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'bullet-list',
+            meta: { marker: '-', loose: false },
+            children: [
+                { name: 'list-item', children: [{ name: 'paragraph', text: 'bullet one' }] },
+            ],
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0].name).toBe('bullet-list');
+        const firstItem = contentByText(muya, 'bullet one');
+        expect(firstItem.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before task-list and keeps cursor at first task start', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'task-list',
+            meta: { marker: '-', loose: false },
+            children: [
+                { name: 'task-list-item', meta: { checked: false }, children: [{ name: 'paragraph', text: 'todo' }] },
+            ],
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0].name).toBe('task-list');
+        const firstTask = contentByText(muya, 'todo');
+        expect(firstTask.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before block-quote and keeps cursor at quote start', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'block-quote',
+            children: [{ name: 'paragraph', text: 'quoted line' }],
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0].name).toBe('block-quote');
+        const quoted = contentByText(muya, 'quoted line');
+        expect(quoted.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before table and focuses top-left cell at offset 0', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'table',
+            children: [
+                {
+                    name: 'table.row',
+                    children: [
+                        { name: 'table.cell', meta: { align: 'none' }, text: 'Col A' },
+                        { name: 'table.cell', meta: { align: 'none' }, text: 'Col B' },
+                    ],
+                },
+            ],
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0].name).toBe('table');
+        const cell = contentByText(muya, 'Col A');
+        expect(cell.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before atx-heading and places cursor after `# ` prefix', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'atx-heading',
+            meta: { level: 2 },
+            text: '## Section',
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0]).toMatchObject({ name: 'atx-heading', text: '## Section' });
+        const heading = contentByText(muya, '## Section');
+        expect(heading.getCursor()?.start.offset).toBe(3);
+    });
+
+    it('deletes empty first line before frontmatter and keeps cursor at offset 0', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'frontmatter',
+            meta: { lang: 'yaml', style: '-' },
+            text: 'title: Demo',
+        });
+        await flush();
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0]).toMatchObject({ name: 'frontmatter', text: 'title: Demo' });
+        const fmContent = contentByText(muya, 'title: Demo');
+        expect(fmContent.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('deletes empty first line before another paragraph and focuses offset 0', async () => {
+        const muya = bootWithLeadingEmpty({
+            name: 'paragraph',
+            text: 'second line',
+        });
+        const first = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0]).toMatchObject({ name: 'paragraph', text: 'second line' });
+        const p = contentByText(muya, 'second line');
+        expect(p.getCursor()?.start.offset).toBe(0);
+    });
+
+    it('keeps non-empty first line unchanged even when followed by a code-block', async () => {
+        const muya = bootMuya({
+            json: [
+                { name: 'paragraph', text: 'keep me' },
+                { name: 'code-block', meta: { type: 'fenced', lang: 'js' }, text: 'x' },
+            ],
+        } as ConstructorParameters<typeof Muya>[1]);
+        const first = contentByText(muya, 'keep me');
+
+        backspaceAtStart(muya, first);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(2);
+        expect(state[0]).toMatchObject({ name: 'paragraph', text: 'keep me' });
+    });
+
+    it('keeps the sole empty paragraph when there is no second block', async () => {
+        const muya = bootMarkdown('\n');
+        const sole = muya.editor.scrollPage!.firstContentInDescendant()!;
+
+        backspaceAtStart(muya, sole);
+
+        await flush();
+        const state = muya.getState();
+        expect(state.length).toBe(1);
+        expect(state[0]).toMatchObject({ name: 'paragraph', text: '' });
+    });
+});

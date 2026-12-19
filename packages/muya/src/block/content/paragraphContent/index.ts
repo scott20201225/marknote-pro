@@ -895,9 +895,28 @@ class ParagraphContent extends Format {
 
     private _handleBackspaceInParagraph(this: ParagraphContent) {
         const previousContentBlock = this.previousContentInContext();
-        // Handle no previous content block, the first paragraph in document.
-        if (!previousContentBlock)
+        // Handle no previous content block, the first paragraph in document:
+        // when this leading paragraph is empty and followed by another block,
+        // pressing Backspace deletes it and moves the caret to the start of the
+        // promoted block (code body for code blocks, after `# ` for ATX headings).
+        if (!previousContentBlock) {
+            const nextBlock = this.parent?.next as Nullable<Parent>;
+            if (!nextBlock || /\S/.test(this.text))
+                return;
+
+            const cursorBlock = nextBlock.blockName === 'code-block'
+                ? nextBlock.lastContentInDescendant()
+                : nextBlock.firstContentInDescendant();
+            this.parent!.remove();
+            if (cursorBlock) {
+                const headingPrefix = cursorBlock.parent?.blockName === 'atx-heading'
+                    ? /^\s{0,3}#{1,6}(?:\s+|$)/.exec(cursorBlock.text)
+                    : null;
+                const offset = headingPrefix ? headingPrefix[0].length : 0;
+                cursorBlock.setCursor(offset, offset, true);
+            }
             return;
+        }
 
         const { text: oldText } = previousContentBlock;
         const offset = oldText.length;
