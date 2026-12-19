@@ -201,11 +201,13 @@
 import { ref, computed, nextTick, onMounted, onUnmounted } from 'vue'
 import type { PinWindowPayload } from '@shared/types/clipboard'
 import { isDarkThemeId } from '../../../common/theme'
-import { isOsx } from '@/util'
+import { isOsx as isMacPlatform } from '@/util'
 
 const isDarkTheme = ref(false)
 const isFrosted = ref(false)
 const currentLang = ref('zh-CN')
+const pinModZ = isMacPlatform ? '⌘Z' : 'Ctrl+Z'
+const pinModS = isMacPlatform ? '⌘S' : 'Ctrl+S'
 
 const pinI18n: Record<string, Record<string, string>> = {
   'zh-CN': {
@@ -231,8 +233,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: '画笔 (P)',
     text: '文字 (T)',
     mosaic: '马赛克 (M)',
-    undo: '撤销 (⌘Z)',
-    save: '保存 (⌘S)',
+    undo: `撤销 (${pinModZ})`,
+    save: `保存 (${pinModS})`,
     cancel: '取消 (Esc)',
     confirm: '完成 (Enter)',
     textPlaceholder: '点击输入文字...',
@@ -275,8 +277,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: '畫筆 (P)',
     text: '文字 (T)',
     mosaic: '馬賽克 (M)',
-    undo: '復原 (⌘Z)',
-    save: '儲存 (⌘S)',
+    undo: `復原 (${pinModZ})`,
+    save: `儲存 (${pinModS})`,
     cancel: '取消 (Esc)',
     confirm: '完成 (Enter)',
     textPlaceholder: '點擊輸入文字...',
@@ -319,8 +321,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: 'Pencil (P)',
     text: 'Text (T)',
     mosaic: 'Mosaic (M)',
-    undo: 'Undo (⌘Z)',
-    save: 'Save (⌘S)',
+    undo: `Undo (${pinModZ})`,
+    save: `Save (${pinModS})`,
     cancel: 'Cancel (Esc)',
     confirm: 'Done (Enter)',
     textPlaceholder: 'Type text here...',
@@ -363,8 +365,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: '鉛筆 (P)',
     text: 'テキスト (T)',
     mosaic: 'モザイク (M)',
-    undo: '元に戻す (⌘Z)',
-    save: '保存 (⌘S)',
+    undo: `元に戻す (${pinModZ})`,
+    save: `保存 (${pinModS})`,
     cancel: 'キャンセル (Esc)',
     confirm: '完了 (Enter)',
     textPlaceholder: 'テキストを入力...',
@@ -395,8 +397,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: '펜 (P)',
     text: '텍스트 (T)',
     mosaic: '모자이크 (M)',
-    undo: '실행 취소 (⌘Z)',
-    save: '저장 (⌘S)',
+    undo: `실행 취소 (${pinModZ})`,
+    save: `저장 (${pinModS})`,
     cancel: '취소 (Esc)',
     confirm: '완료 (Enter)',
     textPlaceholder: '텍스트 입력...',
@@ -427,8 +429,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: 'Stift (P)',
     text: 'Text (T)',
     mosaic: 'Mosaik (M)',
-    undo: 'Rückgängig (⌘Z)',
-    save: 'Speichern (⌘S)',
+    undo: `Rückgängig (${pinModZ})`,
+    save: `Speichern (${pinModS})`,
     cancel: 'Abbrechen (Esc)',
     confirm: 'Fertig (Enter)',
     textPlaceholder: 'Text eingeben...',
@@ -459,8 +461,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: 'Crayon (P)',
     text: 'Texte (T)',
     mosaic: 'Mosaïque (M)',
-    undo: 'Annuler (⌘Z)',
-    save: 'Enregistrer (⌘S)',
+    undo: `Annuler (${pinModZ})`,
+    save: `Enregistrer (${pinModS})`,
     cancel: 'Annuler (Esc)',
     confirm: 'Terminé (Enter)',
     textPlaceholder: 'Saisissez du texte...',
@@ -491,8 +493,8 @@ const pinI18n: Record<string, Record<string, string>> = {
     pencil: 'Lápiz (P)',
     text: 'Texto (T)',
     mosaic: 'Mosaico (M)',
-    undo: 'Deshacer (⌘Z)',
-    save: 'Guardar (⌘S)',
+    undo: `Deshacer (${pinModZ})`,
+    save: `Guardar (${pinModS})`,
     cancel: 'Cancelar (Esc)',
     confirm: 'Listo (Enter)',
     textPlaceholder: 'Escribe aquí...',

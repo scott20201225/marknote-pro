@@ -30,7 +30,8 @@
       "closeTab": "Sekmeyi Kapat",
       "closeWindow": "Pencereyi Kapat",
       "quit": "Çıkış",
-      "preferences": "Tercihler"
+      "preferences": "Tercihler",
+      "settings": "Ayarlar"
     },
     "edit": {
       "edit": "Düzen",
@@ -54,7 +55,7 @@
       "screenshot": "Ekran Görüntüsü",
       "lineEnding": "Satır Sonu",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Paragraf",
@@ -238,7 +239,16 @@
       "showInFolder": "Klasörde Göster",
       "shareLan": "Yerel Ağ Paylaşımı...",
       "moveToTrash": "Çöp Kutusuna Taşı",
-      "markShare": "MarkShare ile Gönder..."
+      "markShare": "MarkShare ile Gönder...",
+      "moveToRecycleBin": "Geri Dönüşüm Kutusuna Taşı",
+      "moveToTrashFileConfirm": "\"{name}\" dosyası Çöp Sepeti'ne taşınsın mı?",
+      "moveToTrashDirectoryConfirm": "\"{name}\" klasörü ve tüm alt klasörleriyle dosyaları Çöp Sepeti'ne taşınsın mı?",
+      "moveToRecycleBinFileConfirm": "\"{name}\" dosyası Geri Dönüşüm Kutusu'na taşınsın mı?",
+      "moveToRecycleBinDirectoryConfirm": "\"{name}\" klasörü ve tüm alt klasörleriyle dosyaları Geri Dönüşüm Kutusu'na taşınsın mı?",
+      "showInFinder": "Finder’da Göster",
+      "showInExplorer": "Dosya Gezgini’nde Göster",
+      "showInFileManager": "Dosya Yöneticisinde Göster",
+      "showInHarmonyFiles": "Dosyalar’da Göster"
     },
     "tabs": {
       "close": "Kapat",
@@ -250,7 +260,11 @@
       "showInFolder": "Klasörde göster",
       "saved": "Kaydedildi",
       "unsaved": "Kaydetme bekliyor",
-      "shareLan": "Yerel Ağ Paylaşımı..."
+      "shareLan": "Yerel Ağ Paylaşımı...",
+      "showInFinder": "Finder’da Göster",
+      "showInExplorer": "Dosya Gezgini’nde Göster",
+      "showInFileManager": "Dosya Yöneticisinde Göster",
+      "showInHarmonyFiles": "Dosyalar’da Göster"
     },
     "copyAsExcel": "Excel olarak kopyala",
     "tableBatchEdit": "Toplu düzenle",
@@ -433,7 +447,7 @@
       "items": {
         "autoSave": "Düzenlenen içeriği otomatik olarak kaydet",
         "autoSaveDelay": "Bir değişiklikten sonra dosyanın kaydedileceği süre (ms)",
-        "titleBarStyle": "Başlık çubuğu stili (yalnızca Windows ve Linux)",
+        "titleBarStyle": "Başlık çubuğu stili (yalnızca Windows, Linux ve HarmonyOS)",
         "openFolderInNewWindow": "Klasörü menü aracılığıyla yeni pencerede aç",
         "zoom": "Yakınlaştırma düzeyi. 0.5 ile 2.0 arasında (dahil)",
         "hideScrollbar": "Kaydırma çubuklarının gizlenip gizlenmeyeceği",
@@ -490,7 +504,8 @@
         "autoNormalizeLineEndings": "Dosyaları açarken yeni satır karakterlerini otomatik olarak normalleştir. Devre dışı bırakıldığında dosyalar olduğu gibi açılır.",
         "fileSortOrder": "Açık klasörlerdeki dosyaların sıralama düzeni: artan veya azalan.",
         "openedFilesInSidebar": "Açık dosyaların kenar çubuğunda gösterilip gösterilmeyeceği."
-      }
+      },
+      "settingsPlaceholder": "Ayarlarda ara..."
     },
     "categories": {
       "general": "Genel",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Varsayılan",
           "crlf": "CRLF(Windows)",
-          "lf": "LF(Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Dosyaya göre",
         "copyRelativeToFolder": "Klasöre göre",
         "relativeFolderName": "Göreli klasör adı",
-        "filenameNote": "Dosya adı otomatik olarak oluşturulacak."
+        "filenameNote": "Dosya adı otomatik olarak oluşturulacak.",
+        "showInFinder": "Finder’da Göster",
+        "showInExplorer": "Dosya Gezgini’nde Göster",
+        "showInFileManager": "Dosya Yöneticisinde Göster",
+        "showInHarmonyFiles": "Dosyalar’da Göster"
       },
       "uploader": {
         "title": "Görsel Yükleyici",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Yazım denetimini etkinleştir",
       "hideMarksForErrors": "Yazım hataları için işaretleri gizle",
       "title": "Yazım Denetleyici"
-    }
+    },
+    "settingsTitle": "Ayarlar"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Dosya Dışa Aktar",
       "exportFilePdf": "PDF Olarak Dışa Aktar",
       "zoom": "Yakınlaştırma",
-      "checkUpdate": "Güncellemeleri Denetle"
+      "checkUpdate": "Güncellemeleri Denetle",
+      "settings": "Ayarlar"
     },
     "edit": {
       "undo": "Geri Al",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Klonlamayı tekrar dene",
         "Retry clone": "Klonlamayı tekrar dene",
         "Open Preferences": "Tercihleri aç",
-        "Open options": "Seçenekleri aç",
+        "Open options": "Ayarları aç",
         "Newer Commits on Remote": "Uzakta daha yeni commitler var",
         "Newer commits on remote": "Uzakta daha yeni commitler var",
         "Default branch name for new repositories": "Yeni depolar için varsayılan dal adı",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "Hatalı şifre. {remaining} deneme hakkınız kaldı.",
     "errPasswordLockout": "5 başarısız şifre denemesinden sonra aktarım reddedildi.",
     "errTotalSizeExceedsLimit": "Paylaşılan dosyalar 1 GB sınırını aşıyor; paylaşıma izin verilmiyor",
-    "errTooManyFiles": "Tek seferde en fazla {max} dosya paylaşılabilir"
+    "errTooManyFiles": "Tek seferde en fazla {max} dosya paylaşılabilir",
+    "openFolderMac": "Finder’da Aç",
+    "openFolderWin": "Dosya Gezgini’nde Aç",
+    "openFolderLinux": "Dosya Yöneticisinde Aç",
+    "openFolderHarmony": "Dosyalar’da Aç",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Çalışma alanı dışından (Finder / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin.",
+    "usageTipDescWin": "Çalışma alanı dışından (Gezgin / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin.",
+    "usageTipDescLinux": "Çalışma alanı dışından (Dosya Yöneticisi / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin.",
+    "usageTipDescHarmony": "Çalışma alanı dışından (Dosyalar / Masaüstü) veya kenar çubuğundan herhangi bir dosya ya da klasörü uygulama penceresine veya aşağıdaki cihaz kartına sürükleyip bırakın; sağ tıklayıp \"MarkShare ile Gönder...\" ile birden çok cihaza aynı anda gönderin."
   },
   "titleBar": {
     "untitledHeading": "Başlıksız",

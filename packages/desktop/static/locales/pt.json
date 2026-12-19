@@ -30,7 +30,8 @@
       "closeTab": "Fechar Aba",
       "closeWindow": "Fechar Janela",
       "quit": "Sair",
-      "preferences": "Preferências"
+      "preferences": "Preferências",
+      "settings": "Configurações"
     },
     "edit": {
       "edit": "Editar",
@@ -54,7 +55,7 @@
       "screenshot": "Captura de Tela",
       "lineEnding": "Terminação de Linha",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Parágrafo",
@@ -238,7 +239,16 @@
       "showInFolder": "Mostrar na Pasta",
       "shareLan": "Compartilhamento LAN...",
       "moveToTrash": "Mover para a Lixeira",
-      "markShare": "Enviar via MarkShare..."
+      "markShare": "Enviar via MarkShare...",
+      "moveToRecycleBin": "Mover para a Lixeira",
+      "moveToTrashFileConfirm": "Mover o arquivo \"{name}\" para o Lixo?",
+      "moveToTrashDirectoryConfirm": "Mover a pasta \"{name}\" e todas as suas subpastas e arquivos para o Lixo?",
+      "moveToRecycleBinFileConfirm": "Mover o arquivo \"{name}\" para a Lixeira?",
+      "moveToRecycleBinDirectoryConfirm": "Mover a pasta \"{name}\" e todas as suas subpastas e arquivos para a Lixeira?",
+      "showInFinder": "Mostrar no Finder",
+      "showInExplorer": "Mostrar no Explorador",
+      "showInFileManager": "Mostrar no Gerenciador de Arquivos",
+      "showInHarmonyFiles": "Mostrar em Arquivos"
     },
     "tabs": {
       "close": "Fechar",
@@ -250,7 +260,11 @@
       "showInFolder": "Mostrar na pasta",
       "saved": "Salvo",
       "unsaved": "Aguardando salvamento",
-      "shareLan": "Compartilhamento LAN..."
+      "shareLan": "Compartilhamento LAN...",
+      "showInFinder": "Mostrar no Finder",
+      "showInExplorer": "Mostrar no Explorador",
+      "showInFileManager": "Mostrar no Gerenciador de Arquivos",
+      "showInHarmonyFiles": "Mostrar em Arquivos"
     },
     "copyAsExcel": "Copiar como Excel",
     "tableBatchEdit": "Editar em lote",
@@ -434,7 +448,7 @@
         "autoSave": "Salvar automaticamente o conteúdo sendo editado",
         "autoSaveDelay": "O tempo em ms após uma mudança que o arquivo é salvo",
         "autoNormalizeLineEndings": "Normalizar automaticamente as quebras de linha ao abrir arquivos. Quando desativado, os arquivos são abertos como estão.",
-        "titleBarStyle": "O estilo da barra de título (apenas sistemas Windows e Linux)",
+        "titleBarStyle": "Estilo da barra de título (apenas Windows, Linux e HarmonyOS)",
         "openFolderInNewWindow": "Abrir pasta via menu em uma nova janela",
         "zoom": "O nível de zoom. Entre 0.5 e 2.0 inclusive",
         "hideScrollbar": "Se ocultar as barras de rolagem",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "O nome da pasta de imagem relativa",
         "fileSortOrder": "Ordem de classificação dos arquivos nas pastas abertas: ascendente ou descendente.",
         "openedFilesInSidebar": "Se os arquivos abertos são mostrados na barra lateral."
-      }
+      },
+      "settingsPlaceholder": "Pesquisar configurações..."
     },
     "categories": {
       "general": "Geral",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Padrão",
           "crlf": "CRLF",
-          "lf": "LF"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Relativa ao arquivo",
         "copyRelativeToFolder": "Relativa à pasta",
         "relativeFolderName": "Nome da pasta relativa",
-        "filenameNote": "O nome do arquivo será gerado automaticamente."
+        "filenameNote": "O nome do arquivo será gerado automaticamente.",
+        "showInFinder": "Mostrar no Finder",
+        "showInExplorer": "Mostrar no Explorador",
+        "showInFileManager": "Mostrar no Gerenciador de Arquivos",
+        "showInHarmonyFiles": "Mostrar em Arquivos"
       },
       "uploader": {
         "title": "Carregador de Imagens",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Habilitar verificação ortográfica",
       "hideMarksForErrors": "Ocultar marcas para erros ortográficos",
       "title": "Corretor Ortográfico"
-    }
+    },
+    "settingsTitle": "Configurações"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Exportar Arquivo",
       "exportFilePdf": "Exportar como PDF",
       "zoom": "Zoom",
-      "checkUpdate": "Verificar Atualizações"
+      "checkUpdate": "Verificar Atualizações",
+      "settings": "Configurações"
     },
     "edit": {
       "undo": "Desfazer",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Tentar clonar novamente",
         "Retry clone": "Tentar clonar novamente",
         "Open Preferences": "Abrir preferências",
-        "Open options": "Abrir opções",
+        "Open options": "Abrir configurações",
         "Newer Commits on Remote": "Commits mais recentes no remoto",
         "Newer commits on remote": "Commits mais recentes no remoto",
         "Default branch name for new repositories": "Nome do branch padrão para novos repositórios",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "Senha incorreta. Restam {remaining} tentativas.",
     "errPasswordLockout": "Transferência rejeitada após 5 tentativas incorretas.",
     "errTotalSizeExceedsLimit": "Os arquivos compartilhados excedem 1 GB; o compartilhamento não é permitido",
-    "errTooManyFiles": "Não é possível compartilhar mais de {max} arquivos em um único lote"
+    "errTooManyFiles": "Não é possível compartilhar mais de {max} arquivos em um único lote",
+    "openFolderMac": "Abrir no Finder",
+    "openFolderWin": "Abrir no Explorador",
+    "openFolderLinux": "Abrir no Gerenciador de Arquivos",
+    "openFolderHarmony": "Abrir em Arquivos",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Arraste arquivos ou pastas de fora do espaço (Finder / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos.",
+    "usageTipDescWin": "Arraste arquivos ou pastas de fora do espaço (Explorador / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos.",
+    "usageTipDescLinux": "Arraste arquivos ou pastas de fora do espaço (Gerenciador de Arquivos / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos.",
+    "usageTipDescHarmony": "Arraste arquivos ou pastas de fora do espaço (Arquivos / Área de Trabalho) ou da barra lateral para a janela ou para um dispositivo abaixo; ou clique com o botão direito → «Enviar via MarkShare...» para vários dispositivos."
   },
   "titleBar": {
     "untitledHeading": "Sem título",

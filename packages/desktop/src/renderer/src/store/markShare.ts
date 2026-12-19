@@ -12,6 +12,7 @@ import type {
 } from '@shared/types/markShare'
 import { t } from '../i18n'
 import { extractIpcErrorMessage } from '../util/ipcError'
+import { resolveRuntimePlatform } from '@shared/platformTerms'
 
 async function invokeClean<T>(fn: () => Promise<T>): Promise<T> {
   try {
@@ -38,7 +39,7 @@ export const useMarkShareStore = defineStore('markShare', () => {
     deviceName: '',
     deviceAlias: '',
     hostname: '',
-    osType: 'darwin',
+    osType: resolveRuntimePlatform(),
     appType: 'marknotepro',
     port: 0,
     localIps: []

@@ -12,6 +12,12 @@
       <path d="M3 5.2L10.8 4v7.3H3V5.2zm8.9-1.3L21 2.5v8.8h-9.1V3.9zM3 12.6h7.8V20L3 18.8v-6.2zm8.9 0H21v8.9l-9.1-1.4v-7.5z" />
     </svg>
 
+    <!-- HarmonyOS PC interlocking ring emblem -->
+    <svg v-else-if="osType === 'harmonyos'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+      <circle cx="12" cy="8.5" r="4.5" />
+      <circle cx="12" cy="15.5" r="4.5" stroke-dasharray="18 12" stroke-dashoffset="3" />
+    </svg>
+
     <!-- Linux terminal / penguin badge -->
     <svg v-else viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
       <rect x="3" y="4" width="18" height="16" rx="3" />

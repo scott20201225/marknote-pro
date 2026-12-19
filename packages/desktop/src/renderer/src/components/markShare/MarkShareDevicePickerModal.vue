@@ -123,6 +123,7 @@ watch(visible, (val) => {
 const osLabel = (osType: MarkShareOsType): string => {
   if (osType === 'darwin') return 'macOS'
   if (osType === 'win32') return 'Windows'
+  if (osType === 'harmonyos') return t('markShare.osHarmony')
   return 'Linux'
 }
 

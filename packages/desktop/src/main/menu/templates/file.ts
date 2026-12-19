@@ -6,6 +6,7 @@ import { t } from '../../i18n'
 import type Keybindings from '../../keyboard/shortcutHandler'
 import type Preference from '../../preferences'
 import { withTopLevelMenuMnemonic } from './mnemonics'
+import { MENU_FILE_PREFS_KEYS, pickOsLocaleKey } from '@shared/platformTerms'
 
 export default function (
   keybindings: Keybindings,
@@ -94,7 +95,7 @@ export default function (
       visible: !isOsx
     },
     {
-      label: t('menu.file.preferences'),
+      label: t(pickOsLocaleKey(MENU_FILE_PREFS_KEYS)),
       accelerator: keybindings.getAccelerator('file.preferences') ?? undefined,
       visible: !isOsx,
       click() {

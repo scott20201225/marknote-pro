@@ -325,6 +325,7 @@ const dynamicGridStyle = computed(() => ({
 const osShort = (os: MarkShareOsType): string => {
   if (os === 'darwin') return 'macOS'
   if (os === 'win32') return 'Win'
+  if (os === 'harmonyos') return t('markShare.osHarmonyShort')
   return 'Linux'
 }
 

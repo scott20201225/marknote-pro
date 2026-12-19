@@ -22,6 +22,7 @@ import type {
 } from '../../shared/types/markShare'
 import { buildTransferPlan } from '../utils/transferConflictResolver'
 import { isSafeFileId, sanitizeKdbxeFileStem } from '../../shared/safePath'
+import { normalizeMarkShareOsType, resolveRuntimePlatform } from '../../shared/platformTerms'
 import {
   MARKSHARE_CHUNK_BYTES,
   MARKSHARE_CONFIRM_TTL_MS,
@@ -205,9 +206,7 @@ interface OfferDecryptedPayload {
 }
 
 function getCurrentOsType(): MarkShareOsType {
-  if (process.platform === 'darwin') return 'darwin'
-  if (process.platform === 'win32') return 'win32'
-  return 'linux'
+  return resolveRuntimePlatform()
 }
 
 export function getDefaultMarkShareSaveDir(): string {
@@ -1931,7 +1930,7 @@ export class MarkShareManager extends EventEmitter {
       senderId: body.senderId,
       senderPeerKey,
       senderName: localOverrideName || body.senderName || remoteAddr,
-      senderOsType: body.osType || 'linux',
+      senderOsType: normalizeMarkShareOsType(body.osType),
       senderAppType: body.appType || 'marknotepro',
       senderHostIp: remoteAddr,
       sessionKey,

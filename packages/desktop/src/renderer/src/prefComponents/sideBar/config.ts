@@ -110,7 +110,7 @@ export const getCategory = (): PrefCategory[] => [
     path: '/preference/keybindings'
   },
   {
-    name: t('preferences.categories.terminal') || '终端设置',
+    name: t('preferences.categories.terminal') || '终端',
     label: 'terminal',
     icon: TerminalIcon,
     path: '/preference/terminal'

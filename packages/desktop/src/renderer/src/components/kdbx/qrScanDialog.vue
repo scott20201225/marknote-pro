@@ -29,7 +29,7 @@
       <div v-else class="kdbx-qr-prompt">
         <el-icon class="kdbx-qr-icon"><FullScreen /></el-icon>
         <p class="kdbx-qr-main-text">{{ t('kdbx.qrDropOrClick') }}</p>
-        <p class="kdbx-qr-sub-text">{{ t('kdbx.qrPasteHint') }}</p>
+        <p class="kdbx-qr-sub-text">{{ t('kdbx.qrPasteHint', { shortcut: pasteShortcut }) }}</p>
       </div>
     </div>
 
@@ -110,6 +110,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isOsx } from '@/util'
 import {
   DocumentCopy,
   FullScreen,
@@ -137,6 +138,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const pasteShortcut = isOsx ? 'Cmd+V' : 'Ctrl+V'
 const visible = ref(false)
 const scanning = ref(false)
 const isDragOver = ref(false)

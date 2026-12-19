@@ -1,3 +1,4 @@
+import { COMMAND_FILE_PREFS_KEYS, pickOsLocaleKey } from '@shared/platformTerms'
 import { t } from '../i18n'
 
 const COMMAND_KEY_MAP: Record<string, string> = {
@@ -226,5 +227,8 @@ const COMMAND_KEY_MAP: Record<string, string> = {
  */
 export default (id: string): string => {
   // Re-fetch the command description on each call to support dynamic language switching
+  if (id === 'file.preferences') {
+    return t(pickOsLocaleKey(COMMAND_FILE_PREFS_KEYS))
+  }
   return id in COMMAND_KEY_MAP ? t(COMMAND_KEY_MAP[id]) : id
 }

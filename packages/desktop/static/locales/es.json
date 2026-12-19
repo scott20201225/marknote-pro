@@ -30,7 +30,8 @@
       "closeTab": "Cerrar Pestaña",
       "closeWindow": "Cerrar Ventana",
       "quit": "Salir",
-      "preferences": "Preferencias"
+      "preferences": "Preferencias",
+      "settings": "Configuración"
     },
     "edit": {
       "edit": "Editar",
@@ -54,7 +55,7 @@
       "screenshot": "Captura de Pantalla",
       "lineEnding": "Final de Línea",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Párrafo",
@@ -238,7 +239,16 @@
       "showInFolder": "Mostrar en Carpeta",
       "shareLan": "Compartir por LAN...",
       "moveToTrash": "Mover a la papelera",
-      "markShare": "Enviar con MarkShare..."
+      "markShare": "Enviar con MarkShare...",
+      "moveToRecycleBin": "Mover a la papelera de reciclaje",
+      "moveToTrashFileConfirm": "¿Mover el archivo \"{name}\" a la papelera?",
+      "moveToTrashDirectoryConfirm": "¿Mover la carpeta \"{name}\" y todas sus subcarpetas y archivos a la papelera?",
+      "moveToRecycleBinFileConfirm": "¿Mover el archivo \"{name}\" a la papelera de reciclaje?",
+      "moveToRecycleBinDirectoryConfirm": "¿Mover la carpeta \"{name}\" y todas sus subcarpetas y archivos a la papelera de reciclaje?",
+      "showInFinder": "Mostrar en Finder",
+      "showInExplorer": "Mostrar en el Explorador",
+      "showInFileManager": "Mostrar en el gestor de archivos",
+      "showInHarmonyFiles": "Mostrar en Archivos"
     },
     "tabs": {
       "close": "Cerrar",
@@ -250,7 +260,11 @@
       "showInFolder": "Mostrar en carpeta",
       "saved": "Guardado",
       "unsaved": "Pendiente de guardar",
-      "shareLan": "Compartir por LAN..."
+      "shareLan": "Compartir por LAN...",
+      "showInFinder": "Mostrar en Finder",
+      "showInExplorer": "Mostrar en el Explorador",
+      "showInFileManager": "Mostrar en el gestor de archivos",
+      "showInHarmonyFiles": "Mostrar en Archivos"
     },
     "copyAsExcel": "Copiar como Excel",
     "tableBatchEdit": "Edición por lotes",
@@ -434,7 +448,7 @@
         "autoSave": "Guardar automáticamente el contenido que se está editando",
         "autoSaveDelay": "El tiempo en ms después de un cambio que se guarda el archivo",
         "autoNormalizeLineEndings": "Normalizar automáticamente los finales de línea al abrir archivos. Si está desactivado, los archivos se abren tal cual",
-        "titleBarStyle": "El estilo de la barra de título (solo sistema Windows y Linux)",
+        "titleBarStyle": "Estilo de barra de título (solo Windows, Linux y HarmonyOS)",
         "openFolderInNewWindow": "Abrir carpeta vía menú en una nueva ventana",
         "zoom": "El nivel de zoom. Entre 0.5 y 2.0 inclusive",
         "hideScrollbar": "Si ocultar las barras de desplazamiento",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "El nombre de la carpeta de imagen relativa",
         "fileSortOrder": "El orden de clasificación de los archivos en las carpetas abiertas: ascendente o descendente",
         "openedFilesInSidebar": "Si mostrar los archivos abiertos en la barra lateral"
-      }
+      },
+      "settingsPlaceholder": "Buscar configuración..."
     },
     "categories": {
       "general": "General",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Predeterminado",
           "crlf": "CRLF",
-          "lf": "LF"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Relativa al archivo",
         "copyRelativeToFolder": "Relativa a la carpeta",
         "relativeFolderName": "Nombre de carpeta relativa",
-        "filenameNote": "El nombre del archivo se generará automáticamente."
+        "filenameNote": "El nombre del archivo se generará automáticamente.",
+        "showInFinder": "Mostrar en Finder",
+        "showInExplorer": "Mostrar en el Explorador",
+        "showInFileManager": "Mostrar en el gestor de archivos",
+        "showInHarmonyFiles": "Mostrar en Archivos"
       },
       "uploader": {
         "title": "Subidor de Imágenes",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Habilitar corrección ortográfica",
       "hideMarksForErrors": "Ocultar marcas para errores ortográficos",
       "title": "Corrector Ortográfico"
-    }
+    },
+    "settingsTitle": "Configuración"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Exportar Archivo",
       "exportFilePdf": "Exportar como PDF",
       "zoom": "Zoom",
-      "checkUpdate": "Buscar Actualizaciones"
+      "checkUpdate": "Buscar Actualizaciones",
+      "settings": "Configuración"
     },
     "edit": {
       "undo": "Deshacer",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Reintentar clonación",
         "Retry clone": "Reintentar clonación",
         "Open Preferences": "Abrir preferencias",
-        "Open options": "Abrir opciones",
+        "Open options": "Abrir configuración",
         "Newer Commits on Remote": "Commits más recientes en el remoto",
         "Newer commits on remote": "Commits más recientes en el remoto",
         "Default branch name for new repositories": "Nombre de rama predeterminada para nuevos repositorios",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "Contraseña incorrecta. Quedan {remaining} intentos.",
     "errPasswordLockout": "Transferencia rechazada tras 5 intentos fallidos.",
     "errTotalSizeExceedsLimit": "Los archivos compartidos superan 1 GB; no se permite compartir",
-    "errTooManyFiles": "No se pueden compartir más de {max} archivos en un solo lote"
+    "errTooManyFiles": "No se pueden compartir más de {max} archivos en un solo lote",
+    "openFolderMac": "Abrir en Finder",
+    "openFolderWin": "Abrir en el Explorador",
+    "openFolderLinux": "Abrir en el gestor de archivos",
+    "openFolderHarmony": "Abrir en Archivos",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Arrastra archivos o carpetas desde fuera del espacio (Finder / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez.",
+    "usageTipDescWin": "Arrastra archivos o carpetas desde fuera del espacio (Explorador / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez.",
+    "usageTipDescLinux": "Arrastra archivos o carpetas desde fuera del espacio (Gestor de archivos / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez.",
+    "usageTipDescHarmony": "Arrastra archivos o carpetas desde fuera del espacio (Archivos / Escritorio) o desde el panel lateral hacia la ventana o una tarjeta de dispositivo abajo; o haz clic derecho → «Enviar con MarkShare...» para enviar a varios dispositivos a la vez."
   },
   "titleBar": {
     "untitledHeading": "Sin título",

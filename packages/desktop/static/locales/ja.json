@@ -30,7 +30,8 @@
       "closeTab": "タブを閉じる",
       "closeWindow": "ウィンドウを閉じる",
       "quit": "終了",
-      "preferences": "環境設定"
+      "preferences": "環境設定",
+      "settings": "設定"
     },
     "edit": {
       "edit": "編集",
@@ -54,7 +55,7 @@
       "screenshot": "スクリーンショット",
       "lineEnding": "改行コード",
       "lineEndingCrlf": "CRLF (Windows)",
-      "lineEndingLf": "LF (Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "段落",
@@ -238,7 +239,16 @@
       "showInFolder": "フォルダで表示",
       "shareLan": "LAN共有...",
       "moveToTrash": "ゴミ箱に移動",
-      "markShare": "MarkShare で送信..."
+      "markShare": "MarkShare で送信...",
+      "moveToRecycleBin": "ごみ箱に移動",
+      "moveToTrashFileConfirm": "ファイル「{name}」をゴミ箱に移動しますか？",
+      "moveToTrashDirectoryConfirm": "フォルダ「{name}」とその中のすべてのサブフォルダおよびファイルをゴミ箱に移動しますか？",
+      "moveToRecycleBinFileConfirm": "ファイル「{name}」をごみ箱に移動しますか？",
+      "moveToRecycleBinDirectoryConfirm": "フォルダ「{name}」とその中のすべてのサブフォルダおよびファイルをごみ箱に移動しますか？",
+      "showInFinder": "Finder で表示",
+      "showInExplorer": "エクスプローラーで表示",
+      "showInFileManager": "ファイルマネージャーで表示",
+      "showInHarmonyFiles": "ファイル管理で表示"
     },
     "tabs": {
       "close": "閉じる",
@@ -250,7 +260,11 @@
       "showInFolder": "フォルダで表示",
       "saved": "保存済み",
       "unsaved": "保存待ち",
-      "shareLan": "LAN共有..."
+      "shareLan": "LAN共有...",
+      "showInFinder": "Finder で表示",
+      "showInExplorer": "エクスプローラーで表示",
+      "showInFileManager": "ファイルマネージャーで表示",
+      "showInHarmonyFiles": "ファイル管理で表示"
     },
     "copyAsExcel": "Excelとしてコピー",
     "tableBatchEdit": "一括編集",
@@ -434,7 +448,7 @@
         "autoSave": "編集中のコンテンツを自動保存",
         "autoSaveDelay": "変更後にファイルが保存されるまでの時間（ミリ秒）",
         "autoNormalizeLineEndings": "ファイルを開くときに改行コードを自動正規化します。無効にすると、ファイルはそのまま開かれます",
-        "titleBarStyle": "タイトルバーのスタイル（WindowsおよびLinuxシステムのみ）",
+        "titleBarStyle": "タイトルバーのスタイル (Windows、Linux、HarmonyOS のみ)",
         "openFolderInNewWindow": "メニューから新しいウィンドウでフォルダを開く",
         "zoom": "ズームレベル。0.5から2.0の間",
         "hideScrollbar": "スクロールバーを非表示にするかどうか",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "相対画像フォルダ名",
         "fileSortOrder": "開いたフォルダ内のファイルの並べ替え順、昇順または降順",
         "openedFilesInSidebar": "開いているファイルをサイドバーに表示するかどうか"
-      }
+      },
+      "settingsPlaceholder": "設定を検索…"
     },
     "categories": {
       "general": "一般",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "デフォルト",
           "crlf": "CRLF (Windows)",
-          "lf": "LF (Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "ファイル基準",
         "copyRelativeToFolder": "フォルダ基準",
         "relativeFolderName": "相対フォルダ名",
-        "filenameNote": "ファイル名は自動生成されます。"
+        "filenameNote": "ファイル名は自動生成されます。",
+        "showInFinder": "Finder で表示",
+        "showInExplorer": "エクスプローラーで表示",
+        "showInFileManager": "ファイルマネージャーで表示",
+        "showInHarmonyFiles": "ファイル管理で表示"
       },
       "uploader": {
         "title": "画像アップローダー",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "スペルチェックを有効",
       "hideMarksForErrors": "スペルエラーのマークを隠す",
       "title": "スペルチェック"
-    }
+    },
+    "settingsTitle": "設定"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "ファイルをエクスポート",
       "exportFilePdf": "PDFとしてエクスポート",
       "zoom": "ズーム",
-      "checkUpdate": "アップデートを確認"
+      "checkUpdate": "アップデートを確認",
+      "settings": "設定"
     },
     "edit": {
       "undo": "元に戻す",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "クローンを再試行",
         "Retry clone": "クローンを再試行",
         "Open Preferences": "設定を開く",
-        "Open options": "オプションを開く",
+        "Open options": "設定を開く",
         "Newer Commits on Remote": "リモートに新しいコミットがあります",
         "Newer commits on remote": "リモートに新しいコミットがあります",
         "Default branch name for new repositories": "新規リポジトリの既定ブランチ名",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "パスワードが正しくありません（残り {remaining} 回）",
     "errPasswordLockout": "パスワードを5回連続で間違えたため転送を拒否しました",
     "errTotalSizeExceedsLimit": "共有ファイルの合計サイズが 1GB を超えているため共有できません",
-    "errTooManyFiles": "1回のバッチで共有できるファイル数は {max} 個までです"
+    "errTooManyFiles": "1回のバッチで共有できるファイル数は {max} 個までです",
+    "openFolderMac": "Finder で開く",
+    "openFolderWin": "エクスプローラーで開く",
+    "openFolderLinux": "ファイルマネージャーで開く",
+    "openFolderHarmony": "ファイル管理で開く",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "ワークスペース外（Finder / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。",
+    "usageTipDescWin": "ワークスペース外（エクスプローラー / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。",
+    "usageTipDescLinux": "ワークスペース外（ファイルマネージャー / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。",
+    "usageTipDescHarmony": "ワークスペース外（ファイル管理 / デスクトップ / 任意のフォルダ）または左側のサイドバーツリーからファイルやフォルダをアプリウィンドウや下のデバイスカードへ直接ドラッグ＆ドロップして送信できます。右クリック「MarkShare で送信...」で複数台への同時送信も可能です。"
   },
   "titleBar": {
     "untitledHeading": "無題",

@@ -30,7 +30,8 @@
       "closeTab": "Fermer l'onglet",
       "closeWindow": "Fermer la fenêtre",
       "quit": "Quitter",
-      "preferences": "Préférences"
+      "preferences": "Préférences",
+      "settings": "Paramètres"
     },
     "edit": {
       "edit": "Édition",
@@ -54,7 +55,7 @@
       "screenshot": "Capture d'écran",
       "lineEnding": "Fin de ligne",
       "lineEndingCrlf": "CRLF (Windows)",
-      "lineEndingLf": "LF (Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Paragraphe",
@@ -238,7 +239,16 @@
       "showInFolder": "Afficher dans le dossier",
       "shareLan": "Partage LAN...",
       "moveToTrash": "Placer dans la corbeille",
-      "markShare": "Envoyer via MarkShare..."
+      "markShare": "Envoyer via MarkShare...",
+      "moveToRecycleBin": "Placer dans la corbeille",
+      "moveToTrashFileConfirm": "Déplacer le fichier « {name} » dans la corbeille ?",
+      "moveToTrashDirectoryConfirm": "Déplacer le dossier « {name} » ainsi que tous ses sous-dossiers et fichiers dans la corbeille ?",
+      "moveToRecycleBinFileConfirm": "Déplacer le fichier « {name} » vers la Corbeille ?",
+      "moveToRecycleBinDirectoryConfirm": "Déplacer le dossier « {name} » ainsi que tous ses sous-dossiers et fichiers vers la Corbeille ?",
+      "showInFinder": "Afficher dans le Finder",
+      "showInExplorer": "Afficher dans l'Explorateur",
+      "showInFileManager": "Afficher dans le gestionnaire de fichiers",
+      "showInHarmonyFiles": "Afficher dans Fichiers"
     },
     "tabs": {
       "close": "Fermer",
@@ -250,7 +260,11 @@
       "showInFolder": "Afficher dans le dossier",
       "saved": "Enregistré",
       "unsaved": "En attente d'enregistrement",
-      "shareLan": "Partage LAN..."
+      "shareLan": "Partage LAN...",
+      "showInFinder": "Afficher dans le Finder",
+      "showInExplorer": "Afficher dans l'Explorateur",
+      "showInFileManager": "Afficher dans le gestionnaire de fichiers",
+      "showInHarmonyFiles": "Afficher dans Fichiers"
     },
     "copyAsExcel": "Copier comme Excel",
     "tableBatchEdit": "Modification groupée",
@@ -434,7 +448,7 @@
         "autoSave": "Sauvegarder automatiquement le contenu en cours d'édition",
         "autoSaveDelay": "Le temps en ms après un changement avant que le fichier soit sauvegardé",
         "autoNormalizeLineEndings": "Normaliser automatiquement les fins de ligne à l'ouverture des fichiers. Lorsque désactivé, les fichiers sont ouverts tels quels.",
-        "titleBarStyle": "Le style de la barre de titre (systèmes Windows et Linux uniquement)",
+        "titleBarStyle": "Style de la barre de titre (Windows, Linux et HarmonyOS uniquement)",
         "openFolderInNewWindow": "Ouvrir le dossier via le menu dans une nouvelle fenêtre",
         "zoom": "Le niveau de zoom. Entre 0.5 et 2.0 inclus",
         "hideScrollbar": "Masquer les barres de défilement",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "Le nom du dossier d'image relatif",
         "fileSortOrder": "Ordre de tri des fichiers dans les dossiers ouverts : croissant ou décroissant.",
         "openedFilesInSidebar": "Afficher ou non les fichiers ouverts dans la barre latérale."
-      }
+      },
+      "settingsPlaceholder": "Rechercher dans les paramètres..."
     },
     "categories": {
       "general": "Général",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Par défaut",
           "crlf": "CRLF (Windows)",
-          "lf": "LF (Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Relative au fichier",
         "copyRelativeToFolder": "Relative au dossier",
         "relativeFolderName": "Nom du dossier relatif",
-        "filenameNote": "Le nom de fichier sera généré automatiquement."
+        "filenameNote": "Le nom de fichier sera généré automatiquement.",
+        "showInFinder": "Afficher dans le Finder",
+        "showInExplorer": "Afficher dans l'Explorateur",
+        "showInFileManager": "Afficher dans le gestionnaire de fichiers",
+        "showInHarmonyFiles": "Afficher dans Fichiers"
       },
       "uploader": {
         "title": "Téléchargeur d'images",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Activer la vérification orthographique",
       "hideMarksForErrors": "Masquer les marques d'erreurs orthographiques",
       "title": "Vérification orthographique"
-    }
+    },
+    "settingsTitle": "Paramètres"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Exporter un fichier",
       "exportFilePdf": "Exporter en PDF",
       "zoom": "Zoom",
-      "checkUpdate": "Vérifier les mises à jour"
+      "checkUpdate": "Vérifier les mises à jour",
+      "settings": "Paramètres"
     },
     "edit": {
       "undo": "Annuler",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Réessayer le clonage",
         "Retry clone": "Réessayer le clonage",
         "Open Preferences": "Ouvrir les préférences",
-        "Open options": "Ouvrir les options",
+        "Open options": "Ouvrir les paramètres",
         "Newer Commits on Remote": "Commits plus récents sur le remote",
         "Newer commits on remote": "Commits plus récents sur le remote",
         "Default branch name for new repositories": "Nom de branche par défaut des nouveaux dépôts",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "Mot de passe incorrect. {remaining} essais restants.",
     "errPasswordLockout": "Transfert rejeté après 5 tentatives erronées.",
     "errTotalSizeExceedsLimit": "Les fichiers partagés dépassent 1 Go ; le partage est interdit",
-    "errTooManyFiles": "Impossible de partager plus de {max} fichiers en un seul lot"
+    "errTooManyFiles": "Impossible de partager plus de {max} fichiers en un seul lot",
+    "openFolderMac": "Ouvrir dans le Finder",
+    "openFolderWin": "Ouvrir dans l'Explorateur",
+    "openFolderLinux": "Ouvrir dans le gestionnaire de fichiers",
+    "openFolderHarmony": "Ouvrir dans Fichiers",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Finder / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils.",
+    "usageTipDescWin": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Explorateur / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils.",
+    "usageTipDescLinux": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Gestionnaire de fichiers / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils.",
+    "usageTipDescHarmony": "Glissez-déposez des fichiers ou dossiers depuis l'extérieur (Fichiers / Bureau) ou depuis la barre latérale vers la fenêtre ou une carte d'appareil ci-dessous ; ou clic droit → « Envoyer via MarkShare... » vers plusieurs appareils."
   },
   "titleBar": {
     "untitledHeading": "Sans titre",

@@ -43,7 +43,7 @@
         />
         <el-icon v-if="scanning" class="is-loading"><Loading /></el-icon>
         <el-icon v-else><Upload /></el-icon>
-        <span>{{ scanning ? t('kdbx.qrScanning') : t('kdbx.batchDropOrPasteImage') }}</span>
+        <span>{{ scanning ? t('kdbx.qrScanning') : t('kdbx.batchDropOrPasteImage', { shortcut: pasteShortcut }) }}</span>
       </div>
 
       <!-- Preview parsed items -->
@@ -126,6 +126,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
+import { isOsx } from '@/util'
 import { Delete, Loading, Upload } from '@element-plus/icons-vue'
 import {
   decodeGoogleMigration,
@@ -142,6 +143,7 @@ const emit = defineEmits<{
 }>()
 
 const { t } = useI18n()
+const pasteShortcut = isOsx ? 'Cmd+V' : 'Ctrl+V'
 const visible = ref(false)
 const rawText = ref('')
 const parsedItems = ref<BatchOtpItem[]>([])

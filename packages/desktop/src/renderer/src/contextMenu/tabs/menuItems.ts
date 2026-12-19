@@ -1,5 +1,6 @@
 import * as contextMenu from './actions'
 import { t } from '../../i18n'
+import { TABS_SHOW_IN_FOLDER_KEYS, pickOsLocaleKey } from '@shared/platformTerms'
 
 // NOTE: This are mutable fields that may change at runtime.
 
@@ -60,7 +61,7 @@ export const getCopyPath = () => ({
 })
 
 export const getShowInFolder = () => ({
-  label: t('contextMenu.tabs.showInFolder'),
+  label: t(pickOsLocaleKey(TABS_SHOW_IN_FOLDER_KEYS)),
   id: 'showInFolder',
   click(menuItem: TabMenuItem, _browserWindow?: unknown) {
     contextMenu.showInFolder(menuItem._tabId)

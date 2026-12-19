@@ -250,6 +250,9 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
     if (osType === 'win32') {
       return '<svg class="os-icon" viewBox="0 0 24 24" fill="currentColor"><path d="M3 5.45L10.94 4.3v7.1H3V5.45zm0 13.1V12.6h7.94v7.15L3 18.55zm8.89-14.37L21 2.85v8.55h-9.11V4.18zm0 15.65V12.6H21v8.6l-9.11-1.37z"/></svg>';
     }
+    if (osType === 'harmonyos') {
+      return '<svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8.5" r="4.5"/><circle cx="12" cy="15.5" r="4.5" stroke-dasharray="18 12" stroke-dashoffset="3"/></svg>';
+    }
     return '<svg class="os-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9l3 3-3 3"/><path d="M12 15h5"/></svg>';
   }
 

@@ -31,7 +31,8 @@
       "closeTab": "Close Tab",
       "closeWindow": "Close Window",
       "quit": "Quit",
-      "preferences": "Preferences"
+      "preferences": "Preferences",
+      "settings": "Settings"
     },
     "edit": {
       "edit": "Edit",
@@ -55,7 +56,7 @@
       "screenshot": "Screenshot",
       "lineEnding": "Line Ending",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Paragraph",
@@ -247,7 +248,16 @@
       "showInFolder": "Show In System Folder",
       "shareLan": "LAN Share...",
       "moveToTrash": "Move to Trash",
-      "markShare": "MarkShare to Device..."
+      "markShare": "MarkShare to Device...",
+      "moveToRecycleBin": "Move to Recycle Bin",
+      "moveToTrashFileConfirm": "Move file \"{name}\" to Trash?",
+      "moveToTrashDirectoryConfirm": "Move folder \"{name}\" and all of its subfolders and files to Trash?",
+      "moveToRecycleBinFileConfirm": "Move file \"{name}\" to Recycle Bin?",
+      "moveToRecycleBinDirectoryConfirm": "Move folder \"{name}\" and all of its subfolders and files to Recycle Bin?",
+      "showInFinder": "Show in Finder",
+      "showInExplorer": "Show in Explorer",
+      "showInFileManager": "Show in File Manager",
+      "showInHarmonyFiles": "Show in Files"
     },
     "tabs": {
       "close": "Close",
@@ -259,7 +269,11 @@
       "showInFolder": "Show in System Folder",
       "shareLan": "LAN Share...",
       "saved": "Saved",
-      "unsaved": "Pending save"
+      "unsaved": "Pending save",
+      "showInFinder": "Show in Finder",
+      "showInExplorer": "Show in Explorer",
+      "showInFileManager": "Show in File Manager",
+      "showInHarmonyFiles": "Show in Files"
     },
     "copyAsExcel": "Copy As Excel",
     "tableBatchEdit": "Batch Edit",
@@ -663,7 +677,7 @@
       "items": {
         "autoSave": "Automatically save the content being edited",
         "autoSaveDelay": "The time in ms after a change that the file is saved",
-        "titleBarStyle": "The title bar style (Windows and Linux system only)",
+        "titleBarStyle": "The title bar style (Windows, Linux, and HarmonyOS only)",
         "openFolderInNewWindow": "Open folder via menu in a new window",
         "zoom": "The zoom level. Between 0.5 and 2.0 inclusive",
         "hideScrollbar": "Whether to hide scrollbars",
@@ -720,7 +734,8 @@
         "autoNormalizeLineEndings": "Automatically normalize line endings when opening files. When disabled, files are opened as-is.",
         "fileSortOrder": "Sort order for files in opened folders: ascending or descending.",
         "openedFilesInSidebar": "Whether to show opened notes in the sidebar."
-      }
+      },
+      "settingsPlaceholder": "Search settings..."
     },
     "categories": {
       "general": "General",
@@ -857,7 +872,7 @@
         "endOfLine": {
           "default": "Default",
           "crlf": "CRLF(Windows)",
-          "lf": "LF(Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -891,7 +906,11 @@
         "copyRelativeToFile": "Relative to file",
         "copyRelativeToFolder": "Relative to folder",
         "relativeFolderName": "Relative folder name",
-        "filenameNote": "The filename will be automatically generated."
+        "filenameNote": "The filename will be automatically generated.",
+        "showInFinder": "Show in Finder",
+        "showInExplorer": "Show in Explorer",
+        "showInFileManager": "Show in File Manager",
+        "showInHarmonyFiles": "Show in Files"
       },
       "uploader": {
         "title": "Image Uploader",
@@ -1047,7 +1066,8 @@
       "enableSpellChecking": "Enable spell checking",
       "hideMarksForErrors": "Hide marks for spelling errors",
       "title": "Spell Checker"
-    }
+    },
+    "settingsTitle": "Settings"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -1082,7 +1102,8 @@
       "exportFileMd": "Export as MD",
       "exportFilePdf": "Export as PDF",
       "zoom": "Zoom",
-      "checkUpdate": "Check for Updates"
+      "checkUpdate": "Check for Updates",
+      "settings": "Settings"
     },
     "edit": {
       "undo": "Undo",
@@ -1321,7 +1342,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1338,7 +1359,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1914,7 +1935,17 @@
     "errPasswordMismatch": "Incorrect password. {remaining} attempts remaining.",
     "errPasswordLockout": "Transfer rejected after 5 failed password attempts.",
     "errTotalSizeExceedsLimit": "Shared files exceed 1 GB; sharing is not allowed",
-    "errTooManyFiles": "Cannot share more than {max} files in a single batch"
+    "errTooManyFiles": "Cannot share more than {max} files in a single batch",
+    "openFolderMac": "Open in Finder",
+    "openFolderWin": "Open in Explorer",
+    "openFolderLinux": "Open in File Manager",
+    "openFolderHarmony": "Open in Files",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Drag any files or folders from outside the workspace (Finder / Desktop) or from the sidebar tree into the app window or onto a device card below; or right-click any sidebar item and choose \"MarkShare to Device...\" to send to multiple peers.",
+    "usageTipDescWin": "Drag any files or folders from outside the workspace (Explorer / Desktop) or from the sidebar tree into the app window or onto a device card below; or right-click any sidebar item and choose \"MarkShare to Device...\" to send to multiple peers.",
+    "usageTipDescLinux": "Drag any files or folders from outside the workspace (File Manager / Desktop) or from the sidebar tree into the app window or onto a device card below; or right-click any sidebar item and choose \"MarkShare to Device...\" to send to multiple peers.",
+    "usageTipDescHarmony": "Drag any files or folders from outside the workspace (Files / Desktop) or from the sidebar tree into the app window or onto a device card below; or right-click any sidebar item and choose \"MarkShare to Device...\" to send to multiple peers."
   },
   "titleBar": {
     "untitledHeading": "Untitled",

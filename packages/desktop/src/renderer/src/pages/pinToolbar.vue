@@ -216,8 +216,8 @@
           class="lark-tool-btn action-undo"
           :class="{ disabled: !canUndo }"
           :disabled="!canUndo"
-          :title="`${tr('undo')} (⌘Z)`"
-          @mouseenter="showTooltip($event, tr('undo'), 'Cmd+Z')"
+          :title="`${tr('undo')} (${isOsx ? '⌘Z' : 'Ctrl+Z'})`"
+          @mouseenter="showTooltip($event, tr('undo'), isOsx ? 'Cmd+Z' : 'Ctrl+Z')"
           @mouseleave="hideTooltip"
           @click="sendAction('undo'); hideTooltip()"
         >
@@ -230,8 +230,8 @@
         <!-- 15. Save / Download ↓ -->
         <button
           class="lark-tool-btn action-save"
-          :title="`${tr('save')} (⌘S)`"
-          @mouseenter="showTooltip($event, tr('save'), 'Cmd+S')"
+          :title="`${tr('save')} (${isOsx ? '⌘S' : 'Ctrl+S'})`"
+          @mouseenter="showTooltip($event, tr('save'), isOsx ? 'Cmd+S' : 'Ctrl+S')"
           @mouseleave="hideTooltip"
           @click="sendAction('save'); hideTooltip()"
         >
@@ -656,8 +656,8 @@ const i18n = {
   highlight: '矩形高亮',
   marker: '荧光笔 (H)',
   watermark: '添加水印 (W)',
-  undo: '撤销 (Cmd+Z)',
-  save: '保存 (Cmd+S)',
+  undo: '撤销',
+  save: '保存',
   close: '退出编辑 (Esc)',
   confirm: '完成编辑并复制 (Enter)',
   textTransparent: '纯文字',

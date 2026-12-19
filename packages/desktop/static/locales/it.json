@@ -30,7 +30,8 @@
       "closeTab": "Chiudi scheda",
       "closeWindow": "Chiudi finestra",
       "quit": "Esci",
-      "preferences": "Preferenze"
+      "preferences": "Preferenze",
+      "settings": "Impostazioni"
     },
     "edit": {
       "edit": "Modifica",
@@ -54,7 +55,7 @@
       "screenshot": "Screenshot",
       "lineEnding": "Fine riga",
       "lineEndingCrlf": "CRLF (Windows)",
-      "lineEndingLf": "LF (Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Paragrafo",
@@ -238,7 +239,16 @@
       "showInFolder": "Show In Folder",
       "shareLan": "Condivisione LAN...",
       "moveToTrash": "Sposta nel Cestino",
-      "markShare": "Invia con MarkShare..."
+      "markShare": "Invia con MarkShare...",
+      "moveToRecycleBin": "Sposta nel Cestino",
+      "moveToTrashFileConfirm": "Spostare il file \"{name}\" nel Cestino?",
+      "moveToTrashDirectoryConfirm": "Spostare la cartella \"{name}\" e tutte le relative sottocartelle e file nel Cestino?",
+      "moveToRecycleBinFileConfirm": "Spostare il file \"{name}\" nel Cestino?",
+      "moveToRecycleBinDirectoryConfirm": "Spostare la cartella \"{name}\" e tutte le relative sottocartelle e file nel Cestino?",
+      "showInFinder": "Mostra nel Finder",
+      "showInExplorer": "Mostra in Esplora file",
+      "showInFileManager": "Mostra nel Gestore file",
+      "showInHarmonyFiles": "Mostra in File"
     },
     "tabs": {
       "close": "Close",
@@ -250,7 +260,11 @@
       "showInFolder": "Show in folder",
       "saved": "Salvato",
       "unsaved": "In attesa di salvataggio",
-      "shareLan": "Condivisione LAN..."
+      "shareLan": "Condivisione LAN...",
+      "showInFinder": "Mostra nel Finder",
+      "showInExplorer": "Mostra in Esplora file",
+      "showInFileManager": "Mostra nel Gestore file",
+      "showInHarmonyFiles": "Mostra in File"
     },
     "copyAsExcel": "Copia come Excel",
     "tableBatchEdit": "Modifica in blocco",
@@ -433,7 +447,7 @@
       "items": {
         "autoSave": "Automatically save the content being edited",
         "autoSaveDelay": "The time in ms after a change that the file is saved",
-        "titleBarStyle": "The title bar style (Windows and Linux system only)",
+        "titleBarStyle": "Stile barra del titolo (solo Windows, Linux e HarmonyOS)",
         "openFolderInNewWindow": "Open folder via menu in a new window",
         "zoom": "The zoom level. Between 0.5 and 2.0 inclusive",
         "hideScrollbar": "Whether to hide scrollbars",
@@ -490,7 +504,8 @@
         "autoNormalizeLineEndings": "Automatically normalize line endings when opening files. When disabled, files are opened as-is.",
         "fileSortOrder": "Sort order for files in opened folders: ascending or descending.",
         "openedFilesInSidebar": "Whether to show opened files in the sidebar."
-      }
+      },
+      "settingsPlaceholder": "Cerca nelle impostazioni..."
     },
     "categories": {
       "general": "General",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Default",
           "crlf": "CRLF(Windows)",
-          "lf": "LF(Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Relative to file",
         "copyRelativeToFolder": "Relative to folder",
         "relativeFolderName": "Relative folder name",
-        "filenameNote": "The filename will be automatically generated."
+        "filenameNote": "The filename will be automatically generated.",
+        "showInFinder": "Mostra nel Finder",
+        "showInExplorer": "Mostra in Esplora file",
+        "showInFileManager": "Mostra nel Gestore file",
+        "showInHarmonyFiles": "Mostra in File"
       },
       "uploader": {
         "title": "Image Uploader",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Enable spell checking",
       "hideMarksForErrors": "Hide marks for spelling errors",
       "title": "Spell Checker"
-    }
+    },
+    "settingsTitle": "Impostazioni"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Export File",
       "exportFilePdf": "Export as PDF",
       "zoom": "Zoom",
-      "checkUpdate": "Check for Updates"
+      "checkUpdate": "Check for Updates",
+      "settings": "Impostazioni"
     },
     "edit": {
       "undo": "Undo",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Riprova clone",
         "Retry clone": "Riprova clone",
         "Open Preferences": "Apri preferenze",
-        "Open options": "Apri opzioni",
+        "Open options": "Apri impostazioni",
         "Newer Commits on Remote": "Commit più recenti sul remote",
         "Newer commits on remote": "Commit più recenti sul remote",
         "Default branch name for new repositories": "Nome branch predefinito per nuovi repository",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "Password errata. {remaining} tentativi rimasti.",
     "errPasswordLockout": "Trasferimento rifiutato dopo 5 tentativi errati.",
     "errTotalSizeExceedsLimit": "I file condivisi superano 1 GB; condivisione non consentita",
-    "errTooManyFiles": "Impossibile condividere più di {max} file in un singolo batch"
+    "errTooManyFiles": "Impossibile condividere più di {max} file in un singolo batch",
+    "openFolderMac": "Apri nel Finder",
+    "openFolderWin": "Apri in Esplora file",
+    "openFolderLinux": "Apri nel Gestore file",
+    "openFolderHarmony": "Apri in File",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Trascina file o cartelle dall'esterno (Finder / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi.",
+    "usageTipDescWin": "Trascina file o cartelle dall'esterno (Esplora file / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi.",
+    "usageTipDescLinux": "Trascina file o cartelle dall'esterno (Gestore file / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi.",
+    "usageTipDescHarmony": "Trascina file o cartelle dall'esterno (File / Scrivania) o dalla barra laterale nella finestra dell'app o su un dispositivo qui sotto; oppure fai clic destro → «Invia con MarkShare...» per inviare a più dispositivi."
   },
   "titleBar": {
     "untitledHeading": "Senza titolo",

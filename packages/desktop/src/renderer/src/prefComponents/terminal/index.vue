@@ -1,6 +1,6 @@
 <template>
   <div class="pref-terminal">
-    <h4>终端设置</h4>
+    <h4>{{ t('preferences.categories.terminal') }}</h4>
 
     <!-- Theme Section -->
     <section class="config-section">
@@ -120,10 +120,12 @@
 
 <script setup lang="ts">
 import { ref, computed } from 'vue'
+import { useI18n } from 'vue-i18n'
 import { useTerminalStore } from '@/store/terminal'
 import { usePreferencesStore } from '@/store/preferences'
 import { TABBY_COLOR_SCHEMES, getAdaptiveTerminalTheme } from '@shared/terminalThemes'
 
+const { t } = useI18n()
 const terminalStore = useTerminalStore()
 const preferencesStore = usePreferencesStore()
 

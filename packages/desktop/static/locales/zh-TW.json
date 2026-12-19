@@ -31,7 +31,8 @@
       "closeTab": "關閉標籤頁",
       "closeWindow": "關閉視窗",
       "quit": "退出",
-      "preferences": "偏好設定"
+      "preferences": "偏好設定",
+      "settings": "設定"
     },
     "edit": {
       "edit": "編輯",
@@ -55,7 +56,7 @@
       "screenshot": "螢幕截圖",
       "lineEnding": "行結束符",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS / 鴻蒙)"
     },
     "paragraph": {
       "title": "段落",
@@ -248,7 +249,16 @@
       "showInFolder": "在系統資料夾中顯示",
       "shareLan": "區域網路分享...",
       "moveToTrash": "移至垃圾桶",
-      "markShare": "MarkShare 傳送給裝置..."
+      "markShare": "MarkShare 傳送給裝置...",
+      "moveToRecycleBin": "移至資源回收筒",
+      "moveToTrashFileConfirm": "確定將檔案「{name}」移至垃圾桶嗎？",
+      "moveToTrashDirectoryConfirm": "確定將資料夾「{name}」及其中的所有子資料夾和檔案移至垃圾桶嗎？",
+      "moveToRecycleBinFileConfirm": "確定將檔案「{name}」移至資源回收筒嗎？",
+      "moveToRecycleBinDirectoryConfirm": "確定將資料夾「{name}」及其中的所有子資料夾和檔案移至資源回收筒嗎？",
+      "showInFinder": "在 Finder 中顯示",
+      "showInExplorer": "在檔案總管中顯示",
+      "showInFileManager": "在檔案管理員中顯示",
+      "showInHarmonyFiles": "在檔案管理中顯示"
     },
     "tabs": {
       "close": "關閉",
@@ -260,7 +270,11 @@
       "showInFolder": "在資料夾中顯示",
       "saved": "已儲存",
       "unsaved": "待儲存",
-      "shareLan": "區域網路分享..."
+      "shareLan": "區域網路分享...",
+      "showInFinder": "在 Finder 中顯示",
+      "showInExplorer": "在檔案總管中顯示",
+      "showInFileManager": "在檔案管理員中顯示",
+      "showInHarmonyFiles": "在檔案管理中顯示"
     },
     "copyAsExcel": "複製為 Excel",
     "tableBatchEdit": "批次編輯",
@@ -465,7 +479,7 @@
         "autoSave": "自動儲存正在編輯的內容",
         "autoSaveDelay": "檔案儲存前的延遲時間（毫秒）",
         "autoNormalizeLineEndings": "開啟檔案時自動將行尾標準化。停用時，檔案會以原樣開啟",
-        "titleBarStyle": "標題欄樣式（僅限 Windows 和 Linux 系統）",
+        "titleBarStyle": "標題列樣式（僅限 Windows、Linux 與鴻蒙系統）",
         "openFolderInNewWindow": "透過選單在新視窗中開啟資料夾",
         "zoom": "縮放層級。介於 0.5 和 2.0 之間",
         "hideScrollbar": "是否隱藏捲軸",
@@ -521,7 +535,8 @@
         "imageRelativeDirectoryName": "相對圖片資料夾名稱",
         "fileSortOrder": "開啟資料夾中檔案的排序順序：遞增或遞減",
         "openedFilesInSidebar": "是否在側邊欄中顯示已開啟的檔案"
-      }
+      },
+      "settingsPlaceholder": "搜尋設定…"
     },
     "categories": {
       "general": "一般",
@@ -658,7 +673,7 @@
         "endOfLine": {
           "default": "預設",
           "crlf": "CRLF（Windows）",
-          "lf": "LF（Linux/Mac）"
+          "lf": "LF (Unix / Linux / macOS / 鴻蒙)"
         }
       },
       "misc": {
@@ -692,7 +707,11 @@
         "copyRelativeToFile": "相對於檔案",
         "copyRelativeToFolder": "相對於資料夾",
         "relativeFolderName": "相對資料夾名稱",
-        "filenameNote": "檔案名稱將自動產生。"
+        "filenameNote": "檔案名稱將自動產生。",
+        "showInFinder": "在 Finder 中顯示",
+        "showInExplorer": "在檔案總管中顯示",
+        "showInFileManager": "在檔案管理員中顯示",
+        "showInHarmonyFiles": "在檔案管理中顯示"
       },
       "uploader": {
         "title": "圖片上傳器",
@@ -848,7 +867,8 @@
       "enableSpellChecking": "啟用拼字檢查",
       "hideMarksForErrors": "隱藏拼字錯誤標記",
       "title": "拼字檢查"
-    }
+    },
+    "settingsTitle": "設定"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -883,7 +903,8 @@
       "exportFileMd": "匯出為 MD",
       "exportFilePdf": "匯出為 PDF",
       "zoom": "縮放",
-      "checkUpdate": "檢查更新"
+      "checkUpdate": "檢查更新",
+      "settings": "設定"
     },
     "edit": {
       "undo": "復原",
@@ -1119,7 +1140,7 @@
     "scanQrCode": "掃描/匯入二維碼",
     "scanQrTitle": "識別 2FA 二維碼 / 截圖匯入",
     "qrDropOrClick": "點擊選擇圖片，或將二維碼圖片拖曳到此處",
-    "qrPasteHint": "支援直接截圖後按 Cmd+V / Ctrl+V 貼上圖片",
+    "qrPasteHint": "支援直接截圖後按 {shortcut} 貼上圖片",
     "qrScanning": "正在識別二維碼...",
     "qrFromClipboard": "從剪貼簿讀取",
     "qrSelectFile": "選擇本機圖片",
@@ -1136,7 +1157,7 @@
     "batchImportInputLabel": "貼上 2FA 金鑰 / URI 清單",
     "batchImportHint": "支援每行一條 otpauth:// 連結或 Base32 金鑰，自動識別 issuer 參數並智慧去重",
     "batchImportPlaceholder": "例如：\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "亦可將二維碼圖片拖曳至此，或直接 Cmd+V / Ctrl+V 貼上截圖",
+    "batchDropOrPasteImage": "亦可將二維碼圖片拖曳至此，或直接 {shortcut} 貼上截圖",
     "batchDetectedCount": "已成功解析 {count} 個 2FA 欄位",
     "batchAppend": "追加至現有欄位",
     "batchReplace": "替換現有欄位",
@@ -1475,7 +1496,7 @@
         "Retry Clone": "重試複製",
         "Retry clone": "重試複製",
         "Open Preferences": "開啟偏好設定",
-        "Open options": "開啟選項",
+        "Open options": "開啟設定",
         "Newer Commits on Remote": "遠端有更新的提交",
         "Newer commits on remote": "遠端有更新的提交",
         "Default branch name for new repositories": "新倉庫的預設分支名稱",
@@ -2321,7 +2342,17 @@
     "errPasswordMismatch": "提取密碼錯誤，還剩 {remaining} 次嘗試機會",
     "errPasswordLockout": "提取密碼連續錯誤 5 次，本次傳輸已拒絕",
     "errTotalSizeExceedsLimit": "分享檔案超過 1GB，不允許分享",
-    "errTooManyFiles": "單批次分享檔案數量不能超過 {max} 個"
+    "errTooManyFiles": "單批次分享檔案數量不能超過 {max} 個",
+    "openFolderMac": "在 Finder 中開啟",
+    "openFolderWin": "在檔案總管中開啟",
+    "openFolderLinux": "在檔案管理員中開啟",
+    "openFolderHarmony": "在檔案管理中開啟",
+    "osHarmony": "鴻蒙 PC",
+    "osHarmonyShort": "鴻蒙",
+    "usageTipDescMac": "支援直接從工作區外部（系統訪達 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。",
+    "usageTipDescWin": "支援直接從工作區外部（檔案總管 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。",
+    "usageTipDescLinux": "支援直接從工作區外部（檔案管理員 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。",
+    "usageTipDescHarmony": "支援直接從工作區外部（檔案管理 / 桌面 / 資料夾）或左側工作區拖曳任意檔案與資料夾至應用視窗或下方裝置卡片傳送；也可在側邊欄右鍵「MarkShare 傳送給裝置...」同時發給多台裝置。"
   },
   "titleBar": {
     "untitledHeading": "無標題",

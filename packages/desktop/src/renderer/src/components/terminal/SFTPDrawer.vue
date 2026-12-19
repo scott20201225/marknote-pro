@@ -150,7 +150,7 @@
           <el-icon class="is-loading"><Loading /></el-icon> {{ t('terminal.sftp.saving') }}
         </span>
         <span v-else-if="editorDialog.content !== editorDialog.originalContent" class="editor-dirty-badge">
-          * {{ t('terminal.sftp.unsavedChanges') }} (Ctrl+S / ⌘+S)
+          * {{ t('terminal.sftp.unsavedChanges') }} ({{ isOsx ? '⌘+S' : 'Ctrl+S' }})
         </span>
         <span v-else class="editor-saved-badge">
           <el-icon><Check /></el-icon> {{ t('terminal.sftp.saved') }}
@@ -189,6 +189,7 @@ import {
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { t } from '@/i18n'
+import { isOsx } from '@/util'
 import { useTerminalStore } from '@/store/terminal'
 import type { ISftpFileItem, ISftpTransferProgress } from '@shared/types/terminal'
 

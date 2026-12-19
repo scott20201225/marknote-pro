@@ -17,22 +17,31 @@ const MAC_SYMBOLS: Record<string, string> = {
   alt: '⌥'
 }
 
-const OTHER_WORDS: Record<string, string> = {
-  cmdorctrl: 'Ctrl',
-  commandorcontrol: 'Ctrl',
-  command: 'Ctrl',
-  cmd: 'Ctrl',
-  control: 'Ctrl',
-  ctrl: 'Ctrl',
-  meta: 'Win',
-  super: 'Win',
-  shift: 'Shift',
-  option: 'Alt',
-  alt: 'Alt'
+import { isWindows } from './index'
+
+const getOtherWords = (isWindowsPlatform: boolean): Record<string, string> => {
+  const superLabel = isWindowsPlatform ? 'Win' : 'Super'
+  return {
+    cmdorctrl: 'Ctrl',
+    commandorcontrol: 'Ctrl',
+    command: 'Ctrl',
+    cmd: 'Ctrl',
+    control: 'Ctrl',
+    ctrl: 'Ctrl',
+    meta: superLabel,
+    super: superLabel,
+    shift: 'Shift',
+    option: 'Alt',
+    alt: 'Alt'
+  }
 }
 
-export const acceleratorToTokens = (accelerator: string, isOsx: boolean): string[] => {
-  const map = isOsx ? MAC_SYMBOLS : OTHER_WORDS
+export const acceleratorToTokens = (
+  accelerator: string,
+  isOsx: boolean,
+  isWindowsPlatform: boolean = isWindows
+): string[] => {
+  const map = isOsx ? MAC_SYMBOLS : getOtherWords(isWindowsPlatform)
   return accelerator
     .split('+')
     .map((part) => part.trim())

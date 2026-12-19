@@ -30,7 +30,8 @@
       "closeTab": "탭 닫기",
       "closeWindow": "창 닫기",
       "quit": "종료",
-      "preferences": "환경설정"
+      "preferences": "환경설정",
+      "settings": "설정"
     },
     "edit": {
       "edit": "편집",
@@ -54,7 +55,7 @@
       "screenshot": "스크린샷",
       "lineEnding": "줄 끝",
       "lineEndingCrlf": "CRLF(Windows)",
-      "lineEndingLf": "LF(Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "단락",
@@ -238,7 +239,16 @@
       "showInFolder": "폴더에서 보기",
       "shareLan": "LAN 공유...",
       "moveToTrash": "휴지통으로 이동",
-      "markShare": "MarkShare로 보내기..."
+      "markShare": "MarkShare로 보내기...",
+      "moveToRecycleBin": "휴지통으로 이동",
+      "moveToTrashFileConfirm": "파일 \"{name}\"을(를) 휴지통으로 이동하시겠습니까?",
+      "moveToTrashDirectoryConfirm": "폴더 \"{name}\"과(와) 모든 하위 폴더 및 파일을 휴지통으로 이동하시겠습니까?",
+      "moveToRecycleBinFileConfirm": "파일 \"{name}\"을(를) 휴지통으로 이동하시겠습니까?",
+      "moveToRecycleBinDirectoryConfirm": "폴더 \"{name}\"과(와) 모든 하위 폴더 및 파일을 휴지통으로 이동하시겠습니까?",
+      "showInFinder": "Finder에서 보기",
+      "showInExplorer": "파일 탐색기에서 보기",
+      "showInFileManager": "파일 관리자에서 보기",
+      "showInHarmonyFiles": "파일 관리에서 보기"
     },
     "tabs": {
       "close": "닫기",
@@ -250,7 +260,11 @@
       "showInFolder": "폴더에서 보기",
       "saved": "저장됨",
       "unsaved": "저장 대기 중",
-      "shareLan": "LAN 공유..."
+      "shareLan": "LAN 공유...",
+      "showInFinder": "Finder에서 보기",
+      "showInExplorer": "파일 탐색기에서 보기",
+      "showInFileManager": "파일 관리자에서 보기",
+      "showInHarmonyFiles": "파일 관리에서 보기"
     },
     "copyAsExcel": "Excel로 복사",
     "tableBatchEdit": "일괄 편집",
@@ -434,7 +448,7 @@
         "autoSave": "편집 중인 내용을 자동으로 저장",
         "autoSaveDelay": "변경 후 파일이 저장되기까지의 시간(밀리초)",
         "autoNormalizeLineEndings": "파일을 열 때 줄 끝을 자동으로 정규화합니다. 비활성화하면 파일을 있는 그대로 엽니다.",
-        "titleBarStyle": "제목 표시줄 스타일(Windows 및 Linux 시스템만)",
+        "titleBarStyle": "제목 표시줄 스타일 (Windows, Linux 및 HarmonyOS 전용)",
         "openFolderInNewWindow": "메뉴를 통해 새 창에서 폴더 열기",
         "zoom": "확대/축소 수준. 0.5에서 2.0 사이",
         "hideScrollbar": "스크롤바를 숨길지 여부",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "상대 이미지 폴더 이름",
         "fileSortOrder": "열린 폴더의 파일 정렬 순서: 오름차순 또는 내림차순",
         "openedFilesInSidebar": "사이드바에 열린 파일을 표시할지 여부"
-      }
+      },
+      "settingsPlaceholder": "설정 검색…"
     },
     "categories": {
       "general": "일반",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "기본값",
           "crlf": "CRLF",
-          "lf": "LF"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "파일 기준",
         "copyRelativeToFolder": "폴더 기준",
         "relativeFolderName": "상대 폴더 이름",
-        "filenameNote": "파일 이름은 자동으로 생성됩니다."
+        "filenameNote": "파일 이름은 자동으로 생성됩니다.",
+        "showInFinder": "Finder에서 보기",
+        "showInExplorer": "파일 탐색기에서 보기",
+        "showInFileManager": "파일 관리자에서 보기",
+        "showInHarmonyFiles": "파일 관리에서 보기"
       },
       "uploader": {
         "title": "이미지 업로더",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "맞춤법 검사 활성화",
       "hideMarksForErrors": "맞춤법 오류 표시 숨기기",
       "title": "맞춤법 검사기"
-    }
+    },
+    "settingsTitle": "설정"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "파일 내보내기",
       "exportFilePdf": "PDF로 내보내기",
       "zoom": "확대/축소",
-      "checkUpdate": "업데이트 확인"
+      "checkUpdate": "업데이트 확인",
+      "settings": "설정"
     },
     "edit": {
       "undo": "실행 취소",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "클론 다시 시도",
         "Retry clone": "클론 다시 시도",
         "Open Preferences": "환경설정 열기",
-        "Open options": "옵션 열기",
+        "Open options": "설정 열기",
         "Newer Commits on Remote": "원격에 더 새로운 커밋이 있음",
         "Newer commits on remote": "원격에 더 새로운 커밋이 있음",
         "Default branch name for new repositories": "새 저장소의 기본 브랜치 이름",
@@ -2284,7 +2305,17 @@
     "errPasswordMismatch": "비밀번호가 올바르지 않습니다({remaining}회 남음).",
     "errPasswordLockout": "비밀번호 5회 연속 오류로 전송이 거부되었습니다.",
     "errTotalSizeExceedsLimit": "공유 파일이 1GB를 초과하여 공유할 수 없습니다",
-    "errTooManyFiles": "한 번에 공유할 수 있는 파일은 최대 {max}개입니다"
+    "errTooManyFiles": "한 번에 공유할 수 있는 파일은 최대 {max}개입니다",
+    "openFolderMac": "Finder에서 열기",
+    "openFolderWin": "파일 탐색기에서 열기",
+    "openFolderLinux": "파일 관리자에서 열기",
+    "openFolderHarmony": "파일 관리에서 열기",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "작업 공간 외부(Finder / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다.",
+    "usageTipDescWin": "작업 공간 외부(파일 탐색기 / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다.",
+    "usageTipDescLinux": "작업 공간 외부(파일 관리자 / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다.",
+    "usageTipDescHarmony": "작업 공간 외부(파일 관리 / 바탕 화면 / 폴더) 또는 왼쪽 사이드바 트리에서 파일·폴더를 앱 창이나 아래 기기 카드로 직접 드래그하여 보낼 수 있으며, 우클릭 「MarkShare로 보내기...」로 여러 기기에 동시 전송할 수도 있습니다."
   },
   "titleBar": {
     "untitledHeading": "제목 없음",

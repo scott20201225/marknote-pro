@@ -17,7 +17,7 @@
         :disabled="!workspaceRootPath"
         @click="openAttachmentDirectory"
       >
-        {{ t('preferences.image.folderSetting.showInFolder') }}
+        {{ t(showInFolderKey) }}
       </el-button>
     </section>
   </div>
@@ -27,6 +27,7 @@
 import { computed } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
+import { IMAGE_SHOW_IN_FOLDER_KEYS, pickOsLocaleKey } from '@shared/platformTerms'
 import { usePreferencesStore } from '@/store/preferences'
 import { NOTE_ATTACHMENTS_DIRECTORY } from '@/util/fileSystem'
 import CurSelect from '../common/select/index.vue'
@@ -34,6 +35,7 @@ import type { PreferencesState } from '@/store/preferences'
 import { getScreenshotSaveMethods } from './config'
 
 const { t } = useI18n()
+const showInFolderKey = pickOsLocaleKey(IMAGE_SHOW_IN_FOLDER_KEYS)
 
 const preferenceStore = usePreferencesStore()
 

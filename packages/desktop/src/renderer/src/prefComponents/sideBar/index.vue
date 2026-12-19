@@ -1,14 +1,14 @@
 <template>
   <div class="pref-sidebar">
     <h3 class="title">
-      {{ t('preferences.title') }}
+      {{ t(preferencesTitleKey) }}
     </h3>
     <section class="search-wrapper">
       <el-autocomplete
         v-model="state"
         popper-class="pref-autocomplete"
         :fetch-suggestions="querySearch"
-        :placeholder="t('preferences.search.placeholder')"
+        :placeholder="t(preferencesSearchPlaceholderKey)"
         :trigger-on-focus="false"
         @select="handleSelect"
       >
@@ -46,6 +46,11 @@ import { ref, watch, onMounted, onUnmounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 import { Search } from '@element-plus/icons-vue'
 import { useI18n } from 'vue-i18n'
+import {
+  PREFERENCES_SEARCH_PLACEHOLDER_KEYS,
+  PREFERENCES_TITLE_KEYS,
+  pickOsLocaleKey
+} from '@shared/platformTerms'
 
 interface SearchEntry {
   key: string
@@ -64,6 +69,8 @@ interface CategoryItem {
 }
 
 const { t } = useI18n()
+const preferencesTitleKey = pickOsLocaleKey(PREFERENCES_TITLE_KEYS)
+const preferencesSearchPlaceholderKey = pickOsLocaleKey(PREFERENCES_SEARCH_PLACEHOLDER_KEYS)
 
 const router = useRouter()
 const route = useRoute()

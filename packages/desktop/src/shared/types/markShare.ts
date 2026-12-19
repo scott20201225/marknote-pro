@@ -1,6 +1,6 @@
 export type MarkShareAppType = 'marknotepro' | 'marktextpro'
 
-export type MarkShareOsType = 'darwin' | 'win32' | 'linux'
+export type MarkShareOsType = 'darwin' | 'win32' | 'linux' | 'harmonyos'
 
 export type MarkShareSessionState =
   | 'pending'

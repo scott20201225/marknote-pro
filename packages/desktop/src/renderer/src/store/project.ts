@@ -36,6 +36,12 @@ import type { MindMapStructure } from '@shared/types/files'
 import { getDrawioConfiguration } from '../util/drawioConfiguration'
 import { getMindMapConfiguration } from '../util/mindmapConfiguration'
 import { t } from '../i18n'
+import {
+  SIDEBAR_MOVE_TO_TRASH_KEYS,
+  SIDEBAR_TRASH_DIR_CONFIRM_KEYS,
+  SIDEBAR_TRASH_FILE_CONFIRM_KEYS,
+  pickOsLocaleKey
+} from '@shared/platformTerms'
 
 type ProjectTree = TreeNode
 type TreeChange = FileChangeDetail
@@ -1027,8 +1033,13 @@ export const useProjectStore = defineStore('project', () => {
       const isDirectory = !!item.isDirectory
       try {
         await ElMessageBox.confirm(
-          t(isDirectory ? 'contextMenu.sideBar.deleteDirectoryConfirm' : 'contextMenu.sideBar.deleteFileConfirm', { name: item.name }),
-          t('contextMenu.sideBar.delete'),
+          t(
+            pickOsLocaleKey(
+              isDirectory ? SIDEBAR_TRASH_DIR_CONFIRM_KEYS : SIDEBAR_TRASH_FILE_CONFIRM_KEYS
+            ),
+            { name: item.name }
+          ),
+          t(pickOsLocaleKey(SIDEBAR_MOVE_TO_TRASH_KEYS)),
           {
             confirmButtonText: t('common.ok'),
             cancelButtonText: t('common.cancel'),

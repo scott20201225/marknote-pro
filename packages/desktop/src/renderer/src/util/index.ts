@@ -202,12 +202,12 @@ export const deepClone = <T>(obj: T): T => {
   return JSON.parse(JSON.stringify(obj))
 }
 
-const platform =
-  (typeof window !== 'undefined' &&
-    window.electron &&
-    window.electron.process &&
-    window.electron.process.platform) ||
-  ''
+const platform = ((typeof window !== 'undefined' &&
+  window.electron &&
+  window.electron.process &&
+  window.electron.process.platform) ||
+  '') as string
 export const isOsx = platform === 'darwin'
 export const isWindows = platform === 'win32'
+export const isHarmonyOS = platform === 'ohos' || platform === 'openharmony'
 export const isLinux = platform === 'linux'

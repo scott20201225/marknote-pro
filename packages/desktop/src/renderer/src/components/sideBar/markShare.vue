@@ -132,7 +132,7 @@
             class="ms-unrec-open-btn"
             @click="markShareStore.openPath(item.pathname)"
           >
-            {{ t('markShare.openFolderAction') }}
+            {{ t(openFolderKey) }}
           </button>
         </div>
       </div>
@@ -227,7 +227,7 @@
 
         <div class="ms-usage-tip-box">
           <div class="ms-usage-tip-title">💡 {{ t('markShare.usageTipTitle') }}</div>
-          <div class="ms-usage-tip-desc">{{ t('markShare.usageTipDesc') }}</div>
+          <div class="ms-usage-tip-desc">{{ t(usageTipKey) }}</div>
         </div>
       </div>
 
@@ -361,7 +361,7 @@
               class="ms-rec-btn"
               @click="openRecordFolder(rec)"
             >
-              {{ t('markShare.openFolder') }}
+              {{ t(openFolderKey) }}
             </button>
           </div>
         </div>
@@ -377,6 +377,11 @@ import bus from '@/bus'
 import { useMarkShareStore } from '@/store/markShare'
 import { useProjectStore } from '@/store/project'
 import { extractIpcErrorMessage } from '@/util/ipcError'
+import {
+  MARKSHARE_OPEN_FOLDER_KEYS,
+  MARKSHARE_USAGE_TIP_KEYS,
+  pickOsLocaleKey
+} from '@shared/platformTerms'
 import {
   alertKdbxeFileDeleted,
   ensureUnlockedKdbxVaultForImport
@@ -496,9 +501,13 @@ const filteredHistory = computed(() => {
   return markShareStore.history
 })
 
+const usageTipKey = pickOsLocaleKey(MARKSHARE_USAGE_TIP_KEYS)
+const openFolderKey = pickOsLocaleKey(MARKSHARE_OPEN_FOLDER_KEYS)
+
 const osLabel = (os: MarkShareOsType): string => {
   if (os === 'darwin') return 'macOS'
   if (os === 'win32') return 'Windows'
+  if (os === 'harmonyos') return t('markShare.osHarmony')
   return 'Linux'
 }
 

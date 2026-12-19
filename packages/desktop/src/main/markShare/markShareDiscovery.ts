@@ -9,6 +9,7 @@ import type {
   MarkShareDevice,
   MarkShareOsType
 } from '../../shared/types/markShare'
+import { normalizeMarkShareOsType } from '../../shared/platformTerms'
 
 const MARKSHARE_DISCOVERY_PORT = 45679
 const HEARTBEAT_INTERVAL_MS = 4000
@@ -457,7 +458,7 @@ export class MarkShareDiscovery extends EventEmitter {
         deviceName: data.deviceName || data.hostname || rinfo.address,
         deviceAlias: data.deviceAlias || '',
         hostname: data.hostname || '',
-        osType: data.osType || 'linux',
+        osType: normalizeMarkShareOsType(data.osType),
         appType: data.appType,
         hostIp: isSameHost ? '127.0.0.1' : rinfo.address,
         port: Number(data.port),

@@ -17,5 +17,7 @@ describe('acceleratorToTokens', () => {
   it('maps modifiers to words off macOS', () => {
     expect(acceleratorToTokens('Ctrl+Shift+T', false)).toEqual(['Ctrl', 'Shift', 'T'])
     expect(acceleratorToTokens('CmdOrCtrl+Alt+P', false)).toEqual(['Ctrl', 'Alt', 'P'])
+    expect(acceleratorToTokens('Super+Space', false, true)).toEqual(['Win', 'Space'])
+    expect(acceleratorToTokens('Super+Space', false, false)).toEqual(['Super', 'Space'])
   })
 })

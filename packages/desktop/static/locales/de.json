@@ -30,7 +30,8 @@
       "closeTab": "Tab schließen",
       "closeWindow": "Fenster schließen",
       "quit": "Beenden",
-      "preferences": "Einstellungen"
+      "preferences": "Einstellungen",
+      "settings": "Einstellungen"
     },
     "edit": {
       "edit": "Bearbeiten",
@@ -54,7 +55,7 @@
       "screenshot": "Screenshot",
       "lineEnding": "Zeilenendezeichen",
       "lineEndingCrlf": "CRLF (Windows)",
-      "lineEndingLf": "LF (Linux/Mac)"
+      "lineEndingLf": "LF (Unix / Linux / macOS)"
     },
     "paragraph": {
       "title": "Absatz",
@@ -238,7 +239,16 @@
       "showInFolder": "Im Ordner anzeigen",
       "shareLan": "LAN-Freigabe...",
       "moveToTrash": "In den Papierkorb verschieben",
-      "markShare": "Per MarkShare senden..."
+      "markShare": "Per MarkShare senden...",
+      "moveToRecycleBin": "In den Papierkorb verschieben",
+      "moveToTrashFileConfirm": "Datei „{name}“ in den Papierkorb verschieben?",
+      "moveToTrashDirectoryConfirm": "Ordner „{name}“ samt allen Unterordnern und Dateien in den Papierkorb verschieben?",
+      "moveToRecycleBinFileConfirm": "Datei „{name}“ in den Papierkorb verschieben?",
+      "moveToRecycleBinDirectoryConfirm": "Ordner „{name}“ samt allen Unterordnern und Dateien in den Papierkorb verschieben?",
+      "showInFinder": "Im Finder anzeigen",
+      "showInExplorer": "Im Explorer anzeigen",
+      "showInFileManager": "Im Dateimanager anzeigen",
+      "showInHarmonyFiles": "In Dateien anzeigen"
     },
     "tabs": {
       "close": "Schließen",
@@ -250,7 +260,11 @@
       "showInFolder": "Im Ordner anzeigen",
       "saved": "Gespeichert",
       "unsaved": "Speichern ausstehend",
-      "shareLan": "LAN-Freigabe..."
+      "shareLan": "LAN-Freigabe...",
+      "showInFinder": "Im Finder anzeigen",
+      "showInExplorer": "Im Explorer anzeigen",
+      "showInFileManager": "Im Dateimanager anzeigen",
+      "showInHarmonyFiles": "In Dateien anzeigen"
     },
     "copyAsExcel": "Copy As Excel",
     "tableBatchEdit": "Stapelbearbeitung",
@@ -434,7 +448,7 @@
         "autoSave": "Den bearbeiteten Inhalt automatisch speichern",
         "autoSaveDelay": "Die Zeit in ms nach einer Änderung, bis die Datei gespeichert wird",
         "autoNormalizeLineEndings": "Zeilenenden beim Öffnen von Dateien automatisch normalisieren. Wenn deaktiviert, werden Dateien unverändert geöffnet.",
-        "titleBarStyle": "Der Titelleisten-Stil (nur Windows und Linux-System)",
+        "titleBarStyle": "Titelleisten-Stil (nur Windows, Linux und HarmonyOS)",
         "openFolderInNewWindow": "Ordner über Menü in einem neuen Fenster öffnen",
         "zoom": "Das Zoom-Level. Zwischen 0.5 und 2.0 inklusive",
         "hideScrollbar": "Ob Scrollbalken ausgeblendet werden sollen",
@@ -490,7 +504,8 @@
         "imageRelativeDirectoryName": "Der relative Bildordner-Name",
         "fileSortOrder": "Sortierreihenfolge für Dateien in geöffneten Ordnern: aufsteigend oder absteigend.",
         "openedFilesInSidebar": "Ob geöffnete Dateien in der Seitenleiste angezeigt werden sollen."
-      }
+      },
+      "settingsPlaceholder": "Einstellungen durchsuchen..."
     },
     "categories": {
       "general": "Allgemein",
@@ -626,7 +641,7 @@
         "endOfLine": {
           "default": "Standard",
           "crlf": "CRLF (Windows)",
-          "lf": "LF (Linux/Mac)"
+          "lf": "LF (Unix / Linux / macOS)"
         }
       },
       "misc": {
@@ -660,7 +675,11 @@
         "copyRelativeToFile": "Relativ zur Datei",
         "copyRelativeToFolder": "Relativ zum Ordner",
         "relativeFolderName": "Name des relativen Ordners",
-        "filenameNote": "Der Dateiname wird automatisch generiert."
+        "filenameNote": "Der Dateiname wird automatisch generiert.",
+        "showInFinder": "Im Finder anzeigen",
+        "showInExplorer": "Im Explorer anzeigen",
+        "showInFileManager": "Im Dateimanager anzeigen",
+        "showInHarmonyFiles": "In Dateien anzeigen"
       },
       "uploader": {
         "title": "Bild-Uploader",
@@ -816,7 +835,8 @@
       "enableSpellChecking": "Rechtschreibprüfung aktivieren",
       "hideMarksForErrors": "Markierungen für Rechtschreibfehler ausblenden",
       "title": "Rechtschreibprüfung"
-    }
+    },
+    "settingsTitle": "Einstellungen"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -850,7 +870,8 @@
       "exportFile": "Datei exportieren",
       "exportFilePdf": "Als PDF exportieren",
       "zoom": "Zoom",
-      "checkUpdate": "Nach Updates suchen"
+      "checkUpdate": "Nach Updates suchen",
+      "settings": "Einstellungen"
     },
     "edit": {
       "undo": "Rückgängig",
@@ -1084,7 +1105,7 @@
     "scanQrCode": "Scan / Import QR Code",
     "scanQrTitle": "Scan 2FA QR Code / Import Screenshot",
     "qrDropOrClick": "Click to select image, or drag & drop QR image here",
-    "qrPasteHint": "Supports pressing Cmd+V / Ctrl+V to paste screenshot directly",
+    "qrPasteHint": "Supports pressing {shortcut} to paste screenshot directly",
     "qrScanning": "Scanning QR code...",
     "qrFromClipboard": "Read from Clipboard",
     "qrSelectFile": "Select Local Image",
@@ -1101,7 +1122,7 @@
     "batchImportInputLabel": "Paste 2FA Keys / URI List",
     "batchImportHint": "Supports one otpauth:// URI or Base32 secret per line, automatically uses issuer and deduplicates names",
     "batchImportPlaceholder": "e.g.:\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "Or drag QR images here, or press Cmd+V / Ctrl+V to paste screenshot",
+    "batchDropOrPasteImage": "Or drag QR images here, or press {shortcut} to paste screenshot",
     "batchDetectedCount": "Successfully parsed {count} 2FA field(s)",
     "batchAppend": "Append to existing",
     "batchReplace": "Replace existing",
@@ -1440,7 +1461,7 @@
         "Retry Clone": "Klonen erneut versuchen",
         "Retry clone": "Klonen erneut versuchen",
         "Open Preferences": "Einstellungen öffnen",
-        "Open options": "Optionen öffnen",
+        "Open options": "Einstellungen öffnen",
         "Newer Commits on Remote": "Neuere Commits auf dem Remote",
         "Newer commits on remote": "Neuere Commits auf dem Remote",
         "Default branch name for new repositories": "Standard-Branch-Name für neue Repositorys",
@@ -2285,7 +2306,17 @@
     "errPasswordMismatch": "Falsches Passwort. Noch {remaining} Versuche.",
     "errPasswordLockout": "Übertragung nach 5 falschen Passwortversuchen abgelehnt.",
     "errTotalSizeExceedsLimit": "Geteilte Dateien überschreiten 1 GB; Teilen ist nicht zulässig",
-    "errTooManyFiles": "Es können maximal {max} Dateien pro Vorgang geteilt werden"
+    "errTooManyFiles": "Es können maximal {max} Dateien pro Vorgang geteilt werden",
+    "openFolderMac": "Im Finder öffnen",
+    "openFolderWin": "Im Explorer öffnen",
+    "openFolderLinux": "Im Dateimanager öffnen",
+    "openFolderHarmony": "In Dateien öffnen",
+    "osHarmony": "HarmonyOS PC",
+    "osHarmonyShort": "HarmonyOS",
+    "usageTipDescMac": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Finder / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig.",
+    "usageTipDescWin": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Explorer / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig.",
+    "usageTipDescLinux": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Dateimanager / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig.",
+    "usageTipDescHarmony": "Ziehen Sie beliebige Dateien oder Ordner von außerhalb (Dateien / Schreibtisch) oder aus dem Arbeitsbereich direkt ins App-Fenster bzw. auf eine Gerätekarte unten; per Rechtsklick → „Per MarkShare senden...“ auch an mehrere Geräte gleichzeitig."
   },
   "titleBar": {
     "untitledHeading": "Ohne Titel",

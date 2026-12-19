@@ -6,6 +6,7 @@ import { invokeDrawioAction, setDrawioAutosave } from '../../drawio'
 import * as fileActions from '../actions/file'
 import { userSetting } from '../actions/marknotepro'
 import { withTopLevelMenuMnemonic } from './mnemonics'
+import { MENU_FILE_PREFS_KEYS, pickOsLocaleKey } from '@shared/platformTerms'
 
 const invoke = (browserWindow: BrowserWindow | undefined, actionName: string): void => {
   if (browserWindow) invokeDrawioAction(browserWindow, actionName)
@@ -70,7 +71,7 @@ export default function (keybindings: Keybindings, autoSave: boolean): MenuItemC
       },
       { type: 'separator', visible: !isOsx },
       {
-        label: t('menu.file.preferences'),
+        label: t(pickOsLocaleKey(MENU_FILE_PREFS_KEYS)),
         accelerator: keybindings.getAccelerator('file.preferences') ?? undefined,
         visible: !isOsx,
         click() {

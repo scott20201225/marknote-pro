@@ -31,7 +31,8 @@
       "closeTab": "关闭标签页",
       "closeWindow": "关闭窗口",
       "quit": "退出",
-      "preferences": "偏好设置"
+      "preferences": "偏好设置",
+      "settings": "设置"
     },
     "edit": {
       "edit": "编辑",
@@ -55,7 +56,7 @@
       "screenshot": "截图",
       "lineEnding": "行结束符",
       "lineEndingCrlf": "CRLF (Windows)",
-      "lineEndingLf": "LF (Unix/macOS)"
+      "lineEndingLf": "LF (Unix / Linux / macOS / 鸿蒙)"
     },
     "paragraph": {
       "title": "段落",
@@ -247,7 +248,16 @@
       "showInFolder": "在系统文件夹中显示",
       "shareLan": "局域网分享...",
       "moveToTrash": "移动到废纸篓",
-      "markShare": "MarkShare 发送给设备..."
+      "markShare": "MarkShare 发送给设备...",
+      "moveToRecycleBin": "移动到回收站",
+      "moveToTrashFileConfirm": "确定将文件“{name}”移动到废纸篓吗？",
+      "moveToTrashDirectoryConfirm": "确定将文件夹“{name}”及其中的所有子文件夹和文件移动到废纸篓吗？",
+      "moveToRecycleBinFileConfirm": "确定将文件“{name}”移动到回收站吗？",
+      "moveToRecycleBinDirectoryConfirm": "确定将文件夹“{name}”及其中的所有子文件夹和文件移动到回收站吗？",
+      "showInFinder": "在访达中显示",
+      "showInExplorer": "在资源管理器中显示",
+      "showInFileManager": "在文件管理器中显示",
+      "showInHarmonyFiles": "在文件管理中显示"
     },
     "tabs": {
       "close": "关闭",
@@ -259,7 +269,11 @@
       "showInFolder": "在系统文件夹中显示",
       "shareLan": "局域网分享...",
       "saved": "已保存",
-      "unsaved": "待保存"
+      "unsaved": "待保存",
+      "showInFinder": "在访达中显示",
+      "showInExplorer": "在资源管理器中显示",
+      "showInFileManager": "在文件管理器中显示",
+      "showInHarmonyFiles": "在文件管理中显示"
     },
     "copyAsExcel": "复制为 Excel",
     "tableBatchEdit": "批量编辑",
@@ -664,7 +678,7 @@
         "autoSave": "自动保存正在编辑的内容",
         "autoSaveDelay": "文件保存前的延迟时间（毫秒）",
         "autoNormalizeLineEndings": "打开文件时自动规范化行尾。禁用时按原样打开文件",
-        "titleBarStyle": "标题栏样式（仅限 Windows 和 Linux 系统）",
+        "titleBarStyle": "标题栏样式（仅限 Windows、Linux 和鸿蒙系统）",
         "openFolderInNewWindow": "通过菜单在新窗口中打开文件夹",
         "zoom": "缩放级别。介于 0.5 和 2.0 之间",
         "hideScrollbar": "是否隐藏滚动条",
@@ -720,7 +734,8 @@
         "imageRelativeDirectoryName": "相对图片文件夹名称",
         "fileSortOrder": "打开文件夹中文件的排序顺序：升序或降序",
         "openedFilesInSidebar": "是否在侧边栏中显示已打开笔记"
-      }
+      },
+      "settingsPlaceholder": "搜索设置…"
     },
     "categories": {
       "general": "通用",
@@ -857,7 +872,7 @@
         "endOfLine": {
           "default": "默认",
           "crlf": "CRLF (Windows)",
-          "lf": "LF (Unix/macOS)"
+          "lf": "LF (Unix / Linux / macOS / 鸿蒙)"
         }
       },
       "misc": {
@@ -891,7 +906,11 @@
         "copyRelativeToFile": "相对于文件",
         "copyRelativeToFolder": "相对于文件夹",
         "relativeFolderName": "相对文件夹名称",
-        "filenameNote": "文件名将自动生成。"
+        "filenameNote": "文件名将自动生成。",
+        "showInFinder": "在访达中显示",
+        "showInExplorer": "在资源管理器中显示",
+        "showInFileManager": "在文件管理器中显示",
+        "showInHarmonyFiles": "在文件管理中显示"
       },
       "uploader": {
         "title": "图片上传器",
@@ -1047,7 +1066,8 @@
       "enableSpellChecking": "启用拼写检查",
       "hideMarksForErrors": "隐藏拼写错误标记",
       "title": "拼写检查器"
-    }
+    },
+    "settingsTitle": "设置"
   },
   "about": {
     "copyright": "MarkNotePro © ScottCheng {year}",
@@ -1082,7 +1102,8 @@
       "exportFilePdf": "导出为 PDF",
       "zoom": "缩放",
       "checkUpdate": "检查更新",
-      "changeLineEnding": "更改行结束符"
+      "changeLineEnding": "更改行结束符",
+      "settings": "设置"
     },
     "edit": {
       "undo": "撤销",
@@ -1321,7 +1342,7 @@
     "scanQrCode": "扫描/导入二维码",
     "scanQrTitle": "识别 2FA 二维码 / 截图导入",
     "qrDropOrClick": "点击选择图片，或将二维码图片拖拽到此处",
-    "qrPasteHint": "支持直接截图后按 Cmd+V / Ctrl+V 粘贴图片",
+    "qrPasteHint": "支持直接截图后按 {shortcut} 粘贴图片",
     "qrScanning": "正在识别二维码...",
     "qrFromClipboard": "从剪贴板读取",
     "qrSelectFile": "选择本地图片",
@@ -1338,7 +1359,7 @@
     "batchImportInputLabel": "粘贴 2FA 密钥 / URI 列表",
     "batchImportHint": "支持每行一条 otpauth:// 链接或 Base32 密钥，自动识别 issuer 参数并智能去重",
     "batchImportPlaceholder": "例如：\notpauth://totp/Google:user@gmail.com?secret=JBSWY3DPEHPK3PXP&issuer=Google\notpauth://totp/GitHub?secret=JBSWY3DPEHPK3PXP\nJBSWY3DPEHPK3PXP",
-    "batchDropOrPasteImage": "也可以将二维码图片拖到此处，或直接 Cmd+V / Ctrl+V 粘贴截图",
+    "batchDropOrPasteImage": "也可以将二维码图片拖到此处，或直接 {shortcut} 粘贴截图",
     "batchDetectedCount": "已成功解析 {count} 个 2FA 字段",
     "batchAppend": "追加到现有字段",
     "batchReplace": "替换现有字段",
@@ -1677,7 +1698,7 @@
         "Retry Clone": "重试克隆",
         "Retry clone": "重试克隆",
         "Open Preferences": "打开偏好设置",
-        "Open options": "打开选项",
+        "Open options": "打开设置",
         "Newer Commits on Remote": "远端有更新的提交",
         "Newer commits on remote": "远端有更新的提交",
         "Default branch name for new repositories": "新仓库的默认分支名称",
@@ -2491,7 +2512,17 @@
     "errPasswordMismatch": "提取密码错误，还剩 {remaining} 次尝试机会",
     "errPasswordLockout": "提取密码连续错误 5 次，本次传输已拒绝",
     "errTotalSizeExceedsLimit": "分享文件超过 1GB，不允许分享",
-    "errTooManyFiles": "单批次分享文件数量不能超过 {max} 个"
+    "errTooManyFiles": "单批次分享文件数量不能超过 {max} 个",
+    "openFolderMac": "在访达中打开",
+    "openFolderWin": "在资源管理器中打开",
+    "openFolderLinux": "在文件管理器中打开",
+    "openFolderHarmony": "在文件管理中打开",
+    "osHarmony": "鸿蒙 PC",
+    "osHarmonyShort": "鸿蒙",
+    "usageTipDescMac": "支持直接从工作区外部（系统访达 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。",
+    "usageTipDescWin": "支持直接从工作区外部（资源管理器 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。",
+    "usageTipDescLinux": "支持直接从工作区外部（文件管理器 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。",
+    "usageTipDescHarmony": "支持直接从工作区外部（文件管理 / 桌面 / 文件夹）或左侧工作区拖拽任意文件与文件夹至应用窗口或下方设备卡片发送；也可在侧边栏右键「MarkShare 发送给设备...」同时发给多台设备。"
   },
   "titleBar": {
     "untitledHeading": "无标题",
