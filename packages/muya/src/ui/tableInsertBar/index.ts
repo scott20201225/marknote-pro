@@ -7,6 +7,7 @@ import './index.css';
 
 const ROW_SEAM_TOLERANCE = 5;
 const COL_SEAM_TOLERANCE = 5;
+const LEADING_EDGE_TOLERANCE = 2;
 const OUTER_BADGE_PROTRUSION = 22;
 const CORNER_EDGE_BAND = 18;
 const OUTER_BOTTOM_ZONE = 8;
@@ -25,6 +26,8 @@ const BLOCKING_FLOAT_SELECTOR = [
 
 const BAR_THICKNESS = 10;
 const BAR_HALF_THICKNESS = BAR_THICKNESS / 2;
+const LEADING_BAR_THICKNESS = 5;
+const LEADING_BAR_HALF_THICKNESS = 2;
 
 export interface ITableInsertSlot {
     axis: 'row' | 'column';
@@ -155,7 +158,7 @@ function resolveRowSeam(
         }
     };
 
-    if (x <= tableRect.left + CORNER_EDGE_BAND && Math.abs(y - tableRect.top) <= ROW_SEAM_TOLERANCE)
+    if (Math.abs(y - tableRect.top) <= LEADING_EDGE_TOLERANCE)
         consider(0, tableRect.top, false);
 
     for (let r = 1; r < rows.length; r++) {
@@ -176,7 +179,7 @@ function resolveColumnSeam(
     table: Table,
     tableElement: HTMLTableElement,
     firstRowCells: HTMLTableCellElement[],
-    firstRowRect: DOMRect,
+    _firstRowRect: DOMRect,
     tableRect: DOMRect,
     x: number,
     y: number,
@@ -201,8 +204,7 @@ function resolveColumnSeam(
         }
     };
 
-    const topZoneBottom = Math.max(firstRowRect.bottom, tableRect.top + CORNER_EDGE_BAND);
-    if (y <= topZoneBottom && x >= tableRect.left - COL_SEAM_TOLERANCE - 2 && x <= tableRect.left + COL_SEAM_TOLERANCE)
+    if (Math.abs(x - tableRect.left) <= LEADING_EDGE_TOLERANCE)
         consider(0, tableRect.left, false);
 
     for (let c = 1; c < firstRowCells.length; c++) {
@@ -213,6 +215,7 @@ function resolveColumnSeam(
             consider(c, seamX, false);
     }
 
+    const topZoneBottom = Math.max(_firstRowRect.bottom, tableRect.top + CORNER_EDGE_BAND);
     if (y <= topZoneBottom && x >= tableRect.right - COL_SEAM_TOLERANCE && x <= tableRect.right + COL_SEAM_TOLERANCE + 2)
         consider(firstRowCells.length, tableRect.right, true);
 
@@ -385,7 +388,9 @@ export class TableInsertBar {
         }
 
         const { wrapper, badge } = { wrapper: this._wrapper, badge: this._badge };
-        const { axis, tableRect, seamPos, isTrailingEdge } = slot;
+        const { axis, offset, tableRect, seamPos, isTrailingEdge } = slot;
+        const thickness = offset === 0 ? LEADING_BAR_THICKNESS : BAR_THICKNESS;
+        const halfThickness = offset === 0 ? LEADING_BAR_HALF_THICKNESS : BAR_HALF_THICKNESS;
 
         wrapper.dataset.axis = axis;
         wrapper.classList.toggle('is-trailing', isTrailingEdge);
@@ -397,14 +402,14 @@ export class TableInsertBar {
 
         if (axis === 'row') {
             wrapper.style.left = `${Math.round(tableRect.left)}px`;
-            wrapper.style.top = `${Math.round(seamPos - BAR_HALF_THICKNESS)}px`;
+            wrapper.style.top = `${Math.round(seamPos - halfThickness)}px`;
             wrapper.style.width = `${Math.max(24, Math.round(tableRect.width))}px`;
-            wrapper.style.height = `${BAR_THICKNESS}px`;
+            wrapper.style.height = `${thickness}px`;
         }
         else {
-            wrapper.style.left = `${Math.round(seamPos - BAR_HALF_THICKNESS)}px`;
+            wrapper.style.left = `${Math.round(seamPos - halfThickness)}px`;
             wrapper.style.top = `${Math.round(tableRect.top)}px`;
-            wrapper.style.width = `${BAR_THICKNESS}px`;
+            wrapper.style.width = `${thickness}px`;
             wrapper.style.height = `${Math.max(24, Math.round(tableRect.height))}px`;
         }
 

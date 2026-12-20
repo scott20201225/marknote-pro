@@ -20,7 +20,7 @@ const SHOW_DELAY = 100;
 const defaultOptions = {
     placement: 'top' as const,
     offsetOptions: {
-        mainAxis: 0,
+        mainAxis: 6,
         crossAxis: 0,
         alignmentAxis: 0,
     },
@@ -80,7 +80,7 @@ export class TableColumnToolbar extends BaseFloat {
             if (this._isInsideHoverBridge(x, y))
                 return;
             const seamSlot = resolveTableSeamAtPoint(this.muya, x, y, eles);
-            if (seamSlot?.axis === 'column') {
+            if (seamSlot) {
                 this._clearShowTimer();
                 this.hide();
                 return;
@@ -328,7 +328,7 @@ export class TableColumnToolbar extends BaseFloat {
         const left = Math.min(cellRect.left, floatRect.left) - 10;
         const right = Math.max(cellRect.right, floatRect.right) + 10;
         const top = Math.min(cellRect.top, floatRect.top) - 6;
-        const bottom = cellRect.top + 2;
+        const bottom = cellRect.top - 2;
 
         return x >= left && x <= right && y >= top && y <= bottom;
     }

@@ -341,4 +341,72 @@ describe('tableInsertBar + expanded edge toolbars', () => {
         vi.advanceTimersByTime(50);
         expect(activeBar!.classList.contains('active')).toBe(true);
     });
+
+    it('shows top-row insert bar in ±2px around top border across full width while showing TableColumnToolbar above and below', () => {
+        vi.useFakeTimers();
+        const { muya, tableColumnTools } = bootWithTablePlugins(TABLE_MD);
+        const table = firstTable(muya);
+        setupTableGeometry(muya, table);
+
+        // Inside row 0 below +2px (250, 105) -> TableColumnToolbar shows
+        dispatchMove(250, 105);
+        vi.advanceTimersByTime(120);
+        expect(tableColumnTools.status).toBe(true);
+
+        // Exactly on top border in middle column (250, 100) -> yields menu, shows row-0 insert bar!
+        dispatchMove(250, 100);
+        vi.advanceTimersByTime(50);
+        expect(tableColumnTools.status).toBe(false);
+        const bar = document.body.querySelector('.mu-table-insert-bar.active') as HTMLElement | null;
+        expect(bar?.dataset.axis).toBe('row');
+        expect(bar?.style.height).toBe('5px');
+
+        // Move above -2px band (250, 96) -> insert bar hides, TableColumnToolbar shows again
+        dispatchMove(250, 96);
+        vi.advanceTimersByTime(120);
+        expect(bar?.classList.contains('active')).toBe(false);
+        expect(tableColumnTools.status).toBe(true);
+
+        // Return to (250, 100) and click strip to insert new top row at offset 0
+        dispatchMove(250, 100);
+        vi.advanceTimersByTime(50);
+        expect(bar?.classList.contains('active')).toBe(true);
+        bar!.click();
+        expect(table.rowCount).toBe(4);
+        expect(table.getState().children[0].children.map(c => c.text)).toEqual(['', '', '']);
+    });
+
+    it('shows left-col insert bar in ±2px around left border across full height while showing TableRowToolbar left and right', () => {
+        vi.useFakeTimers();
+        const { muya, tableRowTools } = bootWithTablePlugins(TABLE_MD);
+        const table = firstTable(muya);
+        setupTableGeometry(muya, table);
+
+        // Inside col 0 right of +2px (105, 145) -> TableRowToolbar shows
+        dispatchMove(105, 145);
+        vi.advanceTimersByTime(120);
+        expect(tableRowTools.status).toBe(true);
+
+        // Exactly on left border in body row 1 (100, 145) -> yields row menu, shows col-0 insert bar!
+        dispatchMove(100, 145);
+        vi.advanceTimersByTime(50);
+        expect(tableRowTools.status).toBe(false);
+        const bar = document.body.querySelector('.mu-table-insert-bar.active') as HTMLElement | null;
+        expect(bar?.dataset.axis).toBe('column');
+        expect(bar?.style.width).toBe('5px');
+
+        // Move left outside -2px band (96, 145) -> insert bar hides, TableRowToolbar shows again
+        dispatchMove(96, 145);
+        vi.advanceTimersByTime(120);
+        expect(bar?.classList.contains('active')).toBe(false);
+        expect(tableRowTools.status).toBe(true);
+
+        // Return to (100, 145) and click strip to insert new leftmost column at offset 0
+        dispatchMove(100, 145);
+        vi.advanceTimersByTime(50);
+        expect(bar?.classList.contains('active')).toBe(true);
+        bar!.click();
+        expect(table.columnCount).toBe(4);
+        expect(table.getState().children[0].children.map(c => c.text)).toEqual(['', 'a1', 'b1', 'c1']);
+    });
 });

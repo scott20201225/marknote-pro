@@ -20,7 +20,7 @@ const SHOW_DELAY = 100;
 const defaultOptions = {
     placement: 'left-start' as const,
     offsetOptions: {
-        mainAxis: 0,
+        mainAxis: 6,
         crossAxis: 0,
         alignmentAxis: 0,
     },
@@ -80,7 +80,7 @@ export class TableRowToolbar extends BaseFloat {
             if (this._isInsideHoverBridge(x, y))
                 return;
             const seamSlot = resolveTableSeamAtPoint(this.muya, x, y, eles);
-            if (seamSlot?.axis === 'row') {
+            if (seamSlot) {
                 this._clearShowTimer();
                 this.hide();
                 return;
@@ -303,7 +303,7 @@ export class TableRowToolbar extends BaseFloat {
             return false;
 
         const left = Math.min(cellRect.left, floatRect.left) - 12;
-        const right = cellRect.left + 2;
+        const right = cellRect.left - 2;
         const top = Math.min(cellRect.top, floatRect.top) - 6;
         const bottom = Math.max(cellRect.bottom, floatRect.bottom) + 6;
 
