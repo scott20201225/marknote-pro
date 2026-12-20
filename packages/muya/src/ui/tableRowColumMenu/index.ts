@@ -159,8 +159,8 @@ export class TableRowColumMenu extends BaseFloat {
         }
         else if (action === 'move') {
             const cursorBlock = target === 'row'
-                ? table.moveRow(rowCount, location as 'up' | 'down', columnCount)
-                : table.moveColumn(columnCount, location as 'left' | 'right', rowCount);
+                ? table.moveRow(rowCount, location as 'up' | 'down' | 'top' | 'bottom', columnCount)
+                : table.moveColumn(columnCount, location as 'left' | 'right' | 'first' | 'last', rowCount);
 
             if (cursorBlock)
                 cursorBlock.setCursor(0, 0);

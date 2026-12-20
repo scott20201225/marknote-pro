@@ -77,6 +77,7 @@ declare module '@muyajs/core' {
   export const TableColumnToolbar: any
   export const TableDeleteButton: any
   export const TableDragBar: any
+  export const TableInsertBar: any
   export const TableRowColumMenu: any
   export const TableRowToolbar: any
 

@@ -94,8 +94,28 @@ function getDragCells(tableBlock: Table, barType: BarType, index: number) {
 
 const VERTICAL_OFFSET = 10;
 const HORIZONTAL_OFFSET = 20;
-const INNER_EDGE_INSET = 5;
-const SHOW_DELAY = 250;
+const SHOW_DELAY = 100;
+
+function createDragGripSvg(barType: BarType): SVGSVGElement {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', barType === 'bottom' ? '0 0 18 10' : '0 0 10 18');
+    svg.setAttribute('aria-hidden', 'true');
+
+    const xs = barType === 'bottom' ? [4, 9, 14] : [3, 7];
+    const ys = barType === 'bottom' ? [3, 7] : [4, 9, 14];
+    for (const cy of ys) {
+        for (const cx of xs) {
+            const dot = document.createElementNS(svgNS, 'circle');
+            dot.setAttribute('cx', String(cx));
+            dot.setAttribute('cy', String(cy));
+            dot.setAttribute('r', '1.15');
+            dot.setAttribute('fill', 'currentColor');
+            svg.appendChild(dot);
+        }
+    }
+    return svg;
+}
 
 const rightOptions = {
     placement: 'right' as const,
@@ -210,7 +230,17 @@ export class TableDragBar extends BaseFloat {
             const els = [...document.elementsFromPoint(x, y)];
             if (this._isHoveringSelf(els))
                 return;
+            if (event.buttons !== 0) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
             if (!isPointInsideEditorViewport(this.muya.domNode, x, y, els)) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
+            if (els.some(el => el instanceof Element && !!el.closest('.mu-table-insert-bar'))) {
                 this._clearShowTimer();
                 this.hide();
                 return;
@@ -249,19 +279,37 @@ export class TableDragBar extends BaseFloat {
                 if (context) {
                     const isLastRow = !context.row.next;
                     const isLastCol = !context.block.next;
-                    if (isLastRow && y >= cellRect.bottom - INNER_EDGE_INSET) {
+                    if (isLastRow && isLastCol) {
+                        const bottomDist = Math.max(0, cellRect.bottom - y) / Math.max(1, cellRect.height);
+                        const rightDist = Math.max(0, cellRect.right - x) / Math.max(1, cellRect.width);
+                        tableCellEl = hitCellInEls;
+                        barType = bottomDist <= rightDist ? 'bottom' : 'right';
+                    }
+                    else if (isLastRow) {
                         tableCellEl = hitCellInEls;
                         barType = 'bottom';
                     }
-                    else if (isLastCol && x >= cellRect.right - INNER_EDGE_INSET) {
+                    else if (isLastCol) {
                         tableCellEl = hitCellInEls;
                         barType = 'right';
                     }
                 }
             }
             else if (!this._isDragTableBar && (hitCellAbove || hitCellLeft)) {
-                tableCellEl = hitCellAbove ?? hitCellLeft;
-                barType = hitCellAbove ? 'bottom' : 'right';
+                const aboveContext = hitCellAbove
+                    ? resolveTableCellContext(hitCellAbove[BLOCK_DOM_PROPERTY] as TableBodyCell)
+                    : null;
+                const leftContext = hitCellLeft
+                    ? resolveTableCellContext(hitCellLeft[BLOCK_DOM_PROPERTY] as TableBodyCell)
+                    : null;
+                if (aboveContext && !aboveContext.row.next) {
+                    tableCellEl = hitCellAbove;
+                    barType = 'bottom';
+                }
+                else if (leftContext && !leftContext.block.next) {
+                    tableCellEl = hitCellLeft;
+                    barType = 'right';
+                }
             }
 
             if (tableCellEl && barType) {
@@ -566,10 +614,12 @@ export class TableDragBar extends BaseFloat {
     };
 
     private _render(barType: BarType) {
-        this.container!.dataset.drag = barType;
-        this.container!.dataset.tooltip = this.muya.i18n.t(
+        const container = this.container!;
+        container.dataset.drag = barType;
+        container.dataset.tooltip = this.muya.i18n.t(
             barType === 'bottom' ? 'Column Actions' : 'Row Actions',
         );
+        container.replaceChildren(createDragGripSvg(barType));
     }
 
     override hide() {
@@ -705,10 +755,18 @@ export class TableDragBar extends BaseFloat {
         if (!cellRect || !floatRect.width || !floatRect.height)
             return false;
 
-        const left = Math.min(cellRect.left, floatRect.left) - 12;
-        const right = Math.max(cellRect.right, floatRect.right) + 12;
-        const top = Math.min(cellRect.top, floatRect.top) - 8;
-        const bottom = Math.max(cellRect.bottom, floatRect.bottom) + 8;
+        if (this._barType === 'bottom') {
+            const left = Math.min(cellRect.left, floatRect.left) - 10;
+            const right = Math.max(cellRect.right, floatRect.right) + 10;
+            const top = cellRect.bottom - 2;
+            const bottom = Math.max(cellRect.bottom, floatRect.bottom) + 6;
+            return x >= left && x <= right && y >= top && y <= bottom;
+        }
+
+        const left = cellRect.right - 2;
+        const right = Math.max(cellRect.right, floatRect.right) + 10;
+        const top = Math.min(cellRect.top, floatRect.top) - 6;
+        const bottom = Math.max(cellRect.bottom, floatRect.bottom) + 6;
 
         return x >= left && x <= right && y >= top && y <= bottom;
     }

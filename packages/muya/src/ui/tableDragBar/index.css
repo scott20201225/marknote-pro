@@ -4,56 +4,58 @@
     cursor: pointer;
 }
 
+.mu-table-drag-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: var(--icon-color);
+    background: color-mix(in srgb, var(--float-bg-color, var(--editor-bg-color)) 92%, transparent);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
+    cursor: grab;
+    transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.mu-table-drag-bar:hover {
+    color: var(--theme-color);
+    border-color: color-mix(in srgb, var(--theme-color) 55%, transparent);
+    background: color-mix(in srgb, var(--float-bg-color, var(--editor-bg-color)) 96%, var(--theme-color) 4%);
+}
+
+.mu-table-drag-bar:active {
+    cursor: grabbing;
+}
+
+.mu-table-drag-bar svg {
+    display: block;
+    pointer-events: none;
+}
+
 .mu-table-drag-bar[data-drag='bottom'] {
     box-sizing: border-box;
-    width: 24px;
-    height: 10px;
+    width: 30px;
+    height: 14px;
 
-    border: 1px solid var(--editor-color-30);
-    border-radius: 5px;
+    border: 1px solid color-mix(in srgb, var(--editor-color-30) 70%, transparent);
+    border-radius: 999px;
+}
+
+.mu-table-drag-bar[data-drag='bottom'] svg {
+    width: 18px;
+    height: 10px;
 }
 
 .mu-table-drag-bar[data-drag='right'] {
     box-sizing: border-box;
+    width: 14px;
+    height: 30px;
+
+    border: 1px solid color-mix(in srgb, var(--editor-color-30) 70%, transparent);
+    border-radius: 999px;
+}
+
+.mu-table-drag-bar[data-drag='right'] svg {
     width: 10px;
-    height: 24px;
-
-    border: 1px solid var(--editor-color-30);
-    border-radius: 5px;
-}
-
-.mu-table-drag-bar::before,
-.mu-table-drag-bar::after {
-    position: absolute;
-
-    display: block;
-    width: 4px;
-    height: 4px;
-
-    background: var(--icon-color);
-    border-radius: 2px;
-
-    content: '';
-}
-
-.mu-table-drag-bar[data-drag='bottom']::before {
-    top: 3px;
-    left: 4px;
-}
-
-.mu-table-drag-bar[data-drag='bottom']::after {
-    top: 3px;
-    right: 4px;
-}
-
-.mu-table-drag-bar[data-drag='right']::before {
-    top: 4px;
-    right: 3px;
-}
-
-.mu-table-drag-bar[data-drag='right']::after {
-    right: 3px;
-    bottom: 4px;
+    height: 18px;
 }
 
 .mu-cell-transform {

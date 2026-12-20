@@ -9,13 +9,13 @@ import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
 import { resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, getColumnHighlightCells, setTableHighlight } from '../tableHighlight';
+import { resolveTableSeamAtPoint } from '../tableInsertBar';
 import icons from './config';
 
 import './index.css';
 
 const OFFSET = 10;
-const INNER_EDGE_INSET = 5;
-const SHOW_DELAY = 250;
+const SHOW_DELAY = 100;
 
 const defaultOptions = {
     placement: 'top' as const,
@@ -62,13 +62,29 @@ export class TableColumnToolbar extends BaseFloat {
             const eles = [...document.elementsFromPoint(x, y)];
             if (this._isHoveringSelf(eles))
                 return;
+            if (event.buttons !== 0) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
             if (!isPointInsideEditorViewport(this.muya.domNode, x, y, eles)) {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
+            if (eles.some(el => el instanceof Element && !!el.closest('.mu-table-insert-bar'))) {
                 this._clearShowTimer();
                 this.hide();
                 return;
             }
             if (this._isInsideHoverBridge(x, y))
                 return;
+            const seamSlot = resolveTableSeamAtPoint(this.muya, x, y, eles);
+            if (seamSlot?.axis === 'column') {
+                this._clearShowTimer();
+                this.hide();
+                return;
+            }
             const bellowEles = [...document.elementsFromPoint(x, y + OFFSET)];
 
             const hitCellInEles = eles.find(
@@ -88,8 +104,7 @@ export class TableColumnToolbar extends BaseFloat {
             if (hitCellInEles) {
                 const cellBlock = hitCellInEles[BLOCK_DOM_PROPERTY] as CellBlock;
                 const context = resolveTableCellContext(cellBlock);
-                const cellRect = hitCellInEles.getBoundingClientRect();
-                if (context && context.rowOffset === 0 && y <= cellRect.top + INNER_EDGE_INSET)
+                if (context && context.rowOffset === 0)
                     targetCellEle = hitCellInEles;
             }
             else if (hitCellBelow) {
@@ -205,25 +220,20 @@ export class TableColumnToolbar extends BaseFloat {
                 break;
             }
 
-            case 'insert left':
-                // fall through
-            case 'insert right': {
-                const offset
-                    = item.type === 'insert left' ? columnCount : columnCount + 1;
-                cursorBlock = table.insertColumn(offset);
-                break;
-            }
-
-            case 'append':
-                cursorBlock = table.insertColumn(table.columnCount);
-                break;
-
             case 'move left':
                 cursorBlock = table.moveColumn(columnCount, 'left', rowCount);
                 break;
 
             case 'move right':
                 cursorBlock = table.moveColumn(columnCount, 'right', rowCount);
+                break;
+
+            case 'move first':
+                cursorBlock = table.moveColumn(columnCount, 'first', rowCount);
+                break;
+
+            case 'move last':
+                cursorBlock = table.moveColumn(columnCount, 'last', rowCount);
                 break;
 
             default:
@@ -315,10 +325,10 @@ export class TableColumnToolbar extends BaseFloat {
         if (!cellRect || !floatRect.width || !floatRect.height)
             return false;
 
-        const left = Math.min(cellRect.left, floatRect.left) - 12;
-        const right = Math.max(cellRect.right, floatRect.right) + 12;
-        const top = Math.min(cellRect.top, floatRect.top) - 8;
-        const bottom = Math.max(cellRect.bottom, floatRect.bottom) + 8;
+        const left = Math.min(cellRect.left, floatRect.left) - 10;
+        const right = Math.max(cellRect.right, floatRect.right) + 10;
+        const top = Math.min(cellRect.top, floatRect.top) - 6;
+        const bottom = cellRect.top + 2;
 
         return x >= left && x <= right && y >= top && y <= bottom;
     }

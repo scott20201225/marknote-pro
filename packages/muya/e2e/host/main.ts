@@ -25,6 +25,7 @@ import {
     TableChessboard,
     TableColumnToolbar,
     TableDragBar,
+    TableInsertBar,
     TableRowColumMenu,
     zhCN,
     zhTW,
@@ -78,6 +79,7 @@ Muya.use(TableChessboard);
 Muya.use(TableColumnToolbar);
 Muya.use(ParagraphQuickInsertMenu);
 Muya.use(TableDragBar);
+Muya.use(TableInsertBar);
 Muya.use(TableRowColumMenu);
 Muya.use(PreviewToolBar);
 

@@ -132,7 +132,7 @@ export function isPointInsideEditorViewport(
         if (
             topElement instanceof HTMLElement
             && !container.contains(topElement)
-            && !topElement.closest('.mu-float-wrapper, .mu-front-button-wrapper, .mu-insert-bar-wrapper')
+            && !topElement.closest('.mu-float-wrapper, .mu-front-button-wrapper, .mu-insert-bar-wrapper, .mu-table-insert-bar')
         ) {
             return false;
         }

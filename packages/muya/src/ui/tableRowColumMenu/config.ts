@@ -7,6 +7,10 @@ export interface MenuItem {
         | 'current'
         | 'left'
         | 'right'
+        | 'first'
+        | 'last'
+        | 'top'
+        | 'bottom'
         | 'end'
         | 'up'
         | 'down';
@@ -46,6 +50,18 @@ export const toolList: Record<'right' | 'bottom', MenuItem[]> = {
             target: 'row',
         },
         {
+            label: 'Move Row to Top',
+            action: 'move',
+            location: 'top',
+            target: 'row',
+        },
+        {
+            label: 'Move Row to Bottom',
+            action: 'move',
+            location: 'bottom',
+            target: 'row',
+        },
+        {
             label: 'Remove Row',
             action: 'remove',
             location: 'current',
@@ -81,6 +97,18 @@ export const toolList: Record<'right' | 'bottom', MenuItem[]> = {
             label: 'Move Column Right',
             action: 'move',
             location: 'right',
+            target: 'column',
+        },
+        {
+            label: 'Move Column to First',
+            action: 'move',
+            location: 'first',
+            target: 'column',
+        },
+        {
+            label: 'Move Column to Last',
+            action: 'move',
+            location: 'last',
             target: 'column',
         },
         {

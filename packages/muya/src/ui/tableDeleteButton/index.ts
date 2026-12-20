@@ -80,7 +80,7 @@ export class TableDeleteButton extends BaseFloat {
             const isOnTableTool = elements.some(element =>
                 element instanceof HTMLElement
                 && !!element.closest(
-                    '.mu-table-row-tools-container, .mu-table-column-tools-container, .mu-table-drag-container, .mu-table-bar-tools, .mu-table-delete-button-container',
+                    '.mu-table-row-tools-container, .mu-table-column-tools-container, .mu-table-drag-container, .mu-table-bar-tools, .mu-table-delete-button-container, .mu-table-insert-bar',
                 ),
             );
             const tableCellEle = elements.find(

@@ -5,7 +5,7 @@
 }
 
 .mu-table-column-tools {
-    width: 168px;
+    width: max-content;
     height: auto;
 }
 
@@ -16,11 +16,11 @@
 }
 
 .mu-table-column-tools ul {
-    display: grid;
-    grid-template-columns: repeat(5, 24px);
-    gap: 8px 8px;
-    padding: 8px;
-    white-space: normal;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 7px;
+    white-space: nowrap;
 }
 
 .mu-table-column-tools li.item {
@@ -42,11 +42,17 @@
 }
 
 .mu-table-column-tools li.item.with-divider {
-    margin-left: 0;
+    margin-left: 7px;
 }
 
 .mu-table-column-tools li.item.with-divider::before {
-    display: none;
+    content: '';
+    position: absolute;
+    left: -4px;
+    top: 4px;
+    width: 1px;
+    height: 16px;
+    background: var(--editor-color-10);
 }
 
 .mu-table-column-tools li.item .icon-wrapper {

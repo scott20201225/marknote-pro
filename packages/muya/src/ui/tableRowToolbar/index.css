@@ -4,7 +4,7 @@
 }
 
 .mu-table-row-tools {
-    width: 72px;
+    width: 68px;
     height: auto;
 }
 
@@ -17,8 +17,13 @@
 .mu-table-row-tools ul {
     display: grid;
     grid-template-columns: repeat(2, 24px);
-    gap: 8px;
-    padding: 8px;
+    gap: 6px;
+    padding: 7px;
+}
+
+.mu-table-row-tools li.item:last-child {
+    grid-column: span 2;
+    width: 100%;
 }
 
 .mu-table-row-tools li.item {

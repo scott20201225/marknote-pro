@@ -116,6 +116,7 @@ import {
   TableColumnToolbar,
   TableDeleteButton,
   TableDragBar,
+  TableInsertBar,
   TableRowColumMenu,
   TableRowToolbar,
   wordCount as muyaWordCount,
@@ -1888,6 +1889,7 @@ onMounted(() => {
     Muya.use(FootnoteTool)
     Muya.use(TableColumnToolbar)
     Muya.use(TableDeleteButton)
+    Muya.use(TableInsertBar)
     Muya.use(TableRowToolbar)
     Muya.use(TableDragBar)
     Muya.use(TableRowColumMenu)

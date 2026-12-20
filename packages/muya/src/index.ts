@@ -29,6 +29,7 @@ export { default as TableChessboard } from './ui/tableChessboard';
 export { TableColumnToolbar } from './ui/tableColumnToolbar';
 export { TableDeleteButton } from './ui/tableDeleteButton';
 export { TableDragBar } from './ui/tableDragBar';
+export { TableInsertBar } from './ui/tableInsertBar';
 export { TableRowColumMenu } from './ui/tableRowColumMenu';
 export { TableRowToolbar } from './ui/tableRowToolbar';
 export type { IImageInfo } from './utils/image';

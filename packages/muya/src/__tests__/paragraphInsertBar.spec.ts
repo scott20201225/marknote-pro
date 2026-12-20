@@ -272,6 +272,7 @@ describe('paragraphInsertBar hover strip', () => {
         document.dispatchEvent(new MouseEvent('mousemove', { clientX: 300, clientY: 52 }));
         expect(wrapper.classList.contains('active')).toBe(true);
         const bar = wrapper.querySelector('.mu-insert-bar') as HTMLElement;
+        expect(bar.querySelector('.mu-insert-bar-left-plus svg')).not.toBeNull();
         bar.dispatchEvent(new MouseEvent('click', { bubbles: true, clientX: 300, clientY: 52 }));
         muya.flush();
         expect(muya.getState().map(b => b.name)).toEqual(['atx-heading', 'paragraph', 'table', 'paragraph']);

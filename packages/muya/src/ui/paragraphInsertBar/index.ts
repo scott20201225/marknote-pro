@@ -18,6 +18,7 @@ const BLOCKING_TOOL_SELECTOR = [
     '.mu-float-wrapper',
     '.mu-transformer',
     '.mu-table-drag-bar',
+    '.mu-table-insert-bar',
     '.mu-table-row-tools-container',
     '.mu-table-column-tools-container',
     '.mu-table-delete-button-container',
@@ -107,6 +108,24 @@ function createPushApartSvg(): SVGSVGElement {
     return svg;
 }
 
+function createPlusSvg(): SVGSVGElement {
+    const svgNS = 'http://www.w3.org/2000/svg';
+    const svg = document.createElementNS(svgNS, 'svg');
+    svg.setAttribute('viewBox', '0 0 16 16');
+    svg.setAttribute('fill', 'none');
+    svg.setAttribute('aria-hidden', 'true');
+
+    for (const d of ['M8 3.25V12.75', 'M3.25 8H12.75']) {
+        const path = document.createElementNS(svgNS, 'path');
+        path.setAttribute('d', d);
+        path.setAttribute('stroke', 'currentColor');
+        path.setAttribute('stroke-width', '1.7');
+        path.setAttribute('stroke-linecap', 'round');
+        svg.appendChild(path);
+    }
+    return svg;
+}
+
 function findOutMostBlockInElements(
     elements: Element[],
     muya: Muya,
@@ -128,6 +147,7 @@ export class ParagraphInsertBar {
     private _floatBox: HTMLDivElement = document.createElement('div');
     private _bar: HTMLDivElement = document.createElement('div');
     private _line: HTMLDivElement = document.createElement('div');
+    private _leftPlus: HTMLDivElement = document.createElement('div');
     private _badge: HTMLDivElement = document.createElement('div');
     private _slot: IInsertSlot | null = null;
     private _status = false;
@@ -138,17 +158,20 @@ export class ParagraphInsertBar {
     }
 
     init() {
-        const { _floatBox: floatBox, _bar: bar, _line: line, _badge: badge, muya } = this;
+        const { _floatBox: floatBox, _bar: bar, _line: line, _leftPlus: leftPlus, _badge: badge, muya } = this;
         floatBox.classList.add('mu-insert-bar-wrapper');
         bar.classList.add(this.name);
         bar.setAttribute('role', 'button');
         bar.setAttribute('aria-label', muya.i18n.t('Insert Paragraph Here'));
         bar.setAttribute('title', muya.i18n.t('Insert Paragraph Here'));
         line.classList.add('mu-insert-bar-line');
+        leftPlus.classList.add('mu-insert-bar-left-plus');
+        leftPlus.appendChild(createPlusSvg());
         badge.classList.add('mu-insert-bar-badge');
         badge.appendChild(createPushApartSvg());
 
         bar.appendChild(line);
+        bar.appendChild(leftPlus);
         bar.appendChild(badge);
         floatBox.appendChild(bar);
         document.body.appendChild(floatBox);

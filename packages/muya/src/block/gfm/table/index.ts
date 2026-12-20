@@ -286,9 +286,18 @@ class Table extends Parent {
         return (neighbourCell?.firstChild as TableCellContent | undefined) ?? null;
     }
 
-    moveRow(offset: number, direction: 'up' | 'down', anchorColumn = 0): Nullable<Content> {
-        const targetOffset = direction === 'up' ? offset - 1 : offset + 1;
-        if (offset < 0 || offset >= this.rowCount || targetOffset < 0 || targetOffset >= this.rowCount) {
+    moveRow(offset: number, direction: 'up' | 'down' | 'top' | 'bottom', anchorColumn = 0): Nullable<Content> {
+        let targetOffset = offset;
+        if (direction === 'up')
+            targetOffset = offset - 1;
+        else if (direction === 'down')
+            targetOffset = offset + 1;
+        else if (direction === 'top')
+            targetOffset = 0;
+        else if (direction === 'bottom')
+            targetOffset = this.rowCount - 1;
+
+        if (offset < 0 || offset >= this.rowCount || targetOffset < 0 || targetOffset >= this.rowCount || targetOffset === offset) {
             return this.cellAt(offset, anchorColumn)?.firstChild as TableCellContent | null;
         }
 
@@ -300,9 +309,18 @@ class Table extends Parent {
         return newTable.cellAt(targetOffset, anchorColumn)?.firstChild as TableCellContent | null;
     }
 
-    moveColumn(offset: number, direction: 'left' | 'right', anchorRow = 0): Nullable<Content> {
-        const targetOffset = direction === 'left' ? offset - 1 : offset + 1;
-        if (offset < 0 || offset >= this.columnCount || targetOffset < 0 || targetOffset >= this.columnCount) {
+    moveColumn(offset: number, direction: 'left' | 'right' | 'first' | 'last', anchorRow = 0): Nullable<Content> {
+        let targetOffset = offset;
+        if (direction === 'left')
+            targetOffset = offset - 1;
+        else if (direction === 'right')
+            targetOffset = offset + 1;
+        else if (direction === 'first')
+            targetOffset = 0;
+        else if (direction === 'last')
+            targetOffset = this.columnCount - 1;
+
+        if (offset < 0 || offset >= this.columnCount || targetOffset < 0 || targetOffset >= this.columnCount || targetOffset === offset) {
             return this.cellAt(anchorRow, offset)?.firstChild as TableCellContent | null;
         }
 
