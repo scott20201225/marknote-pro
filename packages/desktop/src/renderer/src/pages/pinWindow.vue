@@ -3210,7 +3210,7 @@ onUnmounted(() => {
   color: #8f959e;
   height: 36px;
   padding: 0 4px;
-  cursor: grab;
+  cursor: var(--mu-grab-cursor, grab);
   user-select: none;
   opacity: 0.85;
   transition: opacity 0.15s ease;
@@ -3221,7 +3221,7 @@ onUnmounted(() => {
 }
 
 .toolbar-drag-grip:active {
-  cursor: grabbing;
+  cursor: var(--mu-grabbing-cursor, grabbing);
 }
 
 .lark-primary-toolbar {

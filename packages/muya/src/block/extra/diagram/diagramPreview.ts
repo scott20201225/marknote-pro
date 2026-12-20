@@ -1,7 +1,7 @@
 import type { Muya } from '../../../muya';
 import type { IDiagramState, TState } from '../../../state/types';
 import { fromEvent } from 'rxjs';
-import { CLASS_NAMES, PREVIEW_DOMPURIFY_CONFIG } from '../../../config';
+import { CLASS_NAMES, GRABBING_CURSOR, PREVIEW_DOMPURIFY_CONFIG } from '../../../config';
 import { sanitize } from '../../../utils';
 import loadRenderer from '../../../utils/diagram';
 import logger from '../../../utils/logger';
@@ -737,7 +737,7 @@ class DiagramPreview extends Parent {
             initialX = x;
             initialY = y;
 
-            target.style.cursor = 'grabbing';
+            target.style.cursor = GRABBING_CURSOR;
             media.style.transition = 'none';
 
             window.addEventListener('mousemove', onMouseMove);

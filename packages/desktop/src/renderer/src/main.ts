@@ -20,6 +20,12 @@ import Main from './Main.vue'
 
 import './assets/styles/index.css'
 import './assets/styles/printService.css'
+import { isOsx } from './util'
+
+if (!isOsx) {
+  document.documentElement.style.setProperty('--mu-grab-cursor', 'move')
+  document.documentElement.style.setProperty('--mu-grabbing-cursor', 'move')
+}
 
 // -----------------------------------------------
 

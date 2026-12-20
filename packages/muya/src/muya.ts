@@ -18,6 +18,7 @@ import { ScrollPage } from './block/scrollPage';
 import { findEnclosingAdmonition, resolveBlockAnchorAtPoint, resolveBlockAnchorForInsertion } from './block/utils/anchor';
 import emptyStates from './config/emptyStates';
 import {
+    applyPlatformCursorVars,
     CLASS_NAMES,
     DATA_URL_REG,
     MUYA_DEFAULT_OPTIONS,
@@ -207,6 +208,7 @@ export class Muya {
     private _uiPlugins: Record<string, unknown> = {};
 
     constructor(element: HTMLElement, options?: Partial<IMuyaOptions>) {
+        applyPlatformCursorVars();
         this.options = Object.assign({}, MUYA_DEFAULT_OPTIONS, options ?? {});
         this.eventCenter = new EventCenter();
         this.domNode = getContainer(element, this.options);

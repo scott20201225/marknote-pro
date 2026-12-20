@@ -54,6 +54,8 @@
     --em-color: inherit;
     --list-marker-color: inherit;
     --hr-color: var(--editor-color-10);
+    --mu-grab-cursor: grab;
+    --mu-grabbing-cursor: grabbing;
 }
 
 /*

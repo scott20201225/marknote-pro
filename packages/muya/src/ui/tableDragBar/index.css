@@ -11,7 +11,7 @@
     color: var(--icon-color);
     background: color-mix(in srgb, var(--float-bg-color, var(--editor-bg-color)) 92%, transparent);
     box-shadow: 0 1px 3px rgb(0 0 0 / 10%);
-    cursor: grab;
+    cursor: var(--mu-grab-cursor, grab);
     transition: color 0.15s ease, border-color 0.15s ease, background-color 0.15s ease;
 }
 
@@ -22,7 +22,7 @@
 }
 
 .mu-table-drag-bar:active {
-    cursor: grabbing;
+    cursor: var(--mu-grabbing-cursor, grabbing);
 }
 
 .mu-table-drag-bar svg {

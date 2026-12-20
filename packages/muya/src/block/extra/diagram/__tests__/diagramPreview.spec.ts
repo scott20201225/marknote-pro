@@ -536,6 +536,31 @@ describe('diagramPreview — async sequence/flowchart, plantuml, popout theming 
             (window as any).electron = origElectron;
         }
     });
+
+    it('sets non-macOS grab/grabbing CSS cursor vars to native move cursor', async () => {
+        const origUserAgent = navigator.userAgent;
+        Object.defineProperty(window.navigator, 'userAgent', {
+            configurable: true,
+            value: 'Mozilla/5.0 (Windows NT 10.0; Win64; x64)',
+        });
+        vi.resetModules();
+        try {
+            const cfg = await import('../../../../config');
+            expect(cfg.GRAB_CURSOR).toBe('move');
+            expect(cfg.GRABBING_CURSOR).toBe('move');
+            cfg.applyPlatformCursorVars();
+            expect(document.documentElement.style.getPropertyValue('--mu-grab-cursor')).toBe('move');
+            expect(document.documentElement.style.getPropertyValue('--mu-grabbing-cursor')).toBe('move');
+        } finally {
+            Object.defineProperty(window.navigator, 'userAgent', {
+                configurable: true,
+                value: origUserAgent,
+            });
+            vi.resetModules();
+            document.documentElement.style.removeProperty('--mu-grab-cursor');
+            document.documentElement.style.removeProperty('--mu-grabbing-cursor');
+        }
+    });
 });
 
 

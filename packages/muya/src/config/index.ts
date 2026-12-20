@@ -399,6 +399,19 @@ export const isOsx
     = typeof window !== 'undefined'
         && window.navigator
         && /Mac/.test(window.navigator.userAgent);
+// Electron on Windows/Linux renders CSS `grab`/`grabbing` via software bitmaps
+// that can vanish over composited surfaces; use native hardware `move` outside macOS.
+export const GRAB_CURSOR = isOsx ? 'grab' : 'move';
+export const GRABBING_CURSOR = isOsx ? 'grabbing' : 'move';
+export function applyPlatformCursorVars(root?: HTMLElement | null): void {
+    if (typeof document === 'undefined')
+        return;
+    const target = root ?? document.documentElement;
+    if (!target?.style)
+        return;
+    target.style.setProperty('--mu-grab-cursor', GRAB_CURSOR);
+    target.style.setProperty('--mu-grabbing-cursor', GRABBING_CURSOR);
+}
 export const isWin
     = typeof window !== 'undefined'
         && window.navigator

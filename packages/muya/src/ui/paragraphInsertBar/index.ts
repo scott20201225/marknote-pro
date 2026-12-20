@@ -1,6 +1,6 @@
 import type Parent from '../../block/base/parent';
 import type { Muya } from '../../index';
-import { BLOCK_DOM_PROPERTY } from '../../config';
+import { BLOCK_DOM_PROPERTY, GRABBING_CURSOR } from '../../config';
 import { throttle } from '../../utils';
 import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
 import './index.css';
@@ -499,7 +499,7 @@ export class ParagraphInsertBar {
                 !this.muya.domNode.isConnected
                 || this.muya.domNode.style.visibility === 'hidden'
                 || isSourceOrCodeMode()
-                || document.body.style.cursor === 'grabbing'
+                || document.body.style.cursor === GRABBING_CURSOR
                 || this._hasBlockingFloatOpen()
             ) {
                 this.hide();

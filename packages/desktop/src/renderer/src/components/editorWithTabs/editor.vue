@@ -555,7 +555,7 @@ class SimpleImageViewer {
       this.isDragging = true
       this.startX = e.clientX - this.translateX
       this.startY = e.clientY - this.translateY
-      this.container.style.cursor = 'grabbing'
+      this.container.style.cursor = isOsx ? 'grabbing' : 'move'
       e.preventDefault()
     }
     this._onMousemove = (e: MouseEvent) => {
@@ -566,7 +566,7 @@ class SimpleImageViewer {
     }
     this._onMouseup = () => {
       this.isDragging = false
-      this.container.style.cursor = 'grab'
+      this.container.style.cursor = isOsx ? 'grab' : 'move'
     }
     this.container.addEventListener('wheel', this._onWheel, { passive: false })
     this.container.addEventListener('mousedown', this._onMousedown)
@@ -2428,7 +2428,7 @@ body.frosted-opaque .image-viewer {
   display: flex;
   align-items: center;
   justify-content: center;
-  cursor: grab;
+  cursor: var(--mu-grab-cursor, grab);
   overflow: hidden;
 }
 </style>

@@ -532,7 +532,7 @@ defineExpose({
   margin: 0 !important;
   z-index: 9999 !important;
   opacity: 0.8;
-  cursor: grabbing;
+  cursor: var(--mu-grabbing-cursor, grabbing);
 }
 .gu-hide {
   display: none !important;

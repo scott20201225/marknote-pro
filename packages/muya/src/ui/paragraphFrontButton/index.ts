@@ -8,7 +8,7 @@ import { autoUpdate, computePosition, flip, offset, shift } from '@floating-ui/d
 import dragIcon from '../../assets/icons/drag/2.png';
 import BulletList from '../../block/commonMark/bulletList';
 import OrderList from '../../block/commonMark/orderList';
-import { BLOCK_DOM_PROPERTY } from '../../config';
+import { BLOCK_DOM_PROPERTY, GRABBING_CURSOR } from '../../config';
 import { isMouseEvent, throttle, verticalPositionInRect } from '../../utils';
 import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
@@ -316,7 +316,7 @@ export class ParagraphFrontButton {
         this.hide();
         const { eventCenter } = this.muya;
 
-        document.body.style.cursor = 'grabbing';
+        document.body.style.cursor = GRABBING_CURSOR;
 
         this._dragEvents = [
             eventCenter.attachDOMEvent(

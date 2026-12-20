@@ -810,11 +810,11 @@ figure.mu-diagram-block .mu-diagram-preview.mu-diagram-interactive {
     position: relative;
     overflow: hidden;
     user-select: none;
-    cursor: grab;
+    cursor: var(--mu-grab-cursor, grab);
 }
 
 figure.mu-diagram-block .mu-diagram-preview.mu-diagram-interactive:active {
-    cursor: grabbing;
+    cursor: var(--mu-grabbing-cursor, grabbing);
 }
 
 figure.mu-diagram-block {
