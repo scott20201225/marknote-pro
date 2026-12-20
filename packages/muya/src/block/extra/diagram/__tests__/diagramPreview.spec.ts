@@ -389,3 +389,153 @@ describe('diagramPreview — mermaid dark theme SVG normalization', () => {
     });
 });
 
+describe('diagramPreview — async sequence/flowchart, plantuml, popout theming & 2x hi-res export', () => {
+    it('attaches popout and viewer controls after async sequence drawSVG resolves', async () => {
+        loadRendererMock.mockResolvedValue({
+            parse: vi.fn(() => ({
+                drawSVG: (target: HTMLElement) => {
+                    setTimeout(() => {
+                        target.innerHTML = `<svg class="sequence hand" width="320" height="220">
+                            <defs><marker id="markerArrowBlock"><path d="M 0 0 L 5 2.5 L 0 5 z"/></marker></defs>
+                            <rect fill="#fff" stroke="#000000" x="0" y="0" width="80" height="30"/>
+                            <text x="10" y="20">Alice</text>
+                        </svg>`;
+                    }, 10);
+                },
+            })),
+        });
+
+        const { preview } = makePreview('Alice->Bob: Hi', 'sequence');
+        await preview.update('Alice->Bob: Hi');
+        await new Promise((resolve) => setTimeout(resolve, 30));
+
+        expect(preview.domNode!.querySelector('svg.sequence')).not.toBeNull();
+        expect(preview.domNode!.querySelector('.mermaid-popout-btn')).not.toBeNull();
+        expect(preview.domNode!.querySelector('.mermaid-viewer-control-panel')).not.toBeNull();
+    });
+
+    it('attaches popout and viewer controls for plantuml img diagrams', async () => {
+        loadRendererMock.mockResolvedValue({
+            parse: vi.fn(() => ({
+                insertImgElement: (target: HTMLElement) => {
+                    target.innerHTML = '<img src="https://example.com/plantuml/svg/abc" />';
+                },
+            })),
+        });
+
+        const { preview } = makePreview('Alice -> Bob: Hi', 'plantuml');
+        await preview.update('Alice -> Bob: Hi');
+
+        expect(preview.domNode!.querySelector('.mermaid-popout-btn')).not.toBeNull();
+        expect(preview.domNode!.querySelector('.mermaid-viewer-control-panel')).not.toBeNull();
+    });
+
+    it('bakes editor theme colors and 2x higher SVG/canvas resolution on flowchart popout', async () => {
+        loadRendererMock.mockResolvedValue({
+            parse: vi.fn(() => ({
+                drawSVG: (target: HTMLElement) => {
+                    target.innerHTML = `<svg width="400" height="240">
+                        <defs><marker id="raphael-marker"><use fill="black"/></marker></defs>
+                        <rect fill="#ffffff" stroke="#000000" width="120" height="40"/>
+                        <path fill="none" stroke="#000000" d="M 0 0 L 10 10"/>
+                        <text fill="#000000">yes</text>
+                    </svg>`;
+                },
+            })),
+        });
+
+        const invokeMock = vi.fn().mockResolvedValue(true);
+        const origElectron = (window as any).electron;
+        const origDpr = window.devicePixelRatio;
+        const origImage = globalThis.Image;
+        const createdCanvasWidths: number[] = [];
+        const origCreateElement = document.createElement.bind(document);
+
+        (window as any).electron = { ipcRenderer: { invoke: invokeMock } };
+        Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: 2 });
+
+        let capturedSrc = '';
+        globalThis.Image = class FakeImage {
+            crossOrigin = '';
+            onload: (() => void) | null = null;
+            onerror: ((e: unknown) => void) | null = null;
+            set src(val: string) {
+                capturedSrc = val;
+                this.onload?.();
+            }
+        } as unknown as typeof Image;
+
+        const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation(((tagName: string) => {
+            const el = origCreateElement(tagName);
+            if (tagName.toLowerCase() === 'canvas') {
+                const canvasEl = el as HTMLCanvasElement;
+                Object.defineProperty(canvasEl, 'width', {
+                    configurable: true,
+                    get: () => createdCanvasWidths[createdCanvasWidths.length - 1] ?? 0,
+                    set: (v: number) => createdCanvasWidths.push(v),
+                });
+                canvasEl.getContext = (() => ({
+                    fillStyle: '',
+                    imageSmoothingEnabled: false,
+                    imageSmoothingQuality: 'low',
+                    fillRect: vi.fn(),
+                    drawImage: vi.fn(),
+                })) as unknown as HTMLCanvasElement['getContext'];
+                canvasEl.toDataURL = () => 'data:image/png;base64,FAKE_HI_RES_PNG';
+            }
+            return el;
+        }) as typeof document.createElement);
+
+        try {
+            const { preview } = makePreview('st=>start: Start', 'flowchart');
+            preview.domNode!.style.setProperty('--editor-bg-color', '#282828');
+            preview.domNode!.style.setProperty('--editor-color', '#d3d3d3');
+            await preview.update('st=>start: Start');
+
+            const svgEl = preview.domNode!.querySelector('svg')!;
+            vi.spyOn(svgEl, 'getBoundingClientRect').mockReturnValue({
+                width: 400,
+                height: 240,
+                top: 0,
+                left: 0,
+                right: 400,
+                bottom: 240,
+                x: 0,
+                y: 0,
+                toJSON: () => {},
+            });
+
+            const popoutBtn = preview.domNode!.querySelector('.mermaid-popout-btn') as HTMLButtonElement;
+            popoutBtn.click();
+            await Promise.resolve();
+
+            // SVG exported at 4x (2 * existing 2x DPR = 2x sharper) -> 400 * 4 = 1600
+            expect(capturedSrc.startsWith('data:image/svg+xml;base64,')).toBe(true);
+            const decodedSvg = decodeURIComponent(escape(atob(capturedSrc.replace('data:image/svg+xml;base64,', ''))));
+            expect(decodedSvg).toContain('width="1600"');
+            expect(decodedSvg).toContain('height="960"');
+            expect(decodedSvg).toContain('viewBox="0 0 400 240"');
+            expect(decodedSvg).toContain('fill="#282828"');
+            expect(decodedSvg).toContain('stroke="#d3d3d3"');
+            expect(decodedSvg).toContain('fill="#d3d3d3"');
+
+            expect(createdCanvasWidths).toContain(1600);
+            expect(invokeMock).toHaveBeenCalledWith('mt::pin-create', expect.objectContaining({
+                type: 'image',
+                content: 'data:image/png;base64,FAKE_HI_RES_PNG',
+                width: 400,
+                height: 240,
+                logicalWidth: 400,
+                logicalHeight: 240,
+                title: '流程图',
+            }));
+        } finally {
+            createElementSpy.mockRestore();
+            globalThis.Image = origImage;
+            Object.defineProperty(window, 'devicePixelRatio', { configurable: true, value: origDpr });
+            (window as any).electron = origElectron;
+        }
+    });
+});
+
+

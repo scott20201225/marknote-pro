@@ -47,6 +47,20 @@ function ensureViewBox(target: HTMLElement): void {
     setTimeout(() => observer.disconnect(), 5000);
 }
 
+const WHITE_COLOR_VALUES = new Set([
+    '#fff',
+    '#ffffff',
+    'white',
+    'rgb(255, 255, 255)',
+]);
+
+const BLACK_COLOR_VALUES = new Set([
+    '#000',
+    '#000000',
+    'black',
+    'rgb(0, 0, 0)',
+]);
+
 const DARK_MARKER_VALUES = new Set([
     '#444',
     '#444444',
@@ -55,8 +69,150 @@ const DARK_MARKER_VALUES = new Set([
     '#000',
     '#000000',
     'black',
+    'rgb(0, 0, 0)',
 ]);
 const DARK_FALLBACK_STROKE = '#d3d3d3';
+
+function isTransparentColor(value: string): boolean {
+    const normalized = value.trim().toLowerCase();
+    return !normalized || normalized === 'transparent' || normalized === 'rgba(0, 0, 0, 0)';
+}
+
+function readCssProperty(el: HTMLElement | null, names: string[]): string {
+    let node: HTMLElement | null = el;
+    while (node) {
+        for (const name of names) {
+            const inlineVal = node.style?.getPropertyValue(name)?.trim();
+            if (inlineVal && !isTransparentColor(inlineVal))
+                return inlineVal;
+        }
+        if (typeof getComputedStyle === 'function') {
+            const style = getComputedStyle(node);
+            for (const name of names) {
+                const computedVal = style.getPropertyValue(name).trim();
+                if (computedVal && !isTransparentColor(computedVal))
+                    return computedVal;
+            }
+        }
+        node = node.parentElement;
+    }
+    if (document.documentElement) {
+        const doc = document.documentElement;
+        for (const name of names) {
+            const inlineVal = doc.style?.getPropertyValue(name)?.trim();
+            if (inlineVal && !isTransparentColor(inlineVal))
+                return inlineVal;
+        }
+        if (typeof getComputedStyle === 'function') {
+            const docStyle = getComputedStyle(doc);
+            for (const name of names) {
+                const computedVal = docStyle.getPropertyValue(name).trim();
+                if (computedVal && !isTransparentColor(computedVal))
+                    return computedVal;
+            }
+        }
+    }
+    return '';
+}
+
+function resolveDiagramThemeColors(target: HTMLElement): { editorBg: string; editorColor: string } {
+    let editorBg = readCssProperty(target, ['--editor-bg-color', '--editorBgColor']);
+    if (isTransparentColor(editorBg) && typeof getComputedStyle === 'function') {
+        let node: HTMLElement | null = target;
+        while (node) {
+            const bg = getComputedStyle(node).backgroundColor;
+            if (!isTransparentColor(bg)) {
+                editorBg = bg;
+                break;
+            }
+            node = node.parentElement;
+        }
+    }
+    if (isTransparentColor(editorBg) && typeof getComputedStyle === 'function' && document.documentElement) {
+        const docBg = getComputedStyle(document.documentElement).backgroundColor || '';
+        if (!isTransparentColor(docBg))
+            editorBg = docBg;
+    }
+    if (isTransparentColor(editorBg))
+        editorBg = '#ffffff';
+
+    let editorColor = readCssProperty(target, ['--editor-color', '--editorColor']);
+    if (isTransparentColor(editorColor) && typeof getComputedStyle === 'function') {
+        const fg = getComputedStyle(target).color || document.documentElement && getComputedStyle(document.documentElement).color || '';
+        if (!isTransparentColor(fg))
+            editorColor = fg;
+    }
+    if (isTransparentColor(editorColor))
+        editorColor = '#24292e';
+
+    return { editorBg, editorColor };
+}
+
+function applyPopoutThemeToSvg(
+    clone: SVGSVGElement,
+    type: string,
+    editorBg: string,
+    editorColor: string,
+): void {
+    const isSequence = type === 'sequence' || clone.classList.contains('sequence');
+    clone.style.color = editorColor;
+    clone.style.backgroundColor = editorBg;
+
+    // Inline resolved theme colors so standalone data:image/svg+xml serialization
+    // preserves the editor skin even without external blockSyntax.css variables.
+    clone.querySelectorAll('rect, path').forEach((el) => {
+        const fill = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+        if (WHITE_COLOR_VALUES.has(fill))
+            el.setAttribute('fill', editorBg);
+        if (el.tagName.toLowerCase() === 'path' && BLACK_COLOR_VALUES.has(fill))
+            el.setAttribute('fill', editorColor);
+    });
+
+    clone.querySelectorAll('text, tspan, use').forEach((el) => {
+        const fill = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+        if (BLACK_COLOR_VALUES.has(fill) || (isSequence && !fill))
+            el.setAttribute('fill', editorColor);
+    });
+
+    clone.querySelectorAll('rect, path, line, polyline, polygon, circle, ellipse').forEach((el) => {
+        const stroke = (el.getAttribute('stroke') ?? '').trim().toLowerCase();
+        if (BLACK_COLOR_VALUES.has(stroke))
+            el.setAttribute('stroke', editorColor);
+    });
+
+    clone.querySelectorAll('marker path, marker polygon').forEach((el) => {
+        const fill = (el.getAttribute('fill') ?? '').trim().toLowerCase();
+        if (fill !== 'none' && ((!fill && isSequence) || BLACK_COLOR_VALUES.has(fill)))
+            el.setAttribute('fill', editorColor);
+    });
+
+    const themeStyle = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    themeStyle.setAttribute('data-muya-popout-theme', 'true');
+    themeStyle.textContent = [
+        `:root, svg { --editor-bg-color: ${editorBg}; --editor-color: ${editorColor}; color: ${editorColor}; }`,
+        `svg rect[fill='#ffffff'], svg path[fill='#ffffff'], svg rect[fill='#fff'], svg path[fill='#fff'], svg rect[fill='white'], svg path[fill='white'] { fill: ${editorBg}; }`,
+        `svg text[fill='#000000'], svg text[fill='black'], svg path[fill='#000000'], svg path[fill='black'], svg use[fill='black'], svg use[fill='#000000'] { fill: ${editorColor}; }`,
+        `svg rect[stroke='#000000'], svg rect[stroke='black'], svg path[stroke='#000000'], svg path[stroke='black'], svg line[stroke='#000000'], svg line[stroke='black'] { stroke: ${editorColor}; }`,
+        `svg.sequence text, svg.sequence marker path, svg.sequence marker polygon { fill: ${editorColor}; }`,
+        `svg.sequence rect[fill='#fff'], svg.sequence path[fill='#fff'] { fill: ${editorBg}; }`,
+    ].join('\n');
+    clone.insertBefore(themeStyle, clone.firstChild);
+}
+
+function getDiagramPinTitle(type: string): string {
+    switch (type) {
+        case 'sequence':
+            return '时序图';
+        case 'flowchart':
+            return '流程图';
+        case 'plantuml':
+            return 'PlantUML 图表';
+        case 'vega-lite':
+            return 'Vega-Lite 图表';
+        default:
+            return 'Mermaid 图表';
+    }
+}
 
 const escapeSvgSelectorId = (id: string): string => {
     if (typeof CSS !== 'undefined' && typeof CSS.escape === 'function')
@@ -131,6 +287,7 @@ interface IRenderOptions {
     mermaidTheme: string;
     plantumlServer: string;
     sequenceTheme: 'hand' | 'simple';
+    isStale?: () => boolean;
 }
 
 async function renderDiagram({
@@ -141,8 +298,11 @@ async function renderDiagram({
     mermaidTheme,
     plantumlServer,
     sequenceTheme,
+    isStale,
 }: IRenderOptions) {
     const render = await loadRenderer(type);
+    if (isStale?.())
+        return;
     const options = {};
     if (type === 'vega-lite') {
         Object.assign(options, {
@@ -198,6 +358,7 @@ class DiagramPreview extends Parent {
     private _type: string;
     private _viewerCleanup?: () => void;
     private _justDragged: boolean = false;
+    private _renderToken: number = 0;
     static override blockName = 'diagram-preview';
 
     static create(muya: Muya, state: IDiagramState) {
@@ -281,12 +442,34 @@ class DiagramPreview extends Parent {
         if (!target)
             return;
 
-        const svg = target.querySelector('svg');
-        if (!svg)
+        const media = target.querySelector('svg, img') as (SVGSVGElement | HTMLImageElement | null);
+        if (!media) {
+            if (this._type === 'flowchart' || this._type === 'sequence') {
+                const token = this._renderToken;
+                const observer = new MutationObserver(() => {
+                    if (token !== this._renderToken) {
+                        observer.disconnect();
+                        clearTimeout(timeoutId);
+                        return;
+                    }
+                    if (target.querySelector('svg, img')) {
+                        observer.disconnect();
+                        clearTimeout(timeoutId);
+                        this._attachDiagramViewer();
+                    }
+                });
+                const timeoutId = setTimeout(() => observer.disconnect(), 5000);
+                observer.observe(target, { childList: true, subtree: true });
+                this._viewerCleanup = () => {
+                    observer.disconnect();
+                    clearTimeout(timeoutId);
+                };
+            }
             return;
+        }
 
         target.classList.add('mu-diagram-interactive');
-        svg.classList.add('mu-diagram-svg');
+        media.classList.add('mu-diagram-svg');
 
         let scale = 1;
         let x = 0;
@@ -294,8 +477,8 @@ class DiagramPreview extends Parent {
         let isExpanded = false;
 
         const applyTransform = (smooth = false) => {
-            svg.style.transition = smooth ? 'transform 0.15s ease-out' : 'none';
-            svg.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
+            media.style.transition = smooth ? 'transform 0.15s ease-out' : 'none';
+            media.style.transform = `translate(${x}px, ${y}px) scale(${scale})`;
         };
 
         const zoom = (delta: number) => {
@@ -355,8 +538,8 @@ class DiagramPreview extends Parent {
             fitBtn.classList.toggle('active', isExpanded);
             if (isExpanded) {
                 const containerWidth = target.clientWidth || 600;
-                const svgRect = svg.getBoundingClientRect();
-                const currentWidth = svgRect.width / scale;
+                const mediaRect = media.getBoundingClientRect();
+                const currentWidth = mediaRect.width / scale;
                 if (currentWidth > 0) {
                     scale = Math.min(Math.max(0.5, (containerWidth - 32) / currentWidth), 3);
                 } else {
@@ -375,81 +558,94 @@ class DiagramPreview extends Parent {
 
         const popoutBtn = createBtn('mermaid-popout-btn', DIAGRAM_ICONS.popout, async () => {
             try {
-                const svgRect = svg.getBoundingClientRect();
-                const width = Math.max(300, Math.round(svgRect.width)) || 800;
-                const height = Math.max(200, Math.round(svgRect.height)) || 600;
+                const pinTitle = getDiagramPinTitle(this._type);
+                const invokePin = (content: string, w: number, h: number) => {
+                    if ((window as any).electron?.ipcRenderer?.invoke) {
+                        (window as any).electron.ipcRenderer.invoke('mt::pin-create', {
+                            type: 'image',
+                            content,
+                            width: w,
+                            height: h,
+                            logicalWidth: w,
+                            logicalHeight: h,
+                            title: pinTitle,
+                        });
+                    }
+                };
+                const { editorBg, editorColor } = resolveDiagramThemeColors(target);
+                const mediaRect = media.getBoundingClientRect();
+                const logicalWidth = Math.max(300, Math.round(mediaRect.width / scale)) || 800;
+                const logicalHeight = Math.max(200, Math.round(mediaRect.height / scale)) || 600;
+                const MAX_EXPORT_DIM = 8192;
+                const baseScale = Math.max(2, window.devicePixelRatio || 2) * 2;
+                const maxFitScale = Math.min(
+                    MAX_EXPORT_DIM / Math.max(1, logicalWidth),
+                    MAX_EXPORT_DIM / Math.max(1, logicalHeight),
+                );
+                const exportScale = Math.max(1, Math.min(baseScale, maxFitScale));
+                const exportWidth = Math.round(logicalWidth * exportScale);
+                const exportHeight = Math.round(logicalHeight * exportScale);
 
-                const clone = svg.cloneNode(true) as SVGSVGElement;
-                clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
-                clone.setAttribute('width', `${width}`);
-                clone.setAttribute('height', `${height}`);
-                clone.style.transform = '';
-                clone.style.transition = '';
+                const isSvg = media.tagName.toLowerCase() === 'svg';
+                let sourceUrl = '';
+                if (isSvg) {
+                    const svgEl = media as SVGSVGElement;
+                    const clone = svgEl.cloneNode(true) as SVGSVGElement;
+                    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+                    clone.style.transform = '';
+                    clone.style.transition = '';
 
-                if (!clone.getAttribute('viewBox') && svgRect.width > 0 && svgRect.height > 0) {
-                    clone.setAttribute('viewBox', `0 0 ${width} ${height}`);
+                    if (!clone.getAttribute('viewBox') && mediaRect.width > 0 && mediaRect.height > 0) {
+                        clone.setAttribute('viewBox', `0 0 ${logicalWidth} ${logicalHeight}`);
+                    }
+                    clone.setAttribute('width', `${exportWidth}`);
+                    clone.setAttribute('height', `${exportHeight}`);
+
+                    applyPopoutThemeToSvg(clone, this._type, editorBg, editorColor);
+
+                    const svgString = new XMLSerializer().serializeToString(clone);
+                    let base64Data = '';
+                    try {
+                        base64Data = btoa(unescape(encodeURIComponent(svgString)));
+                    } catch {
+                        base64Data = btoa(svgString);
+                    }
+                    sourceUrl = `data:image/svg+xml;base64,${base64Data}`;
+                } else {
+                    sourceUrl = (media as HTMLImageElement).currentSrc || (media as HTMLImageElement).src || '';
+                    if (!sourceUrl)
+                        return;
                 }
-
-                const svgString = new XMLSerializer().serializeToString(clone);
-                let base64Data = '';
-                try {
-                    base64Data = btoa(unescape(encodeURIComponent(svgString)));
-                } catch {
-                    base64Data = btoa(svgString);
-                }
-                const svgDataUrl = `data:image/svg+xml;base64,${base64Data}`;
 
                 const img = new Image();
                 img.crossOrigin = 'anonymous';
                 img.onload = () => {
                     try {
-                        const scale = window.devicePixelRatio || 2;
                         const canvas = document.createElement('canvas');
-                        canvas.width = width * scale;
-                        canvas.height = height * scale;
+                        canvas.width = exportWidth;
+                        canvas.height = exportHeight;
                         const ctx = canvas.getContext('2d');
                         if (ctx) {
-                            ctx.scale(scale, scale);
-                            ctx.drawImage(img, 0, 0, width, height);
+                            ctx.imageSmoothingEnabled = true;
+                            ctx.imageSmoothingQuality = 'high';
+                            ctx.fillStyle = editorBg;
+                            ctx.fillRect(0, 0, exportWidth, exportHeight);
+                            ctx.drawImage(img, 0, 0, exportWidth, exportHeight);
                             const pngDataUrl = canvas.toDataURL('image/png');
-                            if ((window as any).electron?.ipcRenderer?.invoke) {
-                                (window as any).electron.ipcRenderer.invoke('mt::pin-create', {
-                                    type: 'image',
-                                    content: pngDataUrl,
-                                    width,
-                                    height,
-                                    title: 'Mermaid 图表'
-                                });
-                                return;
-                            }
+                            invokePin(pngDataUrl, logicalWidth, logicalHeight);
+                            return;
                         }
                     } catch (err) {
-                        console.warn('[Mermaid Popout] Canvas rasterization failed, using svg fallback:', err);
+                        console.warn('[Mermaid Popout] Canvas rasterization failed, using source fallback:', err);
                     }
 
-                    if ((window as any).electron?.ipcRenderer?.invoke) {
-                        (window as any).electron.ipcRenderer.invoke('mt::pin-create', {
-                            type: 'image',
-                            content: svgDataUrl,
-                            width,
-                            height,
-                            title: 'Mermaid 图表'
-                        });
-                    }
+                    invokePin(sourceUrl, logicalWidth, logicalHeight);
                 };
                 img.onerror = (err) => {
-                    console.warn('[Mermaid Popout] Image rasterization failed, using svg fallback:', err);
-                    if ((window as any).electron?.ipcRenderer?.invoke) {
-                        (window as any).electron.ipcRenderer.invoke('mt::pin-create', {
-                            type: 'image',
-                            content: svgDataUrl,
-                            width,
-                            height,
-                            title: 'Mermaid 图表'
-                        });
-                    }
+                    console.warn('[Mermaid Popout] Image rasterization failed, using source fallback:', err);
+                    invokePin(sourceUrl, logicalWidth, logicalHeight);
                 };
-                img.src = svgDataUrl;
+                img.src = sourceUrl;
             } catch (err) {
                 console.error('[Mermaid Popout] Failed to pop out diagram:', err);
             }
@@ -542,7 +738,7 @@ class DiagramPreview extends Parent {
             initialY = y;
 
             target.style.cursor = 'grabbing';
-            svg.style.transition = 'none';
+            media.style.transition = 'none';
 
             window.addEventListener('mousemove', onMouseMove);
             window.addEventListener('mouseup', onMouseUp);
@@ -566,7 +762,7 @@ class DiagramPreview extends Parent {
                 return;
             isDragging = false;
             target.style.cursor = '';
-            svg.style.transition = 'transform 0.15s ease-out';
+            media.style.transition = 'transform 0.15s ease-out';
             window.removeEventListener('mousemove', onMouseMove);
             window.removeEventListener('mouseup', onMouseUp);
 
@@ -610,6 +806,7 @@ class DiagramPreview extends Parent {
             this._code = code;
 
         if (code) {
+            const token = ++this._renderToken;
             this._cleanupViewer();
             this.domNode!.innerHTML = i18n.t('Loading...');
             const { mermaidTheme, vegaTheme, plantumlServer, sequenceTheme } = this.muya.options;
@@ -624,10 +821,15 @@ class DiagramPreview extends Parent {
                     vegaTheme,
                     plantumlServer,
                     sequenceTheme,
+                    isStale: () => token !== this._renderToken,
                 });
+                if (token !== this._renderToken)
+                    return;
                 this._attachDiagramViewer();
             }
             catch (error) {
+                if (token !== this._renderToken)
+                    return;
                 this._cleanupViewer();
                 const detail
                     = error instanceof Error ? error.message : String(error);
@@ -642,6 +844,7 @@ class DiagramPreview extends Parent {
             }
         }
         else {
+            ++this._renderToken;
             this._cleanupViewer();
             this.domNode!.innerHTML = `<div class="${CLASS_NAMES.MU_EMPTY}">&lt; ${i18n.t(
                 'Empty Diagram',

@@ -581,7 +581,7 @@ export interface IpcSendChannels {
   ]
   'mt::pin-window-set-always-on-top': [flag: boolean, pinId?: string]
   'mt::pin-window-fit-size': [
-    payload: { pinId?: string; naturalWidth: number; naturalHeight: number; zoom?: number }
+    payload: { pinId?: string; naturalWidth: number; naturalHeight: number; zoom?: number; isLogicalSize?: boolean }
   ]
   'mt::drawio-autosave-changed': [enabled: boolean]
   'mt::window::drop': [payload: unknown]

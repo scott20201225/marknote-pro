@@ -42,6 +42,8 @@ export interface PinWindowPayload {
   content: string // image dataUrl or text string
   width?: number
   height?: number
+  logicalWidth?: number
+  logicalHeight?: number
   x?: number
   y?: number
   title?: string

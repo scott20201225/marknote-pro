@@ -1873,6 +1873,7 @@ static NSArray<NSColor *> *getPaletteColors(void) {
 @property (nonatomic, strong) NSTextField *zoomLabel;
 @property (nonatomic, strong) HoverButton *pinCopyBtn;
 @property (nonatomic, strong) NSTrackingArea *trackingArea;
+@property (nonatomic, strong) NSTimer *hoverWatchdogTimer;
 
 // 8-Direction Resizing & Dragging
 @property (nonatomic, assign) HandleHitType activeDragHandle;
@@ -1912,6 +1913,9 @@ static NSArray<NSColor *> *getPaletteColors(void) {
 - (void)renderPinWatermarkInRect:(NSRect)bounds;
 - (void)renderPinTagNotchForEditor:(AnnotationInlineEditorView *)editor;
 - (void)updateZoomAfterResize;
+- (BOOL)isCursorInsideWindowBounds;
+- (void)showHoverToolbar;
+- (void)hideHoverToolbarAnimated:(BOOL)animated;
 @end
 
 static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
@@ -1944,6 +1948,13 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
         return;
     }
     [super keyDown:event];
+}
+
+- (void)resignKeyWindow {
+    [super resignKeyWindow];
+    if (self.pinView && ![self.pinView isCursorInsideWindowBounds]) {
+        [self.pinView hideHoverToolbarAnimated:YES];
+    }
 }
 
 - (void)magnifyWithEvent:(NSEvent *)event {
@@ -2712,11 +2723,80 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     [self addTrackingArea:_trackingArea];
 }
 
-- (void)mouseEntered:(NSEvent *)event {
+- (void)dealloc {
+    [_hoverWatchdogTimer invalidate];
+    _hoverWatchdogTimer = nil;
+}
+
+- (BOOL)isCursorInsideWindowBounds {
+    if (!self.window || !self.window.isVisible) {
+        return NO;
+    }
+    NSPoint screenPt = [NSEvent mouseLocation];
+    NSPoint winPt = [self.window convertPointFromScreen:screenPt];
+    NSPoint viewPt = [self convertPoint:winPt fromView:nil];
+    return NSPointInRect(viewPt, self.bounds);
+}
+
+- (void)startHoverWatchdog {
+    if (_hoverWatchdogTimer) {
+        return;
+    }
+    __weak PinContentView *weakSelf = self;
+    _hoverWatchdogTimer = [NSTimer scheduledTimerWithTimeInterval:0.12
+                                                          repeats:YES
+                                                            block:^(NSTimer *timer) {
+        PinContentView *strongSelf = weakSelf;
+        if (!strongSelf || !strongSelf.window || !strongSelf.window.isVisible) {
+            [timer invalidate];
+            if (strongSelf) {
+                strongSelf.hoverWatchdogTimer = nil;
+            }
+            return;
+        }
+        if (strongSelf.isEditing) {
+            return;
+        }
+        if (strongSelf.activeDragHandle != HitNone) {
+            return;
+        }
+        if (![strongSelf isCursorInsideWindowBounds]) {
+            [strongSelf hideHoverToolbarAnimated:YES];
+            [[NSCursor arrowCursor] set];
+        }
+    }];
+}
+
+- (void)stopHoverWatchdog {
+    [_hoverWatchdogTimer invalidate];
+    _hoverWatchdogTimer = nil;
+}
+
+- (void)showHoverToolbar {
+    [self startHoverWatchdog];
     [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
         ctx.duration = 0.12;
         self->_toolbarView.animator.alphaValue = 1.0;
     }];
+}
+
+- (void)hideHoverToolbarAnimated:(BOOL)animated {
+    if (_isEditing) {
+        return;
+    }
+    [self stopHoverWatchdog];
+    if (animated) {
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
+            ctx.duration = 0.18;
+            self->_toolbarView.animator.alphaValue = 0.0;
+        }];
+    } else {
+        _toolbarView.alphaValue = 0.0;
+    }
+}
+
+- (void)mouseEntered:(NSEvent *)event {
+    [self showHoverToolbar];
     [self.window makeKeyWindow];
     [self.window makeFirstResponder:self];
     NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
@@ -2768,20 +2848,23 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 }
 
 - (void)mouseMoved:(NSEvent *)event {
+    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
+    if (!NSPointInRect(loc, self.bounds)) {
+        [self hideHoverToolbarAnimated:YES];
+        [[NSCursor arrowCursor] set];
+        return;
+    }
+    [self startHoverWatchdog];
     if (_toolbarView.alphaValue < 0.99) {
         _toolbarView.alphaValue = 1.0;
     }
 
-    NSPoint loc = [self convertPoint:event.locationInWindow fromView:nil];
     [self updateCursorForPoint:loc];
 }
 
 - (void)mouseExited:(NSEvent *)event {
-    if (!_isEditing) {
-        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *ctx) {
-            ctx.duration = 0.2;
-            self->_toolbarView.animator.alphaValue = 0.0;
-        }];
+    if (![self isCursorInsideWindowBounds]) {
+        [self hideHoverToolbarAnimated:YES];
     }
     [[NSCursor arrowCursor] set];
 }
@@ -3002,6 +3085,10 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
         [self setNeedsDisplay:YES];
     }
     _activeDragHandle = HitNone;
+    if (![self isCursorInsideWindowBounds]) {
+        [self hideHoverToolbarAnimated:YES];
+        [[NSCursor arrowCursor] set];
+    }
 }
 
 - (void)scrollWheel:(NSEvent *)event {
@@ -3239,7 +3326,9 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     [self commitPinInlineEditor];
 
     if (_pinAnnotations.count > 0 || _pinIsWatermarkActive) {
-        NSSize imgSize = _originalImageSize;
+        NSSize imgSize = (_image && _image.size.width > 0 && _image.size.height > 0)
+            ? _image.size
+            : _originalImageSize;
         if (imgSize.width <= 0 || imgSize.height <= 0) {
             imgSize = self.bounds.size;
         }
@@ -3269,7 +3358,9 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 
         [composite unlockFocus];
         _image = composite;
-        _originalImageSize = composite.size;
+        if (_originalImageSize.width <= 0 || _originalImageSize.height <= 0) {
+            _originalImageSize = composite.size;
+        }
 
         if (_imagePath && [[NSFileManager defaultManager] fileExistsAtPath:_imagePath]) {
             NSBitmapImageRep *rep = [NSBitmapImageRep imageRepWithData:[composite TIFFRepresentation]];
@@ -3290,10 +3381,14 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     _isEditing = NO;
     _pinActiveTool = ToolNone;
     [self hideEditToolbar];
+    if (![self isCursorInsideWindowBounds]) {
+        [self hideHoverToolbarAnimated:YES];
+    }
     [self setNeedsDisplay:YES];
 }
 
 - (void)closePinAction {
+    [self stopHoverWatchdog];
     [self hideEditToolbar];
     PinPanel *panel = gPanels[_pinId];
     if (panel) {
@@ -4017,8 +4112,13 @@ static void createPin(NSDictionary *dict) {
         if (!image) return;
 
         NSSize imgSize = image.size;
-        CGFloat w = [dict[@"width"] doubleValue] ?: imgSize.width;
-        CGFloat h = [dict[@"height"] doubleValue] ?: imgSize.height;
+        CGFloat logicalW = [dict[@"logicalWidth"] doubleValue];
+        CGFloat logicalH = [dict[@"logicalHeight"] doubleValue];
+        NSSize baseOriginalSize = (logicalW > 0 && logicalH > 0)
+            ? NSMakeSize(logicalW, logicalH)
+            : imgSize;
+        CGFloat w = [dict[@"width"] doubleValue] ?: baseOriginalSize.width;
+        CGFloat h = [dict[@"height"] doubleValue] ?: baseOriginalSize.height;
 
         NSScreen *screen = [NSScreen mainScreen];
         NSPoint mousePoint = [NSEvent mouseLocation];
@@ -4075,7 +4175,9 @@ static void createPin(NSDictionary *dict) {
                                                                image:image
                                                                 path:imagePath
                                                                pinId:pinId];
-        panel.aspectRatio = NSMakeSize(imgSize.width, imgSize.height);
+        view.originalImageSize = baseOriginalSize;
+        [view updateZoomAfterResize];
+        panel.aspectRatio = baseOriginalSize;
         panel.pinView = view;
         panel.contentView = view;
 
@@ -6582,6 +6684,7 @@ typedef NS_ENUM(NSInteger, ClipboardCategory) {
 @property (nonatomic, assign) BOOL isRowSelected;
 @property (nonatomic, assign) BOOL isTextItem;
 @property (nonatomic, strong) NSTrackingArea *trackingArea;
+@property (nonatomic, strong) NSTimer *hoverWatchdogTimer;
 - (void)updateActionsVisibility;
 - (void)updateThumbTintColor;
 @end

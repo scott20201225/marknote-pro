@@ -116,6 +116,8 @@ export class PinWindowManager {
         y: posY,
         width,
         height,
+        logicalWidth: payload.logicalWidth,
+        logicalHeight: payload.logicalHeight,
         markdownMeta: payload.markdownMeta
       })
       if (ok) {
@@ -407,7 +409,8 @@ export class PinWindowManager {
     naturalWidth?: number,
     naturalHeight?: number,
     zoom: number = 1.0,
-    sourceWindow?: BrowserWindow
+    sourceWindow?: BrowserWindow,
+    isLogicalSize: boolean = false
   ): void {
     const win = (pinId ? this._windows.get(pinId) : sourceWindow) || sourceWindow
     if (!win || win.isDestroyed() || !naturalWidth || !naturalHeight) return
@@ -419,7 +422,7 @@ export class PinWindowManager {
 
     const aspectRatio = naturalWidth / naturalHeight
 
-    const baseW = naturalWidth / scaleFactor
+    const baseW = isLogicalSize ? naturalWidth : naturalWidth / scaleFactor
     let targetW = Math.round(baseW * zoom)
     // Keep minimum 20px and maximum 10000px
     targetW = Math.max(Math.min(targetW, 10000), 20)

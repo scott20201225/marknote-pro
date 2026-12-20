@@ -826,7 +826,8 @@ figure.mu-diagram-block.has-docked-outside {
     padding-bottom: 104px;
 }
 
-figure.mu-diagram-block .mu-diagram-preview.mu-diagram-interactive > svg {
+figure.mu-diagram-block .mu-diagram-preview.mu-diagram-interactive > svg,
+figure.mu-diagram-block .mu-diagram-preview.mu-diagram-interactive > img {
     transform-origin: center center;
     display: block;
     margin: 0 auto;
@@ -1019,28 +1020,42 @@ figure.mu-math-block div.mu-math-preview > svg {
    `--editor-bg-color` is white and `--editor-color` is the editor text
    color, matching the diagrams' original look. */
 figure.mu-diagram-block .mu-diagram-preview svg rect[fill='#ffffff'],
-figure.mu-diagram-block .mu-diagram-preview svg path[fill='#ffffff'] {
+figure.mu-diagram-block .mu-diagram-preview svg path[fill='#ffffff'],
+figure.mu-diagram-block .mu-diagram-preview svg rect[fill='white'],
+figure.mu-diagram-block .mu-diagram-preview svg path[fill='white'] {
     fill: var(--editor-bg-color);
 }
 
 figure.mu-diagram-block .mu-diagram-preview svg text[fill='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg text[fill='black'],
 figure.mu-diagram-block .mu-diagram-preview svg path[fill='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg path[fill='black'],
 figure.mu-diagram-block .mu-diagram-preview svg use[fill='black'],
-figure.mu-diagram-block .mu-diagram-preview svg use[fill='#000000'] {
+figure.mu-diagram-block .mu-diagram-preview svg use[fill='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg marker path[fill='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg marker path[fill='black'],
+figure.mu-diagram-block .mu-diagram-preview svg marker polygon[fill='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg marker polygon[fill='black'] {
     fill: var(--editor-color);
 }
 
 figure.mu-diagram-block .mu-diagram-preview svg rect[stroke='#000000'],
-figure.mu-diagram-block .mu-diagram-preview svg path[stroke='#000000'] {
+figure.mu-diagram-block .mu-diagram-preview svg rect[stroke='black'],
+figure.mu-diagram-block .mu-diagram-preview svg path[stroke='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg path[stroke='black'],
+figure.mu-diagram-block .mu-diagram-preview svg line[stroke='#000000'],
+figure.mu-diagram-block .mu-diagram-preview svg line[stroke='black'] {
     stroke: var(--editor-color);
 }
 
-/* js-sequence-diagrams creates its <text> with no fill attribute and its
-   note/actor boxes with the 3-char `#fff`, so the attribute-keyed rules above
-   miss them and the labels/boxes stay black-on-white on dark themes (#3047).
-   Recolor the sequence SVG by element, scoped to `svg.sequence` so mermaid /
-   vega / flowchart (which set fills via attributes) are untouched. */
-figure.mu-diagram-block .mu-diagram-preview svg.sequence text {
+/* js-sequence-diagrams creates its <text> and <marker> arrow <path> with no
+   fill attribute (so arrowheads default to black) and its note/actor boxes
+   with the 3-char `#fff`, so the attribute-keyed rules above miss them on
+   dark themes. Recolor them scoped to `svg.sequence` so mermaid / vega /
+   flowchart retain their own palettes. */
+figure.mu-diagram-block .mu-diagram-preview svg.sequence text,
+figure.mu-diagram-block .mu-diagram-preview svg.sequence marker path,
+figure.mu-diagram-block .mu-diagram-preview svg.sequence marker polygon {
     fill: var(--editor-color);
 }
 

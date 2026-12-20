@@ -16,6 +16,8 @@ export interface MacPinPayload {
   y?: number
   width?: number
   height?: number
+  logicalWidth?: number
+  logicalHeight?: number
   markdownMeta?: any
   theme?: string
   lang?: string
