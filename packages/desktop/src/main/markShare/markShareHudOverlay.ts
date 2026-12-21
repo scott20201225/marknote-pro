@@ -21,7 +21,7 @@ interface ActiveNoticeItem {
   id: string
   type: MarkShareHudNoticeType
   message: string
-  timer: ReturnType<typeof setTimeout>
+  timer: ReturnType<typeof setTimeout> | null
 }
 
 interface TransferHudHandlers {
@@ -567,9 +567,7 @@ export class MarkShareHudOverlay {
       (o) => o.state === 'transferring' || (o.direction === 'send' && o.state === 'pending')
     )
     if (this.activeTransfers.length === 0) {
-      if (this.transferWin && !this.transferWin.isDestroyed()) {
-        this.transferWin.hide()
-      }
+      this.destroyTransferWindow()
       return
     }
 
@@ -631,15 +629,10 @@ export class MarkShareHudOverlay {
     if (!cleanMsg) return
 
     const id = `ms-notice-${++this.noticeCounter}`
-    const durationMs = type === 'error' ? 4800 : 3800
-    const timer = setTimeout(() => {
-      this.dismissNotice(id)
-    }, durationMs)
-
-    this.notices.push({ id, type, message: cleanMsg, timer })
+    this.notices.push({ id, type, message: cleanMsg, timer: null })
     while (this.notices.length > 3) {
       const dropped = this.notices.shift()
-      if (dropped) clearTimeout(dropped.timer)
+      if (dropped?.timer) clearTimeout(dropped.timer)
     }
 
     const owner = this.ensureOwnerWindow()
@@ -651,15 +644,40 @@ export class MarkShareHudOverlay {
       owner.isVisible() &&
       !owner.isMinimized() &&
       (!this.isDarwinFullScreen(owner) || owner.isFocused())
-    if (canShow && !win.isVisible()) {
-      win.showInactive()
+    if (canShow) {
+      if (!win.isVisible()) {
+        win.showInactive()
+      }
+      if (this.noticeReady) {
+        this.armNoticeTimers()
+      }
+    } else {
+      this.pauseNoticeTimers()
+    }
+  }
+
+  private armNoticeTimers(): void {
+    if (!this.noticeWin || this.noticeWin.isDestroyed() || !this.noticeWin.isVisible()) return
+    for (const item of this.notices) {
+      if (item.timer) continue
+      const durationMs = item.type === 'error' ? 4800 : 3800
+      item.timer = setTimeout(() => {
+        this.dismissNotice(item.id)
+      }, durationMs)
+    }
+  }
+
+  private pauseNoticeTimers(): void {
+    for (const item of this.notices) {
+      if (item.timer) {
+        clearTimeout(item.timer)
+        item.timer = null
+      }
     }
   }
 
   public dispose(): void {
-    for (const item of this.notices) {
-      clearTimeout(item.timer)
-    }
+    this.pauseNoticeTimers()
     this.notices = []
     this.activeTransfers = []
     this.detachOwnerListeners()
@@ -671,12 +689,10 @@ export class MarkShareHudOverlay {
     const idx = this.notices.findIndex((n) => n.id === id)
     if (idx < 0) return
     const [removed] = this.notices.splice(idx, 1)
-    if (removed) clearTimeout(removed.timer)
+    if (removed?.timer) clearTimeout(removed.timer)
 
     if (this.notices.length === 0) {
-      if (this.noticeWin && !this.noticeWin.isDestroyed()) {
-        this.noticeWin.hide()
-      }
+      this.destroyNoticeWindow()
       return
     }
     if (this.ownerWin && !this.ownerWin.isDestroyed() && this.noticeWin && !this.noticeWin.isDestroyed()) {
@@ -869,6 +885,9 @@ export class MarkShareHudOverlay {
     win.webContents.once('did-finish-load', () => {
       this.noticeReady = true
       this.flushNoticeState()
+      if (this.noticeWin === win && win.isVisible()) {
+        this.armNoticeTimers()
+      }
     })
 
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(NOTICE_HUD_HTML)}`)
@@ -876,24 +895,35 @@ export class MarkShareHudOverlay {
   }
 
   private hideBothWindows(): void {
+    this.pauseNoticeTimers()
     if (this.transferWin && !this.transferWin.isDestroyed()) this.transferWin.hide()
     if (this.noticeWin && !this.noticeWin.isDestroyed()) this.noticeWin.hide()
   }
 
-  private destroyHudWindows(): void {
-    if (this.transferWin && !this.transferWin.isDestroyed()) {
-      hudWindows.delete(this.transferWin)
-      this.transferWin.destroy()
-    }
+  private destroyTransferWindow(): void {
+    const win = this.transferWin
     this.transferWin = null
     this.transferReady = false
-
-    if (this.noticeWin && !this.noticeWin.isDestroyed()) {
-      hudWindows.delete(this.noticeWin)
-      this.noticeWin.destroy()
+    if (win && !win.isDestroyed()) {
+      hudWindows.delete(win)
+      win.destroy()
     }
+  }
+
+  private destroyNoticeWindow(): void {
+    this.pauseNoticeTimers()
+    const win = this.noticeWin
     this.noticeWin = null
     this.noticeReady = false
+    if (win && !win.isDestroyed()) {
+      hudWindows.delete(win)
+      win.destroy()
+    }
+  }
+
+  private destroyHudWindows(): void {
+    this.destroyTransferWindow()
+    this.destroyNoticeWindow()
   }
 
   private syncAllVisibilityAndBounds(): void {
@@ -912,6 +942,9 @@ export class MarkShareHudOverlay {
       const win = this.ensureNoticeWindow(owner)
       this.syncNoticeBounds(owner, win)
       if (!win.isVisible()) win.showInactive()
+      if (this.noticeReady) {
+        this.armNoticeTimers()
+      }
     }
   }
 
