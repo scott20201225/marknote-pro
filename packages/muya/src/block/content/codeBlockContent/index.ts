@@ -96,6 +96,84 @@ interface SharedCodeLineObserverState {
 
 const codeLineObserverByMuya = new WeakMap<Muya, SharedCodeLineObserverState>();
 
+const CODE_BLOCK_DEFER_HIGHLIGHT_CHARS = 8000;
+const CODE_HIGHLIGHT_SLICE_BUDGET_MS = 4;
+
+interface CodeHighlightQueueState {
+    tasks: Map<object, () => void>;
+    scrollStateHandler: (() => void) | null;
+    rafId: number | null;
+}
+
+const codeHighlightQueueByMuya = new WeakMap<Muya, CodeHighlightQueueState>();
+
+function isMuyaScrollingForCode(muya: Muya): boolean {
+    return Boolean(muya?.editor?.scrollPage?.isActivelyScrolling?.());
+}
+
+function scheduleCodeHighlightFrame(muya: Muya, state: CodeHighlightQueueState): void {
+    if (state.rafId !== null)
+        return;
+    const schedule = typeof requestAnimationFrame === 'function'
+        ? requestAnimationFrame
+        : (cb: () => void) => setTimeout(cb, 0) as unknown as number;
+
+    state.rafId = schedule(() => {
+        state.rafId = null;
+        if (muya.isDestroyed || isMuyaScrollingForCode(muya))
+            return;
+
+        const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        while (state.tasks.size > 0) {
+            const entry = state.tasks.entries().next().value;
+            if (!entry)
+                break;
+            const [owner, task] = entry;
+            state.tasks.delete(owner);
+            try {
+                task();
+            }
+            catch {
+                // Keep remaining blocks progressing even if one highlight fails.
+            }
+            if (state.tasks.size > 0) {
+                const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - start;
+                if (elapsed >= CODE_HIGHLIGHT_SLICE_BUDGET_MS)
+                    break;
+            }
+        }
+        if (state.tasks.size > 0)
+            scheduleCodeHighlightFrame(muya, state);
+    });
+}
+
+function scheduleCodeHighlightWhenIdle(muya: Muya, owner: object, task: () => void): void {
+    if (!isMuyaScrollingForCode(muya)) {
+        task();
+        return;
+    }
+
+    let state = codeHighlightQueueByMuya.get(muya);
+    if (!state) {
+        state = { tasks: new Map(), scrollStateHandler: null, rafId: null };
+        codeHighlightQueueByMuya.set(muya, state);
+    }
+    state.tasks.set(owner, task);
+
+    if (!state.scrollStateHandler && muya.eventCenter?.on) {
+        const handler = () => {
+            if (!isMuyaScrollingForCode(muya) && state.tasks.size > 0)
+                scheduleCodeHighlightFrame(muya, state);
+        };
+        state.scrollStateHandler = handler;
+        muya.eventCenter.on('scrollpage-scroll-state', handler);
+    }
+}
+
+function cancelCodeHighlightTask(muya: Muya, owner: object): void {
+    codeHighlightQueueByMuya.get(muya)?.tasks.delete(owner);
+}
+
 function getSharedCodeLineObserver(muya: Muya): SharedCodeLineObserverState {
     let state = codeLineObserverByMuya.get(muya);
     if (state)
@@ -132,11 +210,20 @@ function getSharedCodeLineObserver(muya: Muya): SharedCodeLineObserverState {
 
 export function cleanupCodeBlockObserversForMuya(muya: Muya): void {
     const state = codeLineObserverByMuya.get(muya);
-    if (!state)
-        return;
-    state.resizeObserver?.disconnect();
-    state.intersectionObserver?.disconnect();
-    codeLineObserverByMuya.delete(muya);
+    if (state) {
+        state.resizeObserver?.disconnect();
+        state.intersectionObserver?.disconnect();
+        codeLineObserverByMuya.delete(muya);
+    }
+    const highlightState = codeHighlightQueueByMuya.get(muya);
+    if (highlightState) {
+        if (highlightState.rafId !== null && typeof cancelAnimationFrame === 'function')
+            cancelAnimationFrame(highlightState.rafId);
+        if (highlightState.scrollStateHandler)
+            muya.eventCenter?.off?.('scrollpage-scroll-state', highlightState.scrollStateHandler);
+        highlightState.tasks.clear();
+        codeHighlightQueueByMuya.delete(muya);
+    }
 }
 
 function hasStateMeta(
@@ -225,6 +312,7 @@ class CodeBlockContent extends Content {
     }
 
     override update(_cursor?: IRenderCursor, highlights = []) {
+        cancelCodeHighlightTask(this.muya, this);
         const { _lang: lang, text } = this;
         // transform alias to original language
         const fullLengthLang = transformAliasToOrigin([lang])[0];
@@ -234,6 +322,22 @@ class CodeBlockContent extends Content {
             .replace(new RegExp(MARKER_HASH['>'], 'g'), '>')
             .replace(new RegExp(MARKER_HASH['"'], 'g'), '"')
             .replace(new RegExp(MARKER_HASH['\''], 'g'), '\'');
+
+        const shouldDeferHighlight = text.length >= CODE_BLOCK_DEFER_HIGHLIGHT_CHARS
+            && Boolean(fullLengthLang)
+            && loadedLanguages.has(fullLengthLang)
+            && /\S/.test(text)
+            && isMuyaScrollingForCode(this.muya);
+        if (shouldDeferHighlight) {
+            domNode.innerHTML = code;
+            this._appendTrailingBreak(domNode, text);
+            this._updatePreviewIfHave(text);
+            scheduleCodeHighlightWhenIdle(this.muya, this, () => {
+                if (!this.muya.isDestroyed && this.domNode?.isConnected)
+                    this.update();
+            });
+            return;
+        }
 
         if (
             fullLengthLang
@@ -251,6 +355,14 @@ class CodeBlockContent extends Content {
             domNode.innerHTML = code;
         }
 
+        this._appendTrailingBreak(domNode, text);
+        this._updateLineNumbers(text);
+        // Re-render the math/diagram/html preview too; undo/redo reaches this
+        // block only through update(), not inputHandler (#1632).
+        this._updatePreviewIfHave(text);
+    }
+
+    private _appendTrailingBreak(domNode: HTMLElement, text: string) {
         // A final newline needs an explicit line box so the caret and line
         // number for the trailing empty line have a stable visual position.
         if (text.endsWith('\n')) {
@@ -259,11 +371,6 @@ class CodeBlockContent extends Content {
             trailingBreak.appendChild(document.createElement('br'));
             domNode.appendChild(trailingBreak);
         }
-
-        this._updateLineNumbers(text);
-        // Re-render the math/diagram/html preview too; undo/redo reaches this
-        // block only through update(), not inputHandler (#1632).
-        this._updatePreviewIfHave(text);
     }
 
     private _lastLineCount = -1;
@@ -352,11 +459,12 @@ class CodeBlockContent extends Content {
     }
 
     cleanupObservers() {
+        cancelCodeHighlightTask(this.muya, this);
         this._unobserveLineNumberResize();
     }
 
     override remove(source = 'user') {
-        this._unobserveLineNumberResize();
+        this.cleanupObservers();
         return super.remove(source);
     }
 

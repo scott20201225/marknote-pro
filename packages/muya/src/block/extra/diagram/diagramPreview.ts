@@ -14,12 +14,18 @@ const MAX_CONCURRENT_DIAGRAM_RENDERS = 2;
 
 interface DiagramRenderQueueState {
     activeCount: number;
-    queue: Array<() => void>;
+    queue: Array<() => Promise<void>>;
+    deferred: Array<() => Promise<void>>;
     observer: IntersectionObserver | null;
     handlers: WeakMap<Element, () => void>;
+    scrollStateHandler: (() => void) | null;
 }
 
 const diagramQueueByMuya = new WeakMap<Muya, DiagramRenderQueueState>();
+
+function isMuyaScrolling(muya: Muya): boolean {
+    return Boolean(muya?.editor?.scrollPage?.isActivelyScrolling?.());
+}
 
 function getDiagramQueueState(muya: Muya): DiagramRenderQueueState {
     let state = diagramQueueByMuya.get(muya);
@@ -47,36 +53,82 @@ function getDiagramQueueState(muya: Muya): DiagramRenderQueueState {
         );
     }
 
-    state = { activeCount: 0, queue: [], observer, handlers };
+    state = {
+        activeCount: 0,
+        queue: [],
+        deferred: [],
+        observer,
+        handlers,
+        scrollStateHandler: null,
+    };
     diagramQueueByMuya.set(muya, state);
     return state;
 }
 
+function startDiagramRender(
+    muya: Muya,
+    state: DiagramRenderQueueState,
+    task: () => Promise<void>,
+): void {
+    state.activeCount++;
+    Promise.resolve()
+        .then(task)
+        .finally(() => {
+            state.activeCount = Math.max(0, state.activeCount - 1);
+            const next = state.queue.shift();
+            if (next) {
+                if (isMuyaScrolling(muya)) {
+                    state.deferred.unshift(next);
+                    ensureScrollStateHandler(muya, state);
+                }
+                else {
+                    startDiagramRender(muya, state, next);
+                }
+            }
+        });
+}
+
+function flushDeferredDiagramRenders(muya: Muya, state: DiagramRenderQueueState): void {
+    if (state.deferred.length === 0 || isMuyaScrolling(muya))
+        return;
+    const pending = state.deferred.splice(0);
+    for (const task of pending)
+        enqueueDiagramRender(muya, task);
+}
+
+function ensureScrollStateHandler(muya: Muya, state: DiagramRenderQueueState): void {
+    if (state.scrollStateHandler || !muya.eventCenter?.on)
+        return;
+    const handler = () => {
+        if (!isMuyaScrolling(muya))
+            flushDeferredDiagramRenders(muya, state);
+    };
+    state.scrollStateHandler = handler;
+    muya.eventCenter.on('scrollpage-scroll-state', handler);
+}
+
 function enqueueDiagramRender(muya: Muya, task: () => Promise<void>): void {
     const state = getDiagramQueueState(muya);
-    const run = () => {
-        state.activeCount++;
-        Promise.resolve()
-            .then(task)
-            .finally(() => {
-                state.activeCount = Math.max(0, state.activeCount - 1);
-                const next = state.queue.shift();
-                if (next)
-                    next();
-            });
-    };
+    if (isMuyaScrolling(muya)) {
+        state.deferred.push(task);
+        ensureScrollStateHandler(muya, state);
+        return;
+    }
 
     if (state.activeCount < MAX_CONCURRENT_DIAGRAM_RENDERS)
-        run();
+        startDiagramRender(muya, state, task);
     else
-        state.queue.push(run);
+        state.queue.push(task);
 }
 
 export function cleanupDiagramObserversForMuya(muya: Muya): void {
     const state = diagramQueueByMuya.get(muya);
     if (!state)
         return;
+    if (state.scrollStateHandler)
+        muya.eventCenter?.off?.('scrollpage-scroll-state', state.scrollStateHandler);
     state.queue.length = 0;
+    state.deferred.length = 0;
     state.observer?.disconnect();
     diagramQueueByMuya.delete(muya);
 }

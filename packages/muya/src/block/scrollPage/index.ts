@@ -42,6 +42,9 @@ const HYDRATE_TIME_BUDGET_MS = 6;
 const HYDRATE_MIN_PER_FRAME = 6;
 const SCROLL_HYDRATE_TIME_BUDGET_MS = 3;
 const SCROLL_HYDRATE_MIN_PER_FRAME = 3;
+const SCROLL_HYDRATE_NEAR_SCREENS = 1;
+const SCROLL_EVICT_TIME_BUDGET_MS = 2;
+const SCROLL_EVICT_MIN_PER_FRAME = 2;
 const VIEWPORT_RESIZE_REBUILD_DELTA_PX = 80;
 const VIEWPORT_WIDTH_INVALIDATE_DELTA_PX = 40;
 const OBSERVE_HEADROOM_SCREENS = 2;
@@ -49,6 +52,17 @@ const OBSERVE_RETIRE_EXTRA_SCREENS = 1;
 const OBSERVE_JUMP_REBUILD_SCREENS = 3;
 const OBSERVE_REFRESH_MIN_SCREENS = 0.5;
 const OBSERVE_FALLBACK_RETRY_INTERVAL_MS = 500;
+
+interface PendingHydrateInfo {
+    inViewport: boolean;
+    measured: boolean;
+    top: number;
+    bottom: number;
+    height: number;
+    width: number;
+    scrollTop: number;
+    rootTop: number;
+}
 
 function cleanupSubtreeObserversForDehydration(root: TreeNode): void {
     const stack: TreeNode[] = [root];
@@ -131,7 +145,7 @@ export class ScrollPage extends Parent {
     private _coarseFallbackRetryAt = 0;
     private _observeRefreshRafId: number | null = null;
     private _pendingEvictBlocks = new Set<Parent>();
-    private _pendingHydrateBlocks = new Map<Parent, boolean>();
+    private _pendingHydrateBlocks = new Map<Parent, PendingHydrateInfo>();
     private _dehydratedBlocks = new Map<Parent, string>();
     private _evictRafId: number | null = null;
     private _hydrateRafId: number | null = null;
@@ -259,6 +273,19 @@ export class ScrollPage extends Parent {
         this._copyLockCount = Math.max(0, this._copyLockCount - 1);
         if (this._copyLockCount === 0 && !this._hasDehydrationLock()) {
             this._scheduleEvictSweep();
+        }
+    }
+
+    isActivelyScrolling(): boolean {
+        return this._isActivelyScrolling;
+    }
+
+    private _setActivelyScrolling(active: boolean): void {
+        if (this._isActivelyScrolling === active)
+            return;
+        this._isActivelyScrolling = active;
+        if (!this.muya.isDestroyed) {
+            this.muya.eventCenter.emit('scrollpage-scroll-state', { active });
         }
     }
 
@@ -684,14 +711,14 @@ export class ScrollPage extends Parent {
         if (scrollEl && !this._scrollIdleHandler) {
             this._lastObservedScrollTop = Math.max(0, scrollEl.scrollTop || 0);
             this._scrollIdleHandler = () => {
-                this._isActivelyScrolling = true;
+                this._setActivelyScrolling(true);
                 this._scheduleObservedWindowRefresh(scrollEl);
                 if (this._evictScrollTimer !== null) {
                     clearTimeout(this._evictScrollTimer);
                 }
                 this._evictScrollTimer = setTimeout(() => {
                     this._evictScrollTimer = null;
-                    this._isActivelyScrolling = false;
+                    this._setActivelyScrolling(false);
                     // Rebalance boundary 1x7 window only after scrolling stops (avoid O(N) re-observe mid-scroll).
                     this._syncWindowMarginIfNeeded(scrollEl);
                     if (!this.muya.isDestroyed && this._viewportWindowEnabled && this._pendingHydrateBlocks.size > 0) {
@@ -746,10 +773,36 @@ export class ScrollPage extends Parent {
                         this._pendingEvictBlocks.delete(block);
                         if (this._dehydratedBlocks.has(block)) {
                             const rect = entry.boundingClientRect;
-                            const inViewport = rect && scrollRect && (rect.height > 0 || rect.width > 0)
+                            const scrollTop = scrollEl ? Math.max(0, scrollEl.scrollTop || 0) : 0;
+                            const hasGeometry = Boolean(
+                                rect
+                                && scrollRect
+                                && (rect.height > 0 || rect.width > 0),
+                            );
+                            const inViewport = hasGeometry && rect
                                 ? rect.bottom >= viewTop - 40 && rect.top <= viewBottom + 40
                                 : true;
-                            this._pendingHydrateBlocks.set(block, inViewport);
+                            this._pendingHydrateBlocks.set(block, hasGeometry && rect && scrollRect
+                                ? {
+                                    inViewport,
+                                    measured: true,
+                                    top: rect.top,
+                                    bottom: rect.bottom,
+                                    height: rect.height,
+                                    width: rect.width,
+                                    scrollTop,
+                                    rootTop: scrollRect.top,
+                                }
+                                : {
+                                    inViewport,
+                                    measured: false,
+                                    top: 0,
+                                    bottom: 0,
+                                    height: 0,
+                                    width: 0,
+                                    scrollTop: 0,
+                                    rootTop: 0,
+                                });
                         }
                     }
                     else {
@@ -1206,7 +1259,7 @@ export class ScrollPage extends Parent {
             return;
 
         // Prune blocks that are no longer dehydrated or attached before indexing.
-        for (const block of Array.from(this._pendingHydrateBlocks.keys())) {
+        for (const block of this._pendingHydrateBlocks.keys()) {
             if (block.parent !== this || !this._dehydratedBlocks.has(block)) {
                 this._pendingHydrateBlocks.delete(block);
             }
@@ -1215,40 +1268,89 @@ export class ScrollPage extends Parent {
             return;
 
         const states = this.muya.editor.jsonState.peekState();
-        const topBlocks = this._getTopBlocks();
-        const indexByBlock = new Map<Parent, number>();
-        for (const block of this._pendingHydrateBlocks.keys()) {
-            const idx = this._topBlockIndexCache?.get(block);
-            if (idx != null)
-                indexByBlock.set(block, idx);
-        }
+        this._getTopBlocks();
 
         const scrollEl = this._getScrollContainer();
         const scrollRect = scrollEl ? scrollEl.getBoundingClientRect() : null;
+        const scrollTop = scrollEl ? Math.max(0, scrollEl.scrollTop || 0) : 0;
+        const viewHeight = this._lastViewportHeight
+            || (scrollRect ? Math.max(0, scrollRect.bottom - scrollRect.top) : 800);
+        const nearLimit = Math.max(120, Math.round(viewHeight * SCROLL_HYDRATE_NEAR_SCREENS));
+        const isScrolling = this._isActivelyScrolling;
         const visibleTargets: Parent[] = [];
         const bufferTargets: Array<{ block: Parent; distance: number }> = [];
-        for (const [block, storedInViewport] of this._pendingHydrateBlocks) {
-            let inViewport = storedInViewport;
+        for (const [block, info] of this._pendingHydrateBlocks) {
+            let inViewport = info.inViewport;
             let distance = 0;
             const dom = block.domNode;
             if (scrollRect && dom) {
-                const rect = dom.getBoundingClientRect();
-                if (rect && (rect.height > 0 || rect.width > 0)) {
+                let rect: { top: number; bottom: number; height: number; width: number } | null = null;
+                if (info.measured) {
+                    const shift = (info.scrollTop - scrollTop) + (scrollRect.top - info.rootTop);
+                    const estTop = info.top + shift;
+                    const estBottom = estTop + info.height;
+                    const estVisible = estBottom >= scrollRect.top - 40 && estTop <= scrollRect.bottom + 40;
+                    const estDistance = estBottom < scrollRect.top
+                        ? scrollRect.top - estBottom
+                        : estTop > scrollRect.bottom
+                            ? estTop - scrollRect.bottom
+                            : 0;
+                    if (!estVisible && estDistance > nearLimit + viewHeight) {
+                        // Far buffered block: use IO snapshot plus scroll delta without forcing layout.
+                        rect = { top: estTop, bottom: estBottom, height: info.height, width: info.width };
+                    }
+                    else {
+                        const live = dom.getBoundingClientRect();
+                        if (live && (live.height > 0 || live.width > 0)) {
+                            rect = live;
+                            info.top = live.top;
+                            info.bottom = live.bottom;
+                            info.height = live.height;
+                            info.width = live.width;
+                            info.scrollTop = scrollTop;
+                            info.rootTop = scrollRect.top;
+                            info.measured = true;
+                        }
+                        else {
+                            rect = { top: estTop, bottom: estBottom, height: info.height, width: info.width };
+                        }
+                    }
+                }
+                else {
+                    const live = dom.getBoundingClientRect();
+                    if (live && (live.height > 0 || live.width > 0)) {
+                        rect = live;
+                        info.top = live.top;
+                        info.bottom = live.bottom;
+                        info.height = live.height;
+                        info.width = live.width;
+                        info.scrollTop = scrollTop;
+                        info.rootTop = scrollRect.top;
+                        info.measured = true;
+                    }
+                }
+                if (rect) {
                     inViewport = rect.bottom >= scrollRect.top - 40 && rect.top <= scrollRect.bottom + 40;
                     distance = rect.bottom < scrollRect.top
                         ? scrollRect.top - rect.bottom
                         : rect.top > scrollRect.bottom
                             ? rect.top - scrollRect.bottom
                             : 0;
+                    info.inViewport = inViewport;
                 }
             }
-            if (inViewport)
+            if (inViewport) {
                 visibleTargets.push(block);
-            else
+            }
+            else if (!isScrolling || distance <= nearLimit) {
                 bufferTargets.push({ block, distance });
+            }
         }
+        if (visibleTargets.length === 0 && bufferTargets.length === 0)
+            return;
+
         const byDocumentOrder = (a: Parent, b: Parent): number =>
-            (indexByBlock.get(a) ?? 0) - (indexByBlock.get(b) ?? 0);
+            (this._topBlockIndexCache?.get(a) ?? 0) - (this._topBlockIndexCache?.get(b) ?? 0);
         visibleTargets.sort(byDocumentOrder);
         // Hydrate whichever buffered block is closest to the current viewport first.
         // This makes reverse scrolling symmetric with forward scrolling and also
@@ -1259,20 +1361,22 @@ export class ScrollPage extends Parent {
 
         let hydratedHeading = false;
         const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        const budgetMs = this._isActivelyScrolling ? SCROLL_HYDRATE_TIME_BUDGET_MS : HYDRATE_TIME_BUDGET_MS;
-        const minPerFrame = this._isActivelyScrolling ? SCROLL_HYDRATE_MIN_PER_FRAME : HYDRATE_MIN_PER_FRAME;
+        const budgetMs = isScrolling ? SCROLL_HYDRATE_TIME_BUDGET_MS : HYDRATE_TIME_BUDGET_MS;
+        const minPerFrame = isScrolling ? SCROLL_HYDRATE_MIN_PER_FRAME : HYDRATE_MIN_PER_FRAME;
         let processed = 0;
+        let nextIndex = 0;
 
         this._withScrollAnchorPreserved(() => {
-            for (const block of orderedTargets) {
+            for (; nextIndex < orderedTargets.length; nextIndex++) {
+                const block = orderedTargets[nextIndex];
                 if (!hydrateAllSync && processed >= minPerFrame) {
                     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - start;
                     if (elapsed >= budgetMs)
                         break;
                 }
                 this._pendingHydrateBlocks.delete(block);
-                const topIndex = indexByBlock.get(block) ?? topBlocks.indexOf(block);
-                if (topIndex < 0 || block.parent !== this || !this._dehydratedBlocks.has(block))
+                const topIndex = this._topBlockIndexCache?.get(block);
+                if (topIndex == null || block.parent !== this || !this._dehydratedBlocks.has(block))
                     continue;
                 const fresh = this._rehydrateBlock(block, states[topIndex]);
                 processed++;
@@ -1286,7 +1390,8 @@ export class ScrollPage extends Parent {
             this.muya.eventCenter.emit('scrollpage-block-hydrated');
         }
 
-        if (this._pendingHydrateBlocks.size > 0) {
+        const hasMoreEligible = nextIndex < orderedTargets.length;
+        if (this._pendingHydrateBlocks.size > 0 && (!isScrolling || hasMoreEligible)) {
             this._scheduleHydrateSweep();
         }
     }
@@ -1308,7 +1413,8 @@ export class ScrollPage extends Parent {
             clearTimeout(this._evictScrollTimer);
             this._evictScrollTimer = null;
         }
-        this._isActivelyScrolling = false;
+        if (this._isActivelyScrolling)
+            this._setActivelyScrolling(false);
         if (this._scrollEl && this._scrollIdleHandler) {
             this._scrollEl.removeEventListener('scroll', this._scrollIdleHandler);
         }
@@ -1370,16 +1476,19 @@ export class ScrollPage extends Parent {
 
         const activeOutMost = this.muya.editor?.activeContentBlock?.outMostBlock ?? null;
         const menuOutMost = this.muya.editor?.contextMenuAnchor?.outMostBlock ?? null;
+        const isScrolling = this._isActivelyScrolling;
         const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
         let processed = 0;
+        const budgetMs = isScrolling ? SCROLL_EVICT_TIME_BUDGET_MS : EVICT_TIME_BUDGET_MS;
+        const minPerFrame = isScrolling ? SCROLL_EVICT_MIN_PER_FRAME : EVICT_MIN_PER_FRAME;
 
         this._withScrollAnchorPreserved(() => {
-            for (const block of Array.from(this._pendingEvictBlocks)) {
+            for (const block of this._pendingEvictBlocks) {
                 if (processed >= EVICT_BATCH_LIMIT)
                     break;
-                if (processed >= EVICT_MIN_PER_FRAME) {
+                if (processed >= minPerFrame) {
                     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - start;
-                    if (elapsed >= EVICT_TIME_BUDGET_MS)
+                    if (elapsed >= budgetMs)
                         break;
                 }
 
