@@ -478,13 +478,13 @@ export class ScrollPage extends Parent {
         if (scrollEl && !this._scrollIdleHandler) {
             this._scrollIdleHandler = () => {
                 this._isActivelyScrolling = true;
-                this._syncWindowMarginIfNeeded(scrollEl);
                 if (this._evictScrollTimer !== null) {
                     clearTimeout(this._evictScrollTimer);
                 }
                 this._evictScrollTimer = setTimeout(() => {
                     this._evictScrollTimer = null;
                     this._isActivelyScrolling = false;
+                    // Rebalance boundary 1x7 window only after scrolling stops (avoid O(N) re-observe mid-scroll).
                     this._syncWindowMarginIfNeeded(scrollEl);
                     if (!this.muya.isDestroyed && this._viewportWindowEnabled && !this._hasDehydrationLock() && this._pendingEvictBlocks.size > 0) {
                         this._scheduleEvictSweep();

@@ -492,15 +492,20 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
             await flushRaf();
         }
 
-        // Scroll to middle (scrollTop=2400 -> >= 3*600 above & below): symmetric ±1800px (1x7)
+        // Scroll to middle (scrollTop=2400 -> >= 3*600 above & below): does not rebuild mid-scroll,
+        // then rebalances to symmetric ±1800px (1x7) once scroll settles (120ms idle).
+        const countBeforeScroll = MockIntersectionObserver.instances.length;
         Object.defineProperty(muya.domNode, 'scrollTop', { value: 2400, configurable: true });
         muya.domNode.dispatchEvent(new Event('scroll'));
+        expect(MockIntersectionObserver.instances.length).toBe(countBeforeScroll);
+        await new Promise(resolve => setTimeout(resolve, 150));
         const middleObserver = MockIntersectionObserver.instances.at(-1)!;
         expect(middleObserver.options.rootMargin).toBe('1800px 0px 1800px 0px');
 
-        // Scroll to bottom (scrollTop=11400 -> remainingBelow=0): shift all 6 screens upward (max-7..max)
+        // Scroll to bottom (scrollTop=11400 -> remainingBelow=0): shifts all 6 screens upward after idle
         Object.defineProperty(muya.domNode, 'scrollTop', { value: 11400, configurable: true });
         muya.domNode.dispatchEvent(new Event('scroll'));
+        await new Promise(resolve => setTimeout(resolve, 150));
         const bottomObserver = MockIntersectionObserver.instances.at(-1)!;
         expect(bottomObserver.options.rootMargin).toBe('3600px 0px 0px 0px');
     });
