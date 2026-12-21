@@ -153,44 +153,76 @@ interface DiagramRenderQueueState {
     activeCount: number;
     queue: Array<() => Promise<void>>;
     observer: IntersectionObserver | null;
-    handlers: WeakMap<Element, () => void>;
+    handlers: Map<Element, () => void>;
+    prewarmMarginPx: number;
+    scrollStateHandler: (() => void) | null;
 }
 
 const diagramQueueByMuya = new WeakMap<Muya, DiagramRenderQueueState>();
+const COMPACT_DIAGRAM_PREWARM_MARGIN_PX = 600;
+const NORMAL_DIAGRAM_PREWARM_SCREENS = 2;
+
+function getDiagramPrewarmMarginPx(muya: Muya): number {
+    if (muya?.editor?.scrollPage?.shouldUseCompactPrewarmWindow?.())
+        return COMPACT_DIAGRAM_PREWARM_MARGIN_PX;
+    const screenHeight = typeof window !== 'undefined'
+        ? (window.innerHeight || document.documentElement?.clientHeight || 800)
+        : 800;
+    return Math.max(
+        COMPACT_DIAGRAM_PREWARM_MARGIN_PX,
+        Math.round(screenHeight * NORMAL_DIAGRAM_PREWARM_SCREENS),
+    );
+}
+
+function ensureDiagramPrewarmObserver(muya: Muya, state: DiagramRenderQueueState): void {
+    if (typeof IntersectionObserver === 'undefined')
+        return;
+    const marginPx = getDiagramPrewarmMarginPx(muya);
+    if (state.observer && state.prewarmMarginPx === marginPx)
+        return;
+    state.observer?.disconnect();
+    state.prewarmMarginPx = marginPx;
+    state.observer = new IntersectionObserver(
+        (entries) => {
+            for (const entry of entries) {
+                if (!entry.isIntersecting)
+                    continue;
+                const trigger = state.handlers.get(entry.target);
+                if (trigger) {
+                    state.handlers.delete(entry.target);
+                    state.observer?.unobserve(entry.target);
+                    trigger();
+                }
+            }
+        },
+        { rootMargin: `${marginPx}px 0px` },
+    );
+    for (const target of state.handlers.keys())
+        state.observer.observe(target);
+}
 
 function getDiagramQueueState(muya: Muya): DiagramRenderQueueState {
     let state = diagramQueueByMuya.get(muya);
     if (state)
         return state;
 
-    const handlers = new WeakMap<Element, () => void>();
-    let observer: IntersectionObserver | null = null;
-
-    if (typeof IntersectionObserver !== 'undefined') {
-        observer = new IntersectionObserver(
-            (entries) => {
-                for (const entry of entries) {
-                    if (!entry.isIntersecting)
-                        continue;
-                    const trigger = handlers.get(entry.target);
-                    if (trigger) {
-                        handlers.delete(entry.target);
-                        observer?.unobserve(entry.target);
-                        trigger();
-                    }
-                }
-            },
-            { rootMargin: '600px 0px' },
-        );
-    }
-
     state = {
         activeCount: 0,
         queue: [],
-        observer,
-        handlers,
+        observer: null,
+        handlers: new Map(),
+        prewarmMarginPx: 0,
+        scrollStateHandler: null,
     };
     diagramQueueByMuya.set(muya, state);
+    ensureDiagramPrewarmObserver(muya, state);
+    if (muya.eventCenter?.on) {
+        const handler = () => {
+            ensureDiagramPrewarmObserver(muya, state!);
+        };
+        state.scrollStateHandler = handler;
+        muya.eventCenter.on('scrollpage-scroll-state', handler);
+    }
     return state;
 }
 
@@ -237,6 +269,11 @@ export function cleanupDiagramObserversForMuya(muya: Muya): void {
     if (!state)
         return;
     state.queue.length = 0;
+    state.handlers.clear();
+    if (state.scrollStateHandler) {
+        muya.eventCenter?.off?.('scrollpage-scroll-state', state.scrollStateHandler);
+        state.scrollStateHandler = null;
+    }
     state.observer?.disconnect();
     diagramQueueByMuya.delete(muya);
 }

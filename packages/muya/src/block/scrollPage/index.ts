@@ -32,7 +32,6 @@ const MIN_BLOCKS_PER_CHUNK = 12;
 const SCROLL_CHUNK_TIME_BUDGET_MS = 3;
 const SCROLL_MIN_BLOCKS_PER_CHUNK = 4;
 const VIEWPORT_HALF_BUFFER_SCREENS = 3;
-const VIEWPORT_TOTAL_BUFFER_SCREENS = VIEWPORT_HALF_BUFFER_SCREENS * 2;
 const EVICT_BATCH_LIMIT = 40;
 const EVICT_TIME_BUDGET_MS = 5;
 const EVICT_MIN_PER_FRAME = 4;
@@ -133,7 +132,7 @@ export class ScrollPage extends Parent {
     private _lastViewportHeight = 0;
     private _lastViewportWidth = 0;
     private _windowTopScreens = 0;
-    private _windowBottomScreens = VIEWPORT_TOTAL_BUFFER_SCREENS;
+    private _windowBottomScreens = VIEWPORT_HALF_BUFFER_SCREENS;
     private _windowTopPx = 0;
     private _windowBottomPx = 0;
     private _observedBlocks = new Set<Parent>();
@@ -293,6 +292,15 @@ export class ScrollPage extends Parent {
 
     isActivelyScrolling(): boolean {
         return this._isActivelyScrolling;
+    }
+
+    shouldUseCompactPrewarmWindow(): boolean {
+        if (!this._isActivelyScrolling)
+            return false;
+        if (this._scrollbarDragging)
+            return true;
+        const source = this._getEffectiveScrollSource();
+        return source === 'toc' || source === 'programmatic';
     }
 
     markScrollIntent(source: ScrollSource, durationMs = 600): void {
@@ -728,11 +736,12 @@ export class ScrollPage extends Parent {
         const scrollTop = Math.max(0, root?.scrollTop ?? 0);
         const scrollHeight = root?.scrollHeight ?? 0;
         const half = VIEWPORT_HALF_BUFFER_SCREENS;
-        const totalBuf = VIEWPORT_TOTAL_BUFFER_SCREENS;
 
-        // Keep up to 1x7 active screens at all scroll positions: normally 3 above +
-        // 1 current + 3 below; at document top/bottom boundaries redistribute the
-        // unused side to the other side (e.g. top -> 1..7, bottom -> max-7..max).
+        // Keep a fixed ±3-screen buffer at every scroll position. Do not
+        // redistribute an unused top/bottom side to the other side at document
+        // boundaries: that expanded the top of a freshly opened file to six
+        // screens of eager observation/rehydration and made the first screens
+        // noticeably slower than the middle of the document.
         const aboveScreens = Math.min(half, Math.ceil(scrollTop / height));
         const hasScrollableContent = scrollHeight > height;
         const remainingBelow = hasScrollableContent
@@ -741,13 +750,8 @@ export class ScrollPage extends Parent {
         const belowScreens = hasScrollableContent
             ? Math.min(half, Math.ceil(remainingBelow / height))
             : half;
-
-        const topScreens = belowScreens < half
-            ? Math.min(totalBuf - belowScreens, Math.ceil(scrollTop / height) + (half - belowScreens))
-            : aboveScreens;
-        const bottomScreens = aboveScreens < half
-            ? Math.min(totalBuf, totalBuf - topScreens)
-            : belowScreens;
+        const topScreens = aboveScreens;
+        const bottomScreens = belowScreens;
 
         return {
             height,
