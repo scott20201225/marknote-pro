@@ -73,10 +73,23 @@ function startDiagramRender(
         });
 }
 
-function enqueueDiagramRender(muya: Muya, task: () => Promise<void>): void {
+function isElementVisibleInViewport(target: HTMLElement): boolean {
+    if (typeof window === 'undefined')
+        return false;
+    const rect = target.getBoundingClientRect();
+    const width = window.innerWidth || document.documentElement?.clientWidth || 0;
+    const height = window.innerHeight || document.documentElement?.clientHeight || 0;
+    if (width <= 0 || height <= 0)
+        return false;
+    return rect.bottom > 0 && rect.top < height && rect.right > 0 && rect.left < width;
+}
+
+function enqueueDiagramRender(muya: Muya, task: () => Promise<void>, priority = false): void {
     const state = getDiagramQueueState(muya);
     if (state.activeCount < MAX_CONCURRENT_DIAGRAM_RENDERS)
         startDiagramRender(muya, state, task);
+    else if (priority)
+        state.queue.unshift(task);
     else
         state.queue.push(task);
 }
@@ -530,11 +543,12 @@ class DiagramPreview extends Parent {
                 if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
                     return;
                 this._deferredVisibleRenderPending = false;
+                const priority = isElementVisibleInViewport(target);
                 enqueueDiagramRender(this.muya, () => {
                     if (this.muya.isDestroyed || !this.domNode?.isConnected)
                         return Promise.resolve();
                     return this.update(this._code);
-                });
+                }, priority);
             });
             queueState.observer.observe(target);
         });

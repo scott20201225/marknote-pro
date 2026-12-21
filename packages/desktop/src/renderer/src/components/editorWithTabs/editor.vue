@@ -1305,6 +1305,7 @@ const scrollToCursor = (duration = 300) => {
     if (!container) return
     const y = getCursorY()
     if (y == null) return
+    editor.value?.markScrollIntent?.('programmatic', Math.max(500, duration + 200))
     animatedScrollTo(container, container.scrollTop + y - STANDAR_Y, duration)
   })
 }
@@ -1312,6 +1313,7 @@ const scrollToCursor = (duration = 300) => {
 const scrollToCords = (y: number) => {
   const container = getScrollContainer()
   if (!container) return
+  editor.value?.markScrollIntent?.('programmatic', 600)
   // Depending on how much the user previously scrolled, sometimes the container has not fully rendered all elements.
   // Hence, container.scrollHeight < [saved scrollTop]
   // What we need to do is to temporarily add a padding to the container so that we can actually set the scrollTop without getting clamped.
@@ -1360,6 +1362,7 @@ const scrollToHeader = (slug: unknown) => {
   editor.value?.flushPendingRender?.()
   const rawEl = resolveTocHeadingElement(container, editorStore.listToc, slug)
   if (!rawEl) return
+  editor.value?.markScrollIntent?.('toc', 800)
   const liveEl = editor.value?.hydrateBlockElement?.(rawEl) ?? rawEl
   const { y } = liveEl.getBoundingClientRect()
   const delta = y - STANDAR_Y
@@ -1384,6 +1387,7 @@ const scrollToHeader = (slug: unknown) => {
 // `<a id="...">`) resolved by `FORMAT_LINK_CLICK` via `getElementById`.
 const scrollToAnchorElement = (element: unknown) => {
   if (element instanceof Element) {
+    editor.value?.markScrollIntent?.('programmatic', 600)
     const liveEl = editor.value?.hydrateBlockElement?.(element) ?? element
     scrollElementIntoView(liveEl)
   }
@@ -1394,6 +1398,7 @@ const scrollToElement = (selector: string) => {
   editor.value?.flushPendingRender?.()
   const rawEl = document.querySelector(selector)
   if (!rawEl) return
+  editor.value?.markScrollIntent?.('programmatic', 600)
   editor.value?.hydrateBlockElement?.(rawEl)
   const liveEl = document.querySelector(selector) ?? rawEl
   scrollElementIntoView(liveEl)
@@ -2171,6 +2176,7 @@ onMounted(() => {
 
         // Prevent micro shakes and unnecessary scrolling.
         if (Math.abs(startPosition - toPosition) > 2) {
+          editor.value?.markScrollIntent?.('programmatic', 400)
           animatedScrollTo(container, toPosition, 100)
         }
       }
@@ -2179,10 +2185,12 @@ onMounted(() => {
       if (container.clientHeight - y < 100) {
         // editableHeight is the lowest cursor position(till to top) that editor allowed.
         const editableHeight = container.clientHeight - 100
+        editor.value?.markScrollIntent?.('programmatic', 400)
         animatedScrollTo(container, container.scrollTop + (y - editableHeight), 0)
       } else if (y < 100) {
         // Symmetric to #628: scroll up when the cursor rises above the top edge
         // (e.g. Arrow-Up), otherwise the caret leaves the viewport (#3329).
+        editor.value?.markScrollIntent?.('programmatic', 400)
         animatedScrollTo(container, container.scrollTop + (y - 100), 0)
       }
     }

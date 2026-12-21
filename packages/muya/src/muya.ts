@@ -2397,6 +2397,13 @@ export class Muya {
         return this.editor.scrollPage?.hydrateBlockElement(el) ?? el ?? null;
     }
 
+    markScrollIntent(
+        source: 'normal' | 'toc' | 'programmatic' | 'scrollbar',
+        durationMs?: number,
+    ) {
+        this.editor.scrollPage?.markScrollIntent(source, durationMs);
+    }
+
     destroy() {
         this.isDestroyed = true;
         this.editor.scrollPage?.destroyViewportManager();

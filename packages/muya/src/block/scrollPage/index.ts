@@ -52,6 +52,9 @@ const OBSERVE_RETIRE_EXTRA_SCREENS = 1;
 const OBSERVE_JUMP_REBUILD_SCREENS = 3;
 const OBSERVE_REFRESH_MIN_SCREENS = 0.5;
 const OBSERVE_FALLBACK_RETRY_INTERVAL_MS = 500;
+const NORMAL_SCROLL_INPUT_TTL_MS = 300;
+
+export type ScrollSource = 'normal' | 'toc' | 'programmatic' | 'scrollbar';
 
 interface PendingHydrateInfo {
     inViewport: boolean;
@@ -152,6 +155,18 @@ export class ScrollPage extends Parent {
     private _evictScrollTimer: ReturnType<typeof setTimeout> | null = null;
     private _scrollEl: HTMLElement | null = null;
     private _scrollIdleHandler: (() => void) | null = null;
+    private _scrollSourceIntent: ScrollSource = 'normal';
+    private _scrollSourceIntentUntil = 0;
+    private _lastNormalInputAt = 0;
+    private _scrollbarDragging = false;
+    private _scrollInputHandlers: {
+        scrollEl: HTMLElement;
+        onWheel: () => void;
+        onTouch: () => void;
+        onKeyDown: (event: KeyboardEvent) => void;
+        onPointerDown: (event: PointerEvent) => void;
+        onPointerUp: () => void;
+    } | null = null;
     private _isActivelyScrolling = false;
     private _copyLockCount = 0;
     private _selectionChangeHandler: (() => void) | null = null;
@@ -278,6 +293,118 @@ export class ScrollPage extends Parent {
 
     isActivelyScrolling(): boolean {
         return this._isActivelyScrolling;
+    }
+
+    markScrollIntent(source: ScrollSource, durationMs = 600): void {
+        const now = this._sourceNow();
+        this._scrollSourceIntent = source;
+        if (source === 'normal') {
+            this._scrollbarDragging = false;
+            this._lastNormalInputAt = now;
+            this._scrollSourceIntentUntil = 0;
+        }
+        else {
+            this._scrollSourceIntentUntil = now + Math.max(0, durationMs);
+        }
+    }
+
+    private _sourceNow(): number {
+        return typeof performance !== 'undefined' ? performance.now() : Date.now();
+    }
+
+    private _markNormalScrollInput(): void {
+        const now = this._sourceNow();
+        this._lastNormalInputAt = now;
+        this._scrollSourceIntent = 'normal';
+        this._scrollSourceIntentUntil = 0;
+    }
+
+    private _getEffectiveScrollSource(): ScrollSource {
+        if (this._scrollbarDragging)
+            return 'scrollbar';
+        const now = this._sourceNow();
+        if (now < this._scrollSourceIntentUntil)
+            return this._scrollSourceIntent;
+        if (now - this._lastNormalInputAt <= NORMAL_SCROLL_INPUT_TTL_MS)
+            return 'normal';
+        return 'scrollbar';
+    }
+
+    private _attachScrollSourceListeners(scrollEl: HTMLElement): void {
+        if (this._scrollInputHandlers || typeof window === 'undefined')
+            return;
+
+        const onWheel = () => this._markNormalScrollInput();
+        const onTouch = () => this._markNormalScrollInput();
+        const onKeyDown = (event: KeyboardEvent) => {
+            if (
+                event.key === 'ArrowUp'
+                || event.key === 'ArrowDown'
+                || event.key === 'PageUp'
+                || event.key === 'PageDown'
+                || event.key === 'Home'
+                || event.key === 'End'
+                || event.key === ' '
+            ) {
+                this._markNormalScrollInput();
+            }
+        };
+        const onPointerDown = (event: PointerEvent) => {
+            if (event.button !== 0)
+                return;
+            const rect = scrollEl.getBoundingClientRect();
+            if (rect.width <= 0 || scrollEl.scrollHeight <= scrollEl.clientHeight)
+                return;
+            const x = event.clientX - rect.left;
+            const scrollbarWidth = Math.max(6, scrollEl.offsetWidth - scrollEl.clientWidth);
+            if (x >= scrollEl.clientWidth - 1 && x <= scrollEl.clientWidth + scrollbarWidth + 2) {
+                this._scrollbarDragging = true;
+                this._scrollSourceIntent = 'scrollbar';
+                this._scrollSourceIntentUntil = this._sourceNow() + 1000;
+            }
+        };
+        const onPointerUp = () => {
+            if (!this._scrollbarDragging)
+                return;
+            this._scrollbarDragging = false;
+            this._scrollSourceIntent = 'scrollbar';
+            this._scrollSourceIntentUntil = this._sourceNow() + 500;
+        };
+
+        window.addEventListener('wheel', onWheel, { passive: true });
+        scrollEl.addEventListener('touchstart', onTouch, { passive: true });
+        scrollEl.addEventListener('touchmove', onTouch, { passive: true });
+        window.addEventListener('keydown', onKeyDown, true);
+        scrollEl.addEventListener('pointerdown', onPointerDown, true);
+        window.addEventListener('pointerup', onPointerUp, true);
+        window.addEventListener('pointercancel', onPointerUp, true);
+        window.addEventListener('blur', onPointerUp);
+
+        this._scrollInputHandlers = {
+            scrollEl,
+            onWheel,
+            onTouch,
+            onKeyDown,
+            onPointerDown,
+            onPointerUp,
+        };
+    }
+
+    private _detachScrollSourceListeners(): void {
+        const handlers = this._scrollInputHandlers;
+        if (!handlers)
+            return;
+        if (typeof window !== 'undefined') {
+            window.removeEventListener('wheel', handlers.onWheel);
+            window.removeEventListener('keydown', handlers.onKeyDown, true);
+            window.removeEventListener('pointerup', handlers.onPointerUp, true);
+            window.removeEventListener('pointercancel', handlers.onPointerUp, true);
+            window.removeEventListener('blur', handlers.onPointerUp);
+        }
+        handlers.scrollEl.removeEventListener('touchstart', handlers.onTouch);
+        handlers.scrollEl.removeEventListener('touchmove', handlers.onTouch);
+        handlers.scrollEl.removeEventListener('pointerdown', handlers.onPointerDown, true);
+        this._scrollInputHandlers = null;
     }
 
     private _setActivelyScrolling(active: boolean): void {
@@ -719,6 +846,10 @@ export class ScrollPage extends Parent {
                 this._evictScrollTimer = setTimeout(() => {
                     this._evictScrollTimer = null;
                     this._setActivelyScrolling(false);
+                    if (!this._scrollbarDragging) {
+                        this._scrollSourceIntent = 'normal';
+                        this._scrollSourceIntentUntil = 0;
+                    }
                     // Rebalance boundary 1x7 window only after scrolling stops (avoid O(N) re-observe mid-scroll).
                     this._syncWindowMarginIfNeeded(scrollEl);
                     if (!this.muya.isDestroyed && this._viewportWindowEnabled && this._pendingHydrateBlocks.size > 0) {
@@ -730,6 +861,7 @@ export class ScrollPage extends Parent {
                 }, 120);
             };
             scrollEl.addEventListener('scroll', this._scrollIdleHandler, { passive: true });
+            this._attachScrollSourceListeners(scrollEl);
         }
     }
 
@@ -1349,6 +1481,8 @@ export class ScrollPage extends Parent {
         if (visibleTargets.length === 0 && bufferTargets.length === 0)
             return;
 
+        const visibleCount = visibleTargets.length;
+        const canPrioritizeVisible = visibleCount > 0 && Boolean(scrollRect);
         const byDocumentOrder = (a: Parent, b: Parent): number =>
             (this._topBlockIndexCache?.get(a) ?? 0) - (this._topBlockIndexCache?.get(b) ?? 0);
         visibleTargets.sort(byDocumentOrder);
@@ -1361,15 +1495,20 @@ export class ScrollPage extends Parent {
 
         let hydratedHeading = false;
         const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
-        const budgetMs = isScrolling ? SCROLL_HYDRATE_TIME_BUDGET_MS : HYDRATE_TIME_BUDGET_MS;
-        const minPerFrame = isScrolling ? SCROLL_HYDRATE_MIN_PER_FRAME : HYDRATE_MIN_PER_FRAME;
+        const scrollSource = this._getEffectiveScrollSource();
+        const isScrollbarDrag = isScrolling
+            && scrollSource === 'scrollbar'
+            && this._scrollbarDragging;
+        const budgetMs = isScrollbarDrag ? SCROLL_HYDRATE_TIME_BUDGET_MS : HYDRATE_TIME_BUDGET_MS;
+        const minPerFrame = isScrollbarDrag ? SCROLL_HYDRATE_MIN_PER_FRAME : HYDRATE_MIN_PER_FRAME;
         let processed = 0;
         let nextIndex = 0;
 
         this._withScrollAnchorPreserved(() => {
             for (; nextIndex < orderedTargets.length; nextIndex++) {
                 const block = orderedTargets[nextIndex];
-                if (!hydrateAllSync && processed >= minPerFrame) {
+                const prioritizingVisible = canPrioritizeVisible && nextIndex < visibleCount;
+                if (!hydrateAllSync && !prioritizingVisible && processed >= minPerFrame) {
                     const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - start;
                     if (elapsed >= budgetMs)
                         break;
@@ -1418,8 +1557,13 @@ export class ScrollPage extends Parent {
         if (this._scrollEl && this._scrollIdleHandler) {
             this._scrollEl.removeEventListener('scroll', this._scrollIdleHandler);
         }
+        this._detachScrollSourceListeners();
         this._scrollIdleHandler = null;
         this._scrollEl = null;
+        this._scrollSourceIntent = 'normal';
+        this._scrollSourceIntentUntil = 0;
+        this._lastNormalInputAt = 0;
+        this._scrollbarDragging = false;
         this._viewportObserver?.disconnect();
         this._viewportObserver = null;
         this._viewportResizeObserver?.disconnect();
