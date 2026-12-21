@@ -8,6 +8,8 @@ export class LinkedList<T extends ILinkedNode> {
 
     length: number = 0;
 
+    version: number = 0;
+
     * iterator(curNode = this.head, length = this.length) {
         let count = 0;
 
@@ -60,6 +62,7 @@ export class LinkedList<T extends ILinkedNode> {
             this.head = this.tail = node;
         }
         this.length += 1;
+        this.version += 1;
     }
 
     offset(node: T) {
@@ -91,6 +94,7 @@ export class LinkedList<T extends ILinkedNode> {
             this.tail = node.prev as T;
 
         this.length -= 1;
+        this.version += 1;
     }
 
     find(index: number) {
