@@ -508,5 +508,17 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
         await new Promise(resolve => setTimeout(resolve, 150));
         const bottomObserver = MockIntersectionObserver.instances.at(-1)!;
         expect(bottomObserver.options.rootMargin).toBe('3600px 0px 0px 0px');
+
+        // 10% hysteresis near a 1-screen boundary (e.g. 900px -> (2,4), then 595px <-> 605px around 600px)
+        Object.defineProperty(muya.domNode, 'scrollTop', { value: 900, configurable: true });
+        muya.domNode.dispatchEvent(new Event('scroll'));
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(MockIntersectionObserver.instances.at(-1)!.options.rootMargin).toBe('1200px 0px 2400px 0px');
+
+        const instancesAt24 = MockIntersectionObserver.instances.length;
+        Object.defineProperty(muya.domNode, 'scrollTop', { value: 595, configurable: true });
+        muya.domNode.dispatchEvent(new Event('scroll'));
+        await new Promise(resolve => setTimeout(resolve, 150));
+        expect(MockIntersectionObserver.instances.length).toBe(instancesAt24);
     });
 });

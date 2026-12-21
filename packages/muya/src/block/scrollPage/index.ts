@@ -424,10 +424,40 @@ export class ScrollPage extends Parent {
     }
 
     private _syncWindowMarginIfNeeded(root: HTMLElement): void {
-        const { topScreens, bottomScreens } = this._getViewportMargins(root);
-        if (topScreens !== this._windowTopScreens || bottomScreens !== this._windowBottomScreens) {
-            this._createViewportObserver(root);
+        const next = this._getViewportMargins(root);
+        if (next.topScreens === this._windowTopScreens && next.bottomScreens === this._windowBottomScreens) {
+            return;
         }
+
+        const scrollTop = Math.max(0, root.scrollTop ?? 0);
+        const scrollHeight = root.scrollHeight ?? 0;
+        const remainingBelow = scrollHeight > next.height
+            ? Math.max(0, scrollHeight - next.height - scrollTop)
+            : Number.POSITIVE_INFINITY;
+        const atExactExtreme = scrollTop <= 1 || remainingBelow <= 1;
+        const bucketJump = Math.max(
+            Math.abs(next.topScreens - this._windowTopScreens),
+            Math.abs(next.bottomScreens - this._windowBottomScreens),
+        );
+
+        // Apply ~10% viewport height hysteresis on 1-screen boundary steps away from
+        // exact top/bottom extremes so resting near multiples (e.g. 595px <-> 605px)
+        // does not repeatedly recreate the IntersectionObserver.
+        if (!atExactExtreme && bucketJump < 2 && this._windowTopScreens > 0 && this._windowBottomScreens > 0) {
+            const hysteresisPx = next.height * 0.1;
+            const topMod = scrollTop % next.height;
+            const topBoundaryDist = Math.min(topMod, next.height - topMod);
+            const bottomBoundaryDist = Number.isFinite(remainingBelow)
+                ? Math.min(remainingBelow % next.height, next.height - (remainingBelow % next.height))
+                : Number.POSITIVE_INFINITY;
+            const topNearBoundary = next.topScreens !== this._windowTopScreens && topBoundaryDist < hysteresisPx;
+            const bottomNearBoundary = next.bottomScreens !== this._windowBottomScreens && bottomBoundaryDist < hysteresisPx;
+            if (topNearBoundary || bottomNearBoundary) {
+                return;
+            }
+        }
+
+        this._createViewportObserver(root);
     }
 
     private _setupViewportWindow(): void {
@@ -501,6 +531,9 @@ export class ScrollPage extends Parent {
 
         this._viewportObserver?.disconnect();
         this._viewportObserver = null;
+        // Drop stale pending eviction candidates from the previous window bounds so
+        // the rebuilt observer's fresh callbacks repopulate truly offscreen blocks.
+        this._pendingEvictBlocks.clear();
         const { topScreens, bottomScreens, topPx, bottomPx } = this._getViewportMargins(root);
         this._windowTopScreens = topScreens;
         this._windowBottomScreens = bottomScreens;
