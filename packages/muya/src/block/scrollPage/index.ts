@@ -298,8 +298,10 @@ export class ScrollPage extends Parent {
     markScrollIntent(source: ScrollSource, durationMs = 600): void {
         const now = this._sourceNow();
         this._scrollSourceIntent = source;
-        if (source === 'normal') {
+        if (source !== 'scrollbar') {
             this._scrollbarDragging = false;
+        }
+        if (source === 'normal') {
             this._lastNormalInputAt = now;
             this._scrollSourceIntentUntil = 0;
         }
@@ -317,6 +319,9 @@ export class ScrollPage extends Parent {
         this._lastNormalInputAt = now;
         this._scrollSourceIntent = 'normal';
         this._scrollSourceIntentUntil = 0;
+        // Native scrollbar pointerup can be swallowed by Chromium/macOS overlay
+        // scrollbars; any normal wheel/touch/key input definitively ends the drag.
+        this._scrollbarDragging = false;
     }
 
     private _getEffectiveScrollSource(): ScrollSource {

@@ -81,6 +81,74 @@ function clearDiagramRenderCache(muya: Muya): void {
     diagramRenderCacheByMuya.delete(muya);
 }
 
+let cachedDiagramScopeCounter = 0;
+const SVG_IDREF_ATTRIBUTES = new Set([
+    'aria-labelledby',
+    'aria-describedby',
+    'aria-controls',
+    'aria-owns',
+    'for',
+    'headers',
+]);
+
+function rewriteCachedDiagramIds(root: HTMLElement): void {
+    if (!root.querySelector('svg'))
+        return;
+    const elementsWithId = Array.from(root.querySelectorAll('[id]'));
+    if (elementsWithId.length === 0)
+        return;
+
+    const prefix = `mu-diagram-scope-${++cachedDiagramScopeCounter}-`;
+    const idMap = new Map<string, string>();
+    for (const element of elementsWithId) {
+        const oldId = element.getAttribute('id');
+        if (!oldId || idMap.has(oldId))
+            continue;
+        const nextId = `${prefix}${oldId}`;
+        idMap.set(oldId, nextId);
+        element.setAttribute('id', nextId);
+    }
+    if (idMap.size === 0)
+        return;
+
+    const replacements = Array.from(idMap.entries()).map(([oldId, nextId]) => ({
+        pattern: new RegExp(`#${oldId.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w-])`, 'g'),
+        nextId,
+    }));
+    const replaceReferences = (value: string): string => {
+        let result = value;
+        for (const { pattern, nextId } of replacements)
+            result = result.replace(pattern, `#${nextId}`);
+        return result;
+    };
+
+    for (const element of Array.from(root.querySelectorAll('*'))) {
+        if (element.tagName.toLowerCase() === 'style' && element.textContent) {
+            const next = replaceReferences(element.textContent);
+            if (next !== element.textContent)
+                element.textContent = next;
+        }
+        for (const attr of Array.from(element.attributes)) {
+            if (attr.name === 'id')
+                continue;
+            if (SVG_IDREF_ATTRIBUTES.has(attr.name)) {
+                const next = attr.value
+                    .split(/\s+/)
+                    .map(id => idMap.get(id) ?? id)
+                    .join(' ');
+                if (next !== attr.value)
+                    element.setAttribute(attr.name, next);
+                continue;
+            }
+            if (!attr.value.includes('#'))
+                continue;
+            const next = replaceReferences(attr.value);
+            if (next !== attr.value)
+                element.setAttribute(attr.name, next);
+        }
+    }
+}
+
 interface DiagramRenderQueueState {
     activeCount: number;
     queue: Array<() => Promise<void>>;
@@ -1112,6 +1180,7 @@ class DiagramPreview extends Parent {
             if (cached) {
                 this.domNode!.style.minHeight = '';
                 this.domNode!.innerHTML = cached.html;
+                rewriteCachedDiagramIds(this.domNode!);
                 this._attachDiagramViewer();
                 this._restoreDiagramLayout(fig, heightBefore);
                 return;
