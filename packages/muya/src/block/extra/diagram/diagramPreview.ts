@@ -11,6 +11,75 @@ import { DIAGRAM_ICONS } from './diagramIcons';
 const debug = logger('diagramPreview:');
 
 const MAX_CONCURRENT_DIAGRAM_RENDERS = 2;
+const MAX_DIAGRAM_CACHE_ENTRIES = 24;
+const MAX_DIAGRAM_CACHE_BYTES = 5 * 1024 * 1024;
+
+interface DiagramRenderCacheEntry {
+    html: string;
+    byteSize: number;
+    height: number;
+}
+
+const diagramRenderCacheByMuya = new WeakMap<Muya, Map<string, DiagramRenderCacheEntry>>();
+
+function buildDiagramCacheKey(muya: Muya, type: string, code: string): string {
+    const options = muya.options;
+    return [
+        type,
+        options?.mermaidTheme ?? '',
+        options?.vegaTheme ?? '',
+        options?.plantumlServer ?? '',
+        options?.sequenceTheme ?? '',
+        code,
+    ].join('\u0000');
+}
+
+function getCachedDiagramRender(muya: Muya, key: string): DiagramRenderCacheEntry | null {
+    const cache = diagramRenderCacheByMuya.get(muya);
+    if (!cache)
+        return null;
+    const entry = cache.get(key);
+    if (!entry)
+        return null;
+    // Refresh LRU recency.
+    cache.delete(key);
+    cache.set(key, entry);
+    return entry;
+}
+
+function setCachedDiagramRender(muya: Muya, key: string, entry: DiagramRenderCacheEntry): void {
+    if (entry.byteSize > MAX_DIAGRAM_CACHE_BYTES)
+        return;
+    let cache = diagramRenderCacheByMuya.get(muya);
+    if (!cache) {
+        cache = new Map();
+        diagramRenderCacheByMuya.set(muya, cache);
+    }
+    cache.delete(key);
+    cache.set(key, entry);
+    while (cache.size > MAX_DIAGRAM_CACHE_ENTRIES) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey == null)
+            break;
+        cache.delete(oldestKey);
+    }
+    let totalBytes = 0;
+    for (const item of cache.values())
+        totalBytes += item.byteSize;
+    while (totalBytes > MAX_DIAGRAM_CACHE_BYTES && cache.size > 1) {
+        const oldestKey = cache.keys().next().value;
+        if (oldestKey == null)
+            break;
+        const oldest = cache.get(oldestKey);
+        if (oldest)
+            totalBytes -= oldest.byteSize;
+        cache.delete(oldestKey);
+    }
+}
+
+function clearDiagramRenderCache(muya: Muya): void {
+    diagramRenderCacheByMuya.delete(muya);
+}
 
 interface DiagramRenderQueueState {
     activeCount: number;
@@ -101,6 +170,7 @@ export function cleanupDiagramObserversForMuya(muya: Muya): void {
     state.queue.length = 0;
     state.observer?.disconnect();
     diagramQueueByMuya.delete(muya);
+    clearDiagramRenderCache(muya);
 }
 
 // Give a fixed-size `<svg>` (one with `width`/`height` px attributes but no
@@ -525,6 +595,13 @@ class DiagramPreview extends Parent {
         defer(() => {
             if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
                 return;
+            const cacheKey = buildDiagramCacheKey(this.muya, this._type, this._code);
+            if (getCachedDiagramRender(this.muya, cacheKey)) {
+                this._deferredVisibleRenderPending = false;
+                this._viewportObserveTarget = null;
+                void this.update(this._code);
+                return;
+            }
             const target = this._getViewportObserveTarget();
             if (!target)
                 return;
@@ -985,6 +1062,38 @@ class DiagramPreview extends Parent {
         };
     }
 
+    private _findDiagramScrollContainer(): HTMLElement | null {
+        let cur: HTMLElement | null = this.muya?.domNode ?? null;
+        while (cur) {
+            const oy = typeof getComputedStyle === 'function' ? getComputedStyle(cur).overflowY : '';
+            if (oy === 'auto' || oy === 'scroll' || oy === 'overlay')
+                return cur;
+            cur = cur.parentElement;
+        }
+        return null;
+    }
+
+    private _restoreDiagramLayout(fig: HTMLElement | null, heightBefore: number): void {
+        if (!fig)
+            return;
+        if ('muKeepMinHeight' in fig.dataset) {
+            fig.style.minHeight = fig.dataset.muKeepMinHeight || '';
+            delete fig.dataset.muKeepMinHeight;
+        }
+        const scrollEl = this._findDiagramScrollContainer();
+        if (scrollEl && scrollEl.scrollTop > 0 && heightBefore > 0) {
+            const heightAfter = fig.offsetHeight;
+            const delta = heightAfter - heightBefore;
+            if (Math.abs(delta) >= 0.5) {
+                const scrollTopPx = scrollEl.getBoundingClientRect().top;
+                const figTop = fig.getBoundingClientRect().top;
+                if (figTop < scrollTopPx) {
+                    scrollEl.scrollTop += delta;
+                }
+            }
+        }
+    }
+
     async update(code = this._code) {
         this._cancelViewportRender();
         const { i18n } = this.muya;
@@ -995,20 +1104,21 @@ class DiagramPreview extends Parent {
             const token = ++this._renderToken;
             this._cleanupViewer();
             const fig = this.domNode?.closest('figure.mu-diagram-block') as HTMLElement | null;
-            const findScrollEl = (): HTMLElement | null => {
-                let cur: HTMLElement | null = this.muya?.domNode ?? null;
-                while (cur) {
-                    const oy = typeof getComputedStyle === 'function' ? getComputedStyle(cur).overflowY : '';
-                    if (oy === 'auto' || oy === 'scroll' || oy === 'overlay')
-                        return cur;
-                    cur = cur.parentElement;
-                }
-                return null;
-            };
             const heightBefore = fig ? fig.offsetHeight : 0;
-            this.domNode!.innerHTML = i18n.t('Loading...');
             const { mermaidTheme, vegaTheme, plantumlServer, sequenceTheme } = this.muya.options;
             const { _type: type } = this;
+            const cacheKey = buildDiagramCacheKey(this.muya, type, code);
+            const cached = getCachedDiagramRender(this.muya, cacheKey);
+            if (cached) {
+                this.domNode!.style.minHeight = '';
+                this.domNode!.innerHTML = cached.html;
+                this._attachDiagramViewer();
+                this._restoreDiagramLayout(fig, heightBefore);
+                return;
+            }
+
+            this.domNode!.style.minHeight = '';
+            this.domNode!.innerHTML = i18n.t('Loading...');
 
             try {
                 await renderDiagram({
@@ -1023,6 +1133,21 @@ class DiagramPreview extends Parent {
                 });
                 if (token !== this._renderToken)
                     return;
+                const renderedHtml = this.domNode!.innerHTML;
+                const hasRenderableSvg = type !== 'flowchart' && type !== 'sequence'
+                    || Boolean(this.domNode!.querySelector('svg'));
+                if (renderedHtml && hasRenderableSvg) {
+                    const renderedHeight = Math.max(
+                        this.domNode!.offsetHeight || 0,
+                        this.domNode!.scrollHeight || 0,
+                        fig ? fig.offsetHeight || 0 : 0,
+                    );
+                    setCachedDiagramRender(this.muya, cacheKey, {
+                        html: renderedHtml,
+                        height: renderedHeight,
+                        byteSize: (renderedHtml.length + code.length) * 2,
+                    });
+                }
                 this._attachDiagramViewer();
             }
             catch (error) {
@@ -1041,24 +1166,8 @@ class DiagramPreview extends Parent {
                 )}</div></div>`;
             }
             finally {
-                if (token === this._renderToken && fig) {
-                    if ('muKeepMinHeight' in fig.dataset) {
-                        fig.style.minHeight = fig.dataset.muKeepMinHeight || '';
-                        delete fig.dataset.muKeepMinHeight;
-                    }
-                    const scrollEl = findScrollEl();
-                    if (scrollEl && scrollEl.scrollTop > 0 && heightBefore > 0) {
-                        const heightAfter = fig.offsetHeight;
-                        const delta = heightAfter - heightBefore;
-                        if (Math.abs(delta) >= 0.5) {
-                            const scrollTopPx = scrollEl.getBoundingClientRect().top;
-                            const figTop = fig.getBoundingClientRect().top;
-                            if (figTop < scrollTopPx) {
-                                scrollEl.scrollTop += delta;
-                            }
-                        }
-                    }
-                }
+                if (token === this._renderToken)
+                    this._restoreDiagramLayout(fig, heightBefore);
             }
         }
         else {
