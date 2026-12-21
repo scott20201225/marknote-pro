@@ -431,6 +431,7 @@ class DiagramPreview extends Parent {
     private _justDragged: boolean = false;
     private _renderToken: number = 0;
     private _deferredVisibleRenderPending: boolean = false;
+    private _viewportObserveTarget: HTMLElement | null = null;
     static override blockName = 'diagram-preview';
 
     static create(muya: Muya, state: IDiagramState) {
@@ -472,36 +473,66 @@ class DiagramPreview extends Parent {
         );
     }
 
+    private _getViewportObserveTarget(): HTMLElement | null {
+        // Observe the outer diagram figure, not the inner preview placeholder.
+        // The placeholder sits at the top of the block and is only one line tall;
+        // when a tall diagram re-enters the viewport from the bottom during
+        // reverse scrolling, observing the placeholder would defer rendering
+        // until the user scrolls all the way back to the diagram start.
+        const figure = this.domNode?.closest('figure.mu-diagram-block') as HTMLElement | null;
+        if (figure)
+            return figure;
+        if (this.parent?.blockName === 'diagram' && this.parent.domNode)
+            return this.parent.domNode;
+        return this.domNode ?? null;
+    }
+
     private _scheduleViewportRender(): void {
-        const target = this.domNode;
-        if (!target)
+        if (!this.domNode)
             return;
 
         const { i18n } = this.muya;
         this._deferredVisibleRenderPending = true;
-        target.innerHTML = `<span class="mu-diagram-placeholder">${i18n.t('Loading...')}</span>`;
+        this.domNode.innerHTML = `<span class="mu-diagram-placeholder">${i18n.t('Loading...')}</span>`;
 
-        const queueState = getDiagramQueueState(this.muya);
-        if (!queueState.observer) {
-            this._deferredVisibleRenderPending = false;
-            void this.update();
-            return;
-        }
-
-        queueState.handlers.set(target, () => {
+        // DiagramPreview is constructed before DiagramBlock.appendAttachment(),
+        // so resolve the outer figure after the current synchronous creation pass.
+        const defer = typeof queueMicrotask === 'function'
+            ? queueMicrotask
+            : (fn: () => void) => Promise.resolve().then(fn);
+        defer(() => {
             if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
                 return;
-            this._deferredVisibleRenderPending = false;
-            enqueueDiagramRender(this.muya, () => this.update(this._code));
+            const target = this._getViewportObserveTarget();
+            if (!target)
+                return;
+            this._viewportObserveTarget = target;
+
+            const queueState = getDiagramQueueState(this.muya);
+            if (!queueState.observer) {
+                this._deferredVisibleRenderPending = false;
+                this._viewportObserveTarget = null;
+                void this.update();
+                return;
+            }
+
+            queueState.handlers.set(target, () => {
+                this._viewportObserveTarget = null;
+                if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
+                    return;
+                this._deferredVisibleRenderPending = false;
+                enqueueDiagramRender(this.muya, () => this.update(this._code));
+            });
+            queueState.observer.observe(target);
         });
-        queueState.observer.observe(target);
     }
 
     private _cancelViewportRender(): void {
         if (!this._deferredVisibleRenderPending)
             return;
         this._deferredVisibleRenderPending = false;
-        const target = this.domNode;
+        const target = this._viewportObserveTarget ?? this._getViewportObserveTarget();
+        this._viewportObserveTarget = null;
         const queueState = diagramQueueByMuya.get(this.muya);
         if (target && queueState) {
             queueState.handlers.delete(target);
