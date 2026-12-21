@@ -98,7 +98,7 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
             inst => inst.options.root === muya!.domNode,
         )!;
         expect(scrollObserver).toBeDefined();
-        expect(scrollObserver.options.rootMargin).toBe('1200px 0px 1200px 0px'); // 2 * 600 = 1200 -> 1x5 window
+        expect(scrollObserver.options.rootMargin).toBe('0px 0px 3600px 0px'); // At scrollTop=0 -> 1..7 screens downward
 
         // 1. Copy lock pauses dehydration even when block goes offscreen
         muya.editor.scrollPage!.setCopyLock(true);
@@ -466,7 +466,7 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
 
         const rebuiltObserver = MockIntersectionObserver.instances.at(-1)!;
         expect(rebuiltObserver).not.toBe(firstObserver);
-        expect(rebuiltObserver.options.rootMargin).toBe('1800px 0px 1800px 0px');
+        expect(rebuiltObserver.options.rootMargin).toBe('0px 0px 5400px 0px'); // 6 * 900 = 5400 at scrollTop=0
         // Dehydrated map must stay intact across observer rebuild, and non-dehydrated overlap stays reused
         expect(muya.editor.scrollPage!.hasDehydratedBlocks()).toBe(true);
         expect(muya.editor.scrollPage!.find(12)).toBe(reusedBlock);
@@ -476,5 +476,32 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
         const restored = muya.editor.scrollPage!.find(5) as any;
         expect(restored.domNode.dataset.muDehydrated).toBeUndefined();
         expect(restored.domNode.textContent).toContain('Paragraph content block number');
+    });
+
+    it('uses symmetric 1x7 in middle and shifts unused buffer to top at document bottom', async () => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+
+        const md = buildLargeMarkdown(85);
+        muya = new Muya(host, { markdown: md });
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
+        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 12000, configurable: true });
+        muya.init();
+
+        for (let i = 0; i < 30 && muya.editor.scrollPage!.hasPendingRender(); i++) {
+            await flushRaf();
+        }
+
+        // Scroll to middle (scrollTop=2400 -> >= 3*600 above & below): symmetric ±1800px (1x7)
+        Object.defineProperty(muya.domNode, 'scrollTop', { value: 2400, configurable: true });
+        muya.domNode.dispatchEvent(new Event('scroll'));
+        const middleObserver = MockIntersectionObserver.instances.at(-1)!;
+        expect(middleObserver.options.rootMargin).toBe('1800px 0px 1800px 0px');
+
+        // Scroll to bottom (scrollTop=11400 -> remainingBelow=0): shift all 6 screens upward (max-7..max)
+        Object.defineProperty(muya.domNode, 'scrollTop', { value: 11400, configurable: true });
+        muya.domNode.dispatchEvent(new Event('scroll'));
+        const bottomObserver = MockIntersectionObserver.instances.at(-1)!;
+        expect(bottomObserver.options.rootMargin).toBe('3600px 0px 0px 0px');
     });
 });

@@ -27,8 +27,12 @@ export function buildReferenceLabelRegExp(label: string) {
 
 export const SEGMENTED_RENDER_BYTE_THRESHOLD = 10 * 1024;
 export const INITIAL_SYNC_BLOCK_COUNT = 50;
-const CHUNK_TIME_BUDGET_MS = 8;
-const MIN_BLOCKS_PER_CHUNK = 16;
+const CHUNK_TIME_BUDGET_MS = 6;
+const MIN_BLOCKS_PER_CHUNK = 12;
+const SCROLL_CHUNK_TIME_BUDGET_MS = 3;
+const SCROLL_MIN_BLOCKS_PER_CHUNK = 4;
+const VIEWPORT_HALF_BUFFER_SCREENS = 3;
+const VIEWPORT_TOTAL_BUFFER_SCREENS = VIEWPORT_HALF_BUFFER_SCREENS * 2;
 const EVICT_BATCH_LIMIT = 40;
 const MID_SCROLL_EVICT_THRESHOLD = 600;
 const HYDRATE_SYNC_FAST_COUNT = 8;
@@ -102,6 +106,8 @@ export class ScrollPage extends Parent {
     private _viewportResizeObserver: ResizeObserver | null = null;
     private _lastViewportHeight = 0;
     private _lastViewportWidth = 0;
+    private _windowTopScreens = 0;
+    private _windowBottomScreens = VIEWPORT_TOTAL_BUFFER_SCREENS;
     private _pendingEvictBlocks = new Set<Parent>();
     private _pendingHydrateBlocks = new Map<Parent, boolean>();
     private _dehydratedBlocks = new Map<Parent, string>();
@@ -373,14 +379,55 @@ export class ScrollPage extends Parent {
         return false;
     }
 
-    private _getViewportMarginPx(): number {
-        const root = this._getScrollContainer() || this.muya.domNode;
+    private _getViewportMargins(root: HTMLElement | null): {
+        height: number;
+        topScreens: number;
+        bottomScreens: number;
+        topPx: number;
+        bottomPx: number;
+    } {
         const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
         const height = root?.clientHeight || winH || 800;
         this._lastViewportHeight = height;
-        // 1x1 current viewport + 2x above + 2x below = 1x5 active window
-        // (naturally scales between 1x1 and 1x5 at document boundaries).
-        return Math.round(height * 2);
+
+        const scrollTop = Math.max(0, root?.scrollTop ?? 0);
+        const scrollHeight = root?.scrollHeight ?? 0;
+        const half = VIEWPORT_HALF_BUFFER_SCREENS;
+        const totalBuf = VIEWPORT_TOTAL_BUFFER_SCREENS;
+
+        // Keep up to 1x7 active screens at all scroll positions: normally 3 above +
+        // 1 current + 3 below; at document top/bottom boundaries redistribute the
+        // unused side to the other side (e.g. top -> 1..7, bottom -> max-7..max).
+        const aboveScreens = Math.min(half, Math.ceil(scrollTop / height));
+        const hasScrollableContent = scrollHeight > height;
+        const remainingBelow = hasScrollableContent
+            ? Math.max(0, scrollHeight - height - scrollTop)
+            : Number.POSITIVE_INFINITY;
+        const belowScreens = hasScrollableContent
+            ? Math.min(half, Math.ceil(remainingBelow / height))
+            : half;
+
+        const topScreens = belowScreens < half
+            ? Math.min(totalBuf - belowScreens, Math.ceil(scrollTop / height) + (half - belowScreens))
+            : aboveScreens;
+        const bottomScreens = aboveScreens < half
+            ? Math.min(totalBuf, totalBuf - topScreens)
+            : belowScreens;
+
+        return {
+            height,
+            topScreens,
+            bottomScreens,
+            topPx: Math.round(height * topScreens),
+            bottomPx: Math.round(height * bottomScreens),
+        };
+    }
+
+    private _syncWindowMarginIfNeeded(root: HTMLElement): void {
+        const { topScreens, bottomScreens } = this._getViewportMargins(root);
+        if (topScreens !== this._windowTopScreens || bottomScreens !== this._windowBottomScreens) {
+            this._createViewportObserver(root);
+        }
     }
 
     private _setupViewportWindow(): void {
@@ -431,12 +478,14 @@ export class ScrollPage extends Parent {
         if (scrollEl && !this._scrollIdleHandler) {
             this._scrollIdleHandler = () => {
                 this._isActivelyScrolling = true;
+                this._syncWindowMarginIfNeeded(scrollEl);
                 if (this._evictScrollTimer !== null) {
                     clearTimeout(this._evictScrollTimer);
                 }
                 this._evictScrollTimer = setTimeout(() => {
                     this._evictScrollTimer = null;
                     this._isActivelyScrolling = false;
+                    this._syncWindowMarginIfNeeded(scrollEl);
                     if (!this.muya.isDestroyed && this._viewportWindowEnabled && !this._hasDehydrationLock() && this._pendingEvictBlocks.size > 0) {
                         this._scheduleEvictSweep();
                     }
@@ -452,7 +501,9 @@ export class ScrollPage extends Parent {
 
         this._viewportObserver?.disconnect();
         this._viewportObserver = null;
-        const margin = this._getViewportMarginPx();
+        const { topScreens, bottomScreens, topPx, bottomPx } = this._getViewportMargins(root);
+        this._windowTopScreens = topScreens;
+        this._windowBottomScreens = bottomScreens;
 
         this._viewportObserver = new IntersectionObserver(
             (entries) => {
@@ -499,7 +550,7 @@ export class ScrollPage extends Parent {
             },
             {
                 root,
-                rootMargin: `${margin}px 0px ${margin}px 0px`,
+                rootMargin: `${topPx}px 0px ${bottomPx}px 0px`,
             },
         );
 
@@ -943,13 +994,15 @@ export class ScrollPage extends Parent {
         const states = this._pendingStates;
         const nodes: Parent[] = [];
         const start = typeof performance !== 'undefined' ? performance.now() : Date.now();
+        const budgetMs = this._isActivelyScrolling ? SCROLL_CHUNK_TIME_BUDGET_MS : CHUNK_TIME_BUDGET_MS;
+        const minBlocks = this._isActivelyScrolling ? SCROLL_MIN_BLOCKS_PER_CHUNK : MIN_BLOCKS_PER_CHUNK;
         let count = 0;
 
         while (this._pendingIndex < states.length) {
             nodes.push(this._createTopLevelBlock(states[this._pendingIndex++]));
             count++;
             const elapsed = (typeof performance !== 'undefined' ? performance.now() : Date.now()) - start;
-            if (count >= MIN_BLOCKS_PER_CHUNK && elapsed >= CHUNK_TIME_BUDGET_MS)
+            if (count >= minBlocks && elapsed >= budgetMs)
                 break;
         }
 
