@@ -327,14 +327,22 @@ class CodeBlockContent extends Content {
             && Boolean(fullLengthLang)
             && loadedLanguages.has(fullLengthLang)
             && /\S/.test(text)
-            && isMuyaScrollingForCode(this.muya);
+            && isMuyaScrollingForCode(this.muya)
+            && this.muya.editor?.activeContentBlock !== this;
         if (shouldDeferHighlight) {
             domNode.innerHTML = code;
             this._appendTrailingBreak(domNode, text);
+            this._updateLineNumbers(text);
             this._updatePreviewIfHave(text);
             scheduleCodeHighlightWhenIdle(this.muya, this, () => {
-                if (!this.muya.isDestroyed && this.domNode?.isConnected)
-                    this.update();
+                if (
+                    this.muya.isDestroyed
+                    || !this.domNode?.isConnected
+                    || this.muya.editor?.activeContentBlock === this
+                ) {
+                    return;
+                }
+                this.update(undefined, highlights);
             });
             return;
         }

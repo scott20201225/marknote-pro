@@ -573,7 +573,11 @@ class DiagramPreview extends Parent {
                 if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
                     return;
                 this._deferredVisibleRenderPending = false;
-                enqueueDiagramRender(this.muya, () => this.update(this._code));
+                enqueueDiagramRender(this.muya, () => {
+                    if (this.muya.isDestroyed || !this.domNode?.isConnected)
+                        return Promise.resolve();
+                    return this.update(this._code);
+                });
             });
             queueState.observer.observe(target);
         });
