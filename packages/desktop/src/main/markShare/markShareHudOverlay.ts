@@ -821,6 +821,7 @@ export class MarkShareHudOverlay {
     })
 
     win.webContents.once('did-finish-load', () => {
+      if (this.transferWin !== win) return
       this.transferReady = true
       this.flushTransferState()
     })
@@ -883,9 +884,10 @@ export class MarkShareHudOverlay {
     })
 
     win.webContents.once('did-finish-load', () => {
+      if (this.noticeWin !== win) return
       this.noticeReady = true
       this.flushNoticeState()
-      if (this.noticeWin === win && win.isVisible()) {
+      if (win.isVisible()) {
         this.armNoticeTimers()
       }
     })
