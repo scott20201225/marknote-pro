@@ -40,8 +40,8 @@ const MID_SCROLL_EVICT_THRESHOLD = 600;
 const HYDRATE_SYNC_FAST_COUNT = 8;
 const HYDRATE_TIME_BUDGET_MS = 6;
 const HYDRATE_MIN_PER_FRAME = 6;
-const SCROLL_HYDRATE_TIME_BUDGET_MS = 3;
-const SCROLL_HYDRATE_MIN_PER_FRAME = 3;
+const SCROLL_HYDRATE_TIME_BUDGET_MS = 5;
+const SCROLL_HYDRATE_MIN_PER_FRAME = 5;
 const SCROLL_HYDRATE_NEAR_SCREENS = 1;
 const SCROLL_EVICT_TIME_BUDGET_MS = 2;
 const SCROLL_EVICT_MIN_PER_FRAME = 2;
@@ -1342,7 +1342,7 @@ export class ScrollPage extends Parent {
             if (inViewport) {
                 visibleTargets.push(block);
             }
-            else if (!isScrolling || distance <= nearLimit) {
+            else {
                 bufferTargets.push({ block, distance });
             }
         }
