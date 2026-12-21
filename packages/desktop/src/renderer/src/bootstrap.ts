@@ -142,6 +142,14 @@ const bootstrapRenderer = (): void => {
   // RendererPaths has no string index signature, so widen through `unknown`.
   window.marknotepro = marknotepro as unknown as Window['marknotepro']
 
+  const isTransparentHelperWindow =
+    type === 'clipboard' ||
+    type === 'capture' ||
+    type === 'pin' ||
+    type === 'pin-toolbar'
+  if (!isTransparentHelperWindow && typeof document !== 'undefined' && document.body)
+    document.body.classList.add('frosted-opaque')
+
   configureLogger()
 }
 

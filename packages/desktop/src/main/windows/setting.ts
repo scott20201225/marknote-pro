@@ -55,6 +55,9 @@ class SettingWindow extends BaseWindow {
       if (isWindows || titleBarStyle === 'native') {
         winOptions.frame = true
       }
+      if (isWindows) {
+        winOptions.backgroundMaterial = 'none'
+      }
       winOptions.backgroundColor = this._getPreferredBackgroundColor(theme)
     }
     let win: BrowserWindow | null = (this.browserWindow = new BrowserWindow(winOptions))
