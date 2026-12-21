@@ -164,13 +164,13 @@ function enqueueDiagramRender(muya: Muya, task: () => Promise<void>, priority = 
 }
 
 export function cleanupDiagramObserversForMuya(muya: Muya): void {
+    clearDiagramRenderCache(muya);
     const state = diagramQueueByMuya.get(muya);
     if (!state)
         return;
     state.queue.length = 0;
     state.observer?.disconnect();
     diagramQueueByMuya.delete(muya);
-    clearDiagramRenderCache(muya);
 }
 
 // Give a fixed-size `<svg>` (one with `width`/`height` px attributes but no
