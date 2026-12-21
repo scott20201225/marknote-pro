@@ -294,6 +294,20 @@ export class ScrollPage extends Parent {
         return this._isActivelyScrolling;
     }
 
+    getCurrentViewportStartIndex(): number {
+        if (this._lastScrollAnchorBlock && this._lastScrollAnchorBlock.parent === this) {
+            const idx = this._getTopBlockIndex(this._lastScrollAnchorBlock);
+            if (idx != null && idx >= 0)
+                return idx;
+        }
+        if (this._observedFirst && this._observedFirst.parent === this) {
+            const idx = this._getTopBlockIndex(this._observedFirst);
+            if (idx != null && idx >= 0)
+                return idx;
+        }
+        return 0;
+    }
+
     shouldUseCompactPrewarmWindow(): boolean {
         if (!this._isActivelyScrolling)
             return false;

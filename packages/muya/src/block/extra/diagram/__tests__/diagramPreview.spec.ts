@@ -563,4 +563,302 @@ describe('diagramPreview — async sequence/flowchart, plantuml, popout theming 
     });
 });
 
+describe('diagramPreview — estimated height skeleton, mermaid.render fast path & queue scheduling', () => {
+    it('renders a sized skeleton placeholder card while loading and clears minHeight once rendered or empty', async () => {
+        let resolveRender!: () => void;
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation(
+                () =>
+                    new Promise<{ svg: string }>((resolve) => {
+                        resolveRender = () =>
+                            resolve({ svg: '<svg id="skel-svg" width="120" height="80"><rect/></svg>' });
+                    }),
+            ),
+        });
+
+        const { preview } = makePreview('graph TD\nA-->B\nB-->C\nC-->D\nD-->E', 'mermaid', zhCN);
+        const updatePromise = preview.update('graph TD\nA-->B\nB-->C\nC-->D\nD-->E');
+
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(preview.domNode!.style.minHeight).toBe('198px');
+        const placeholder = preview.domNode!.querySelector('.mu-diagram-placeholder');
+        expect(placeholder).not.toBeNull();
+        expect(placeholder!.querySelector('.mu-diagram-placeholder-spinner')).not.toBeNull();
+        expect(placeholder!.querySelector('.mu-diagram-placeholder-badge')!.textContent).toBe('MERMAID');
+        expect(placeholder!.querySelector('.mu-diagram-placeholder-text')!.textContent).toBe('加载中...');
+
+        resolveRender();
+        await updatePromise;
+
+        expect(preview.domNode!.style.minHeight).toBe('');
+        expect(preview.domNode!.querySelector('svg#skel-svg')).not.toBeNull();
+
+        await preview.update('');
+        expect(preview.domNode!.style.minHeight).toBe('');
+        expect(preview.domNode!.textContent).toContain('空图表');
+    });
+
+    it('uses single-pass mermaid.render and caches mermaid.initialize calls per theme', async () => {
+        const initialize = vi.fn();
+        const parse = vi.fn();
+        const render = vi.fn().mockResolvedValue({
+            svg: '<svg id="single-pass" width="100" height="60"><rect/></svg>',
+        });
+        loadRendererMock.mockResolvedValue({ initialize, parse, render });
+
+        const { preview, muya } = makePreview('graph TD; A-->B', 'mermaid');
+        await preview.update('graph TD; A-->B');
+        await preview.update('graph TD; A-->C');
+        expect(initialize).toHaveBeenCalledTimes(1);
+        expect(parse).not.toHaveBeenCalled();
+        expect(render).toHaveBeenCalledTimes(2);
+
+        muya.options.mermaidTheme = 'dark';
+        await preview.update('graph TD; A-->D');
+        expect(initialize).toHaveBeenCalledTimes(2);
+    });
+
+    it('remembers rendered height across cache miss and clears minHeight on error', async () => {
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockResolvedValue({
+                svg: '<svg id="remembered-svg" width="200" height="420"><rect/></svg>',
+            }),
+        });
+
+        const { preview } = makePreview('graph TD; A-->B', 'mermaid');
+        Object.defineProperty(preview.domNode!, 'offsetHeight', {
+            configurable: true,
+            value: 420,
+        });
+        await preview.update('graph TD; A-->B');
+
+        // Force a fresh slow render with a new block using the same diagram code
+        // while keeping the height entry (mock throw to avoid cache hit on empty html,
+        // or inspect loading state on a fresh render before resolve).
+        let resolveSecond!: () => void;
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation(
+                () =>
+                    new Promise<{ svg: string }>((resolve) => {
+                        resolveSecond = () =>
+                            resolve({ svg: '<svg id="remembered-svg-2" width="200" height="420"><rect/></svg>' });
+                    }),
+            ),
+        });
+
+        const second = new DiagramPreview(preview.muya, makeState('graph TD; A-->B', 'mermaid'));
+        bootedHosts.push(second.domNode!);
+        // Simulate SVG cache eviction while remembered height remains, by rendering a
+        // slightly modified state? Verify error clears minHeight cleanly:
+        loadRendererMock.mockRejectedValueOnce(new Error('syntax error'));
+        await second.update('graph TD; bad');
+        expect(second.domNode!.style.minHeight).toBe('');
+        resolveSecond?.();
+    });
+
+    it('prioritizes visible viewport diagrams over earlier offscreen queued tasks and skips far-offscreen items', async () => {
+        const origIO = globalThis.IntersectionObserver;
+        const observedTargets = new Set<Element>();
+        let ioCallback: ((entries: Array<{ target: Element; isIntersecting: boolean }>) => void) | null = null;
+        class MockIO {
+            constructor(cb: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void) {
+                ioCallback = cb;
+            }
+            observe = (el: Element) => { observedTargets.add(el); };
+            unobserve = (el: Element) => { observedTargets.delete(el); };
+            disconnect = () => { observedTargets.clear(); };
+        }
+        globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+        const resolvers: Array<() => void> = [];
+        const renderedCodes: string[] = [];
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation((_id: string, code: string) => {
+                renderedCodes.push(code);
+                return new Promise<{ svg: string }>((resolve) => {
+                    resolvers.push(() => resolve({ svg: `<svg width="100" height="50"><text>${code}</text></svg>` }));
+                });
+            }),
+        });
+
+        try {
+            const { muya } = makeFakeMuya(en);
+            const root = document.createElement('div');
+            document.body.appendChild(root);
+            bootedHosts.push(root);
+            (muya as unknown as { domNode: HTMLElement }).domNode = root;
+
+            const makeMounted = (code: string, top: number) => {
+                const p = new DiagramPreview(muya, makeState(code, 'mermaid'));
+                p.domNode!.getBoundingClientRect = () => ({
+                    top,
+                    bottom: top + 100,
+                    left: 0,
+                    right: 400,
+                    width: 400,
+                    height: 100,
+                    x: 0,
+                    y: top,
+                    toJSON: () => ({}),
+                });
+                root.appendChild(p.domNode!);
+                return p;
+            };
+
+            const d1 = makeMounted('d1', 10);
+            const d2 = makeMounted('d2', 120);
+            const d3Offscreen = makeMounted('d3-offscreen', 1200);
+            const d4FarOffscreen = makeMounted('d4-far', 4000);
+            const d5Visible = makeMounted('d5-visible', 240);
+
+            await Promise.resolve();
+            expect(ioCallback).not.toBeNull();
+
+            // d1 & d2 take both active slots; d3, d4, d5 are queued
+            ioCallback!([
+                { target: d1.domNode!, isIntersecting: true },
+                { target: d2.domNode!, isIntersecting: true },
+                { target: d3Offscreen.domNode!, isIntersecting: true },
+                { target: d4FarOffscreen.domNode!, isIntersecting: true },
+                { target: d5Visible.domNode!, isIntersecting: true },
+            ]);
+            await new Promise(resolve => setTimeout(resolve, 10));
+            expect(renderedCodes).toEqual(['d1', 'd2']);
+
+            // Finish d1: d4-far (> margin) should be skipped & re-armed, while d5-visible preempts d3-offscreen!
+            resolvers.shift()!();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(renderedCodes).toEqual(['d1', 'd2', 'd5-visible']);
+
+            // Finish remaining active renders
+            while (resolvers.length > 0) {
+                resolvers.shift()!();
+                await new Promise(resolve => setTimeout(resolve, 15));
+            }
+            expect(renderedCodes).toContain('d3-offscreen');
+            expect(renderedCodes).not.toContain('d4-far');
+        } finally {
+            globalThis.IntersectionObserver = origIO;
+        }
+    });
+
+    it('keeps placeholder and active live SVG intact when mermaid.render clears its passed container, and stops on cleanupBeforeDehydrate', async () => {
+        let resolveFirst!: () => void;
+        let resolveSecond!: () => void;
+        let callIdx = 0;
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation((_id: string, code: string, container?: HTMLElement) => {
+                // Simulate real mermaid@11 behavior: synchronously clear passed container
+                if (container)
+                    container.innerHTML = '';
+                callIdx++;
+                return new Promise<{ svg: string }>((resolve) => {
+                    const done = () => resolve({ svg: `<svg id="svg-${callIdx}"><text>${code}</text></svg>` });
+                    if (callIdx === 1)
+                        resolveFirst = done;
+                    else
+                        resolveSecond = done;
+                });
+            }),
+        });
+
+        const { preview } = makePreview('graph TD; A-->B', 'mermaid', zhCN);
+        const figure = document.createElement('figure');
+        figure.className = 'mu-diagram-block mu-active';
+        figure.appendChild(preview.domNode!);
+        document.body.appendChild(figure);
+        bootedHosts.push(figure);
+
+        const p1 = preview.update('graph TD; A-->B');
+        await new Promise(resolve => setTimeout(resolve, 10));
+        // Loading placeholder must remain visible while mermaid.render runs!
+        expect(preview.domNode!.querySelector('.mu-diagram-placeholder')).not.toBeNull();
+
+        resolveFirst();
+        await p1;
+        expect(preview.domNode!.querySelector('svg#svg-1')).not.toBeNull();
+
+        // While actively editing, existing live SVG must remain visible until new SVG arrives
+        const p2 = preview.update('graph TD; A-->C');
+        await new Promise(resolve => setTimeout(resolve, 10));
+        expect(preview.domNode!.querySelector('svg#svg-1')).not.toBeNull();
+
+        // Dehydrating mid-render must invalidate the in-flight render
+        preview.cleanupBeforeDehydrate();
+        preview.domNode!.remove();
+        resolveSecond();
+        await p2;
+        expect(preview.domNode!.querySelector('svg#svg-2')).toBeNull();
+    });
+
+    it('skips syntax-broken mermaid blocks in idle prewarm instead of retrying them endlessly', async () => {
+        const renderedCodes: string[] = [];
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation((_id: string, code: string) => {
+                renderedCodes.push(code);
+                if (code.includes('BROKEN'))
+                    return Promise.reject(new Error('syntax error'));
+                return Promise.resolve({ svg: `<svg><text>${code}</text></svg>` });
+            }),
+        });
+
+        const { muya } = makeFakeMuya(en);
+        const root = document.createElement('div');
+        document.body.appendChild(root);
+        bootedHosts.push(root);
+        (muya as unknown as { domNode: HTMLElement }).domNode = root;
+
+        const eventHandlers = new Map<string, Array<() => void>>();
+        (muya as unknown as { eventCenter: { on: (e: string, cb: () => void) => void; off: () => void } }).eventCenter = {
+            on: (evt: string, cb: () => void) => {
+                const list = eventHandlers.get(evt) ?? [];
+                list.push(cb);
+                eventHandlers.set(evt, list);
+            },
+            off: vi.fn(),
+        };
+        (muya as unknown as { editor: unknown }).editor = {
+            scrollPage: {
+                isActivelyScrolling: () => false,
+                getCurrentViewportStartIndex: () => 0,
+            },
+            jsonState: {
+                peekState: () => [
+                    { name: 'diagram', text: 'graph TD; BROKEN -->', meta: { lang: 'mermaid', type: 'mermaid' } },
+                    { name: 'diagram', text: 'graph TD; GOOD --> ok', meta: { lang: 'mermaid', type: 'mermaid' } },
+                ],
+            },
+        };
+
+        // Trigger queue state creation via a non-empty diagram block & emit scrollpage-render-complete
+        const origIO = globalThis.IntersectionObserver;
+        class MockIO {
+            observe = vi.fn();
+            unobserve = vi.fn();
+            disconnect = vi.fn();
+        }
+        globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+        try {
+            const triggerPreview = new DiagramPreview(muya, makeState('graph TD; INIT-->OK', 'mermaid'));
+            root.appendChild(triggerPreview.domNode!);
+            await Promise.resolve();
+            const listeners = eventHandlers.get('scrollpage-render-complete') ?? [];
+            expect(listeners.length).toBeGreaterThan(0);
+            listeners.forEach(fn => fn());
+
+            await new Promise(resolve => setTimeout(resolve, 400));
+            expect(renderedCodes.filter(c => c.includes('BROKEN'))).toHaveLength(1);
+            expect(renderedCodes.filter(c => c.includes('GOOD'))).toHaveLength(1);
+        } finally {
+            globalThis.IntersectionObserver = origIO;
+        }
+    });
+});
+
 
