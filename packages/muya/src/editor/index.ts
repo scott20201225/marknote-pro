@@ -412,6 +412,14 @@ export class Editor {
         const { selection, scrollPage } = this;
         const { anchorBlock, anchorPath, anchor, focus } = selection;
 
+        if (
+            (scrollPage?.hasPendingRender() || scrollPage?.hasDehydratedBlocks())
+            && anchorPath.length > 0
+            && typeof anchorPath[0] === 'number'
+        ) {
+            scrollPage.hydrateTopBlockIndex(anchorPath[0]);
+        }
+
         // Restore the user's last caret when it is still in the tree, so a
         // focus() triggered after a blur (e.g. the command palette) keeps
         // block-level commands operating on the block the user was editing
@@ -451,6 +459,7 @@ export class Editor {
     }
 
     updateContents(operations: JSONOp, selection: Nullable<IHistorySelection>, source: string) {
+        this.scrollPage?.ensureAllHydrated();
         const muya = this._muya;
         // ot-json1 no-op (`null`) is forwarded to dispatch — JSONState
         // short-circuits internally so listeners still see a json-change
@@ -537,6 +546,7 @@ export class Editor {
      * DOM from the json state.
      */
     rebuildContents(operations: JSONOp, selection: Nullable<IHistorySelection>, source: string) {
+        this.scrollPage?.cancelPendingRender();
         this.jsonState.dispatch(operations, source);
 
         const state = this.jsonState.getState();

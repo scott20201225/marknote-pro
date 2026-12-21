@@ -10,6 +10,77 @@ import { DIAGRAM_ICONS } from './diagramIcons';
 
 const debug = logger('diagramPreview:');
 
+const MAX_CONCURRENT_DIAGRAM_RENDERS = 2;
+
+interface DiagramRenderQueueState {
+    activeCount: number;
+    queue: Array<() => void>;
+    observer: IntersectionObserver | null;
+    handlers: WeakMap<Element, () => void>;
+}
+
+const diagramQueueByMuya = new WeakMap<Muya, DiagramRenderQueueState>();
+
+function getDiagramQueueState(muya: Muya): DiagramRenderQueueState {
+    let state = diagramQueueByMuya.get(muya);
+    if (state)
+        return state;
+
+    const handlers = new WeakMap<Element, () => void>();
+    let observer: IntersectionObserver | null = null;
+
+    if (typeof IntersectionObserver !== 'undefined') {
+        observer = new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting)
+                        continue;
+                    const trigger = handlers.get(entry.target);
+                    if (trigger) {
+                        handlers.delete(entry.target);
+                        observer?.unobserve(entry.target);
+                        trigger();
+                    }
+                }
+            },
+            { rootMargin: '600px 0px' },
+        );
+    }
+
+    state = { activeCount: 0, queue: [], observer, handlers };
+    diagramQueueByMuya.set(muya, state);
+    return state;
+}
+
+function enqueueDiagramRender(muya: Muya, task: () => Promise<void>): void {
+    const state = getDiagramQueueState(muya);
+    const run = () => {
+        state.activeCount++;
+        Promise.resolve()
+            .then(task)
+            .finally(() => {
+                state.activeCount = Math.max(0, state.activeCount - 1);
+                const next = state.queue.shift();
+                if (next)
+                    next();
+            });
+    };
+
+    if (state.activeCount < MAX_CONCURRENT_DIAGRAM_RENDERS)
+        run();
+    else
+        state.queue.push(run);
+}
+
+export function cleanupDiagramObserversForMuya(muya: Muya): void {
+    const state = diagramQueueByMuya.get(muya);
+    if (!state)
+        return;
+    state.queue.length = 0;
+    state.observer?.disconnect();
+    diagramQueueByMuya.delete(muya);
+}
+
 // Give a fixed-size `<svg>` (one with `width`/`height` px attributes but no
 // `viewBox`) a viewBox derived from those dimensions, so `max-width: 100%`
 // scales it down to fit instead of clipping it. Returns true once applied.
@@ -359,6 +430,7 @@ class DiagramPreview extends Parent {
     private _viewerCleanup?: () => void;
     private _justDragged: boolean = false;
     private _renderToken: number = 0;
+    private _deferredVisibleRenderPending: boolean = false;
     static override blockName = 'diagram-preview';
 
     static create(muya: Muya, state: IDiagramState) {
@@ -384,7 +456,57 @@ class DiagramPreview extends Parent {
         };
         this.createDomNode();
         this._attachDOMEvents();
-        this.update();
+        if (this._shouldDeferViewportRender(text)) {
+            this._scheduleViewportRender();
+        }
+        else {
+            this.update();
+        }
+    }
+
+    private _shouldDeferViewportRender(text: string): boolean {
+        return (
+            Boolean(text)
+            && Boolean(this.muya?.domNode)
+            && typeof IntersectionObserver !== 'undefined'
+        );
+    }
+
+    private _scheduleViewportRender(): void {
+        const target = this.domNode;
+        if (!target)
+            return;
+
+        const { i18n } = this.muya;
+        this._deferredVisibleRenderPending = true;
+        target.innerHTML = `<span class="mu-diagram-placeholder">${i18n.t('Loading...')}</span>`;
+
+        const queueState = getDiagramQueueState(this.muya);
+        if (!queueState.observer) {
+            this._deferredVisibleRenderPending = false;
+            void this.update();
+            return;
+        }
+
+        queueState.handlers.set(target, () => {
+            if (!this._deferredVisibleRenderPending || this.muya.isDestroyed)
+                return;
+            this._deferredVisibleRenderPending = false;
+            enqueueDiagramRender(this.muya, () => this.update(this._code));
+        });
+        queueState.observer.observe(target);
+    }
+
+    private _cancelViewportRender(): void {
+        if (!this._deferredVisibleRenderPending)
+            return;
+        this._deferredVisibleRenderPending = false;
+        const target = this.domNode;
+        const queueState = diagramQueueByMuya.get(this.muya);
+        if (target && queueState) {
+            queueState.handlers.delete(target);
+            queueState.observer?.unobserve(target);
+        }
     }
 
     override getState(): TState {
@@ -399,8 +521,13 @@ class DiagramPreview extends Parent {
         this._viewerCleanup = undefined;
     }
 
-    override remove(source = 'user') {
+    cleanupBeforeDehydrate() {
+        this._cancelViewportRender();
         this._cleanupViewer();
+    }
+
+    override remove(source = 'user') {
+        this.cleanupBeforeDehydrate();
         if ((this.muya as any)?.editor?.jsonState) {
             super.remove(source);
         }
@@ -801,6 +928,7 @@ class DiagramPreview extends Parent {
     }
 
     async update(code = this._code) {
+        this._cancelViewportRender();
         const { i18n } = this.muya;
         if (this._code !== code)
             this._code = code;
@@ -808,6 +936,18 @@ class DiagramPreview extends Parent {
         if (code) {
             const token = ++this._renderToken;
             this._cleanupViewer();
+            const fig = this.domNode?.closest('figure.mu-diagram-block') as HTMLElement | null;
+            const findScrollEl = (): HTMLElement | null => {
+                let cur: HTMLElement | null = this.muya?.domNode ?? null;
+                while (cur) {
+                    const oy = typeof getComputedStyle === 'function' ? getComputedStyle(cur).overflowY : '';
+                    if (oy === 'auto' || oy === 'scroll' || oy === 'overlay')
+                        return cur;
+                    cur = cur.parentElement;
+                }
+                return null;
+            };
+            const heightBefore = fig ? fig.offsetHeight : 0;
             this.domNode!.innerHTML = i18n.t('Loading...');
             const { mermaidTheme, vegaTheme, plantumlServer, sequenceTheme } = this.muya.options;
             const { _type: type } = this;
@@ -841,6 +981,26 @@ class DiagramPreview extends Parent {
                     PREVIEW_DOMPURIFY_CONFIG,
                     true,
                 )}</div></div>`;
+            }
+            finally {
+                if (token === this._renderToken && fig) {
+                    if ('muKeepMinHeight' in fig.dataset) {
+                        fig.style.minHeight = fig.dataset.muKeepMinHeight || '';
+                        delete fig.dataset.muKeepMinHeight;
+                    }
+                    const scrollEl = findScrollEl();
+                    if (scrollEl && scrollEl.scrollTop > 0 && heightBefore > 0) {
+                        const heightAfter = fig.offsetHeight;
+                        const delta = heightAfter - heightBefore;
+                        if (Math.abs(delta) >= 0.5) {
+                            const scrollTopPx = scrollEl.getBoundingClientRect().top;
+                            const figTop = fig.getBoundingClientRect().top;
+                            if (figTop < scrollTopPx) {
+                                scrollEl.scrollTop += delta;
+                            }
+                        }
+                    }
+                }
             }
         }
         else {

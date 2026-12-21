@@ -87,6 +87,58 @@ const LANG_HASH = {
     'math-block': 'latex',
 };
 
+interface SharedCodeLineObserverState {
+    resizeObserver: ResizeObserver | null;
+    intersectionObserver: IntersectionObserver | null;
+    resizeCallbacks: WeakMap<Element, () => void>;
+    visibleCallbacks: WeakMap<Element, () => void>;
+}
+
+const codeLineObserverByMuya = new WeakMap<Muya, SharedCodeLineObserverState>();
+
+function getSharedCodeLineObserver(muya: Muya): SharedCodeLineObserverState {
+    let state = codeLineObserverByMuya.get(muya);
+    if (state)
+        return state;
+
+    const resizeCallbacks = new WeakMap<Element, () => void>();
+    const visibleCallbacks = new WeakMap<Element, () => void>();
+
+    const resizeObserver = typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver((entries) => {
+            for (const entry of entries) {
+                resizeCallbacks.get(entry.target)?.();
+            }
+        })
+        : null;
+
+    const intersectionObserver = typeof IntersectionObserver !== 'undefined' && muya?.domNode
+        ? new IntersectionObserver(
+            (entries) => {
+                for (const entry of entries) {
+                    if (!entry.isIntersecting)
+                        continue;
+                    visibleCallbacks.get(entry.target)?.();
+                }
+            },
+            { rootMargin: '400px 0px' },
+        )
+        : null;
+
+    state = { resizeObserver, intersectionObserver, resizeCallbacks, visibleCallbacks };
+    codeLineObserverByMuya.set(muya, state);
+    return state;
+}
+
+export function cleanupCodeBlockObserversForMuya(muya: Muya): void {
+    const state = codeLineObserverByMuya.get(muya);
+    if (!state)
+        return;
+    state.resizeObserver?.disconnect();
+    state.intersectionObserver?.disconnect();
+    codeLineObserverByMuya.delete(muya);
+}
+
 function hasStateMeta(
     state: CodeContentState,
 ): state is ICodeBlockState | IDiagramState | IFrontmatterState {
@@ -215,7 +267,9 @@ class CodeBlockContent extends Content {
     }
 
     private _lastLineCount = -1;
-    private _lineNumberResizeObserver: ResizeObserver | null = null;
+    private _lineNumberObserved = false;
+    private _lineNumberVisible = false;
+    private _lineNumberRepositionQueued = false;
 
     private _updateLineNumbers(text: string) {
         if (!this.muya.options.codeBlockLineNumbers)
@@ -231,20 +285,79 @@ class CodeBlockContent extends Content {
         this._observeLineNumberResize(wrapper);
     }
 
-    // Re-measure the gutter after any code-block reflow (initial render, font /
-    // wrap change, content edit, viewport resize). Fires post-layout, so it
-    // can't read stale positions; owns all repositioning.
-    private _observeLineNumberResize(wrapper: HTMLElement) {
-        if (this._lineNumberResizeObserver != null || typeof ResizeObserver === 'undefined')
+    private _scheduleLineNumberReposition(wrapper: HTMLElement, codeEl: HTMLElement) {
+        if (this._lineNumberRepositionQueued)
             return;
-        const codeEl = this.domNode!;
-        this._lineNumberResizeObserver = new ResizeObserver(() => {
+        this._lineNumberRepositionQueued = true;
+        const run = () => {
+            this._lineNumberRepositionQueued = false;
             if (codeEl.isConnected && wrapper.isConnected)
                 repositionLineNumberSpans(wrapper, codeEl);
-            else
-                this._lineNumberResizeObserver?.disconnect();
+        };
+        if (typeof requestAnimationFrame === 'function')
+            requestAnimationFrame(run);
+        else
+            run();
+    }
+
+    // Re-measure the gutter via per-Muya shared ResizeObserver / IntersectionObserver
+    // so documents with hundreds of code blocks never allocate hundreds of observers
+    // or trigger offscreen synchronous layout thrashing on initial open.
+    private _observeLineNumberResize(wrapper: HTMLElement) {
+        if (this._lineNumberObserved)
+            return;
+        const codeEl = this.domNode!;
+        const observerState = getSharedCodeLineObserver(this.muya);
+        if (!observerState.resizeObserver)
+            return;
+
+        this._lineNumberObserved = true;
+        this._lineNumberVisible = observerState.intersectionObserver == null;
+
+        observerState.resizeCallbacks.set(codeEl, () => {
+            if (!codeEl.isConnected || !wrapper.isConnected) {
+                this._unobserveLineNumberResize();
+                return;
+            }
+            if (this._lineNumberVisible)
+                this._scheduleLineNumberReposition(wrapper, codeEl);
         });
-        this._lineNumberResizeObserver.observe(codeEl);
+        observerState.resizeObserver.observe(codeEl);
+
+        if (observerState.intersectionObserver) {
+            observerState.visibleCallbacks.set(codeEl, () => {
+                if (!codeEl.isConnected || !wrapper.isConnected) {
+                    this._unobserveLineNumberResize();
+                    return;
+                }
+                this._lineNumberVisible = true;
+                this._scheduleLineNumberReposition(wrapper, codeEl);
+            });
+            observerState.intersectionObserver.observe(codeEl);
+        }
+    }
+
+    private _unobserveLineNumberResize() {
+        if (!this._lineNumberObserved)
+            return;
+        this._lineNumberObserved = false;
+        const codeEl = this.domNode;
+        const observerState = codeLineObserverByMuya.get(this.muya);
+        if (codeEl && observerState) {
+            observerState.resizeCallbacks.delete(codeEl);
+            observerState.visibleCallbacks.delete(codeEl);
+            observerState.resizeObserver?.unobserve(codeEl);
+            observerState.intersectionObserver?.unobserve(codeEl);
+        }
+    }
+
+    cleanupObservers() {
+        this._unobserveLineNumberResize();
+    }
+
+    override remove(source = 'user') {
+        this._unobserveLineNumberResize();
+        return super.remove(source);
     }
 
     override inputHandler(event: Event): void {

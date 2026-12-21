@@ -5,10 +5,14 @@
   >
     <div class="title">
       <span>{{ t('sideBar.toc.title') }}</span>
+      <span v-if="isStreamingToc" class="toc-streaming-badge">
+        <span class="toc-streaming-dot" />
+        {{ renderedTocCount }} / {{ totalTocCount }}
+      </span>
     </div>
     <el-tree
-      v-if="keyedToc.length"
-      :data="keyedToc"
+      v-if="visibleKeyedToc.length"
+      :data="visibleKeyedToc"
       node-key="key"
       :default-expanded-keys="expandedKeys"
       :props="defaultProps"
@@ -23,7 +27,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useEditorStore } from '@/store/editor'
 import { usePreferencesStore } from '@/store/preferences'
 import { deriveKeyedToc, type KeyedTocNode } from '@/util/tocKeys'
@@ -31,6 +35,34 @@ import bus from '../../bus'
 import { storeToRefs } from 'pinia'
 import { useI18n } from 'vue-i18n'
 import { ArrowRight } from '@element-plus/icons-vue'
+
+const TOC_STREAM_CHUNK_SIZE = 80
+
+const countKeyedNodes = (nodes: KeyedTocNode[]): number => {
+  let count = 0
+  for (const node of nodes) {
+    count += 1 + countKeyedNodes(node.children)
+  }
+  return count
+}
+
+const takeKeyedNodes = (nodes: KeyedTocNode[], budget: { remaining: number }): KeyedTocNode[] => {
+  const result: KeyedTocNode[] = []
+  for (const node of nodes) {
+    if (budget.remaining <= 0) break
+    budget.remaining -= 1
+    const children = budget.remaining > 0 && node.children.length
+      ? takeKeyedNodes(node.children, budget)
+      : []
+    result.push({
+      key: node.key,
+      label: node.label,
+      slug: node.slug,
+      children
+    })
+  }
+  return result
+}
 
 const { t } = useI18n()
 
@@ -42,12 +74,84 @@ const defaultProps = {
   label: 'label'
 }
 
-const { toc } = storeToRefs(editorStore)
+const { toc, currentFile } = storeToRefs(editorStore)
 const { wordWrapInToc } = storeToRefs(preferencesStore)
 
 // Stable per-node key so el-tree preserves the user's expand/collapse state
 // across content edits (#3028) and tab switches (#3791). See deriveKeyedToc.
 const keyedToc = computed<KeyedTocNode[]>(() => deriveKeyedToc(toc.value))
+const totalTocCount = computed<number>(() => countKeyedNodes(keyedToc.value))
+
+// Dynamically stream large outlines (> TOC_STREAM_CHUNK_SIZE items) across animation frames
+// while guaranteeing the full outline completes rather than blocking the first paint.
+const visibleLimit = ref<number>(TOC_STREAM_CHUNK_SIZE)
+let streamRafId: number | null = null
+
+const cancelTocStream = (): void => {
+  if (streamRafId !== null) {
+    window.cancelAnimationFrame(streamRafId)
+    streamRafId = null
+  }
+}
+
+const scheduleTocStream = (total: number): void => {
+  cancelTocStream()
+  if (total <= visibleLimit.value) {
+    visibleLimit.value = total
+    return
+  }
+  const step = (): void => {
+    streamRafId = null
+    if (visibleLimit.value >= total) return
+    visibleLimit.value = Math.min(total, visibleLimit.value + TOC_STREAM_CHUNK_SIZE)
+    if (visibleLimit.value < total) {
+      streamRafId = window.requestAnimationFrame(step)
+    }
+  }
+  streamRafId = window.requestAnimationFrame(step)
+}
+
+watch(
+  [() => currentFile.value?.id, totalTocCount],
+  ([fileId, total], prev) => {
+    const prevFileId = prev?.[0]
+    const prevTotal = prev?.[1]
+    cancelTocStream()
+    if (total <= TOC_STREAM_CHUNK_SIZE) {
+      visibleLimit.value = total
+      return
+    }
+    // If editing inside the same already-streamed document, keep the expanded
+    // outline intact so typing a heading does not collapse and re-stream.
+    if (
+      fileId === prevFileId &&
+      typeof prevTotal === 'number' &&
+      prevTotal > TOC_STREAM_CHUNK_SIZE &&
+      visibleLimit.value >= prevTotal
+    ) {
+      visibleLimit.value = total
+      return
+    }
+    visibleLimit.value = TOC_STREAM_CHUNK_SIZE
+    scheduleTocStream(total)
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  cancelTocStream()
+})
+
+const isStreamingToc = computed<boolean>(
+  () => totalTocCount.value > TOC_STREAM_CHUNK_SIZE && visibleLimit.value < totalTocCount.value
+)
+const renderedTocCount = computed<number>(() => Math.min(visibleLimit.value, totalTocCount.value))
+
+const visibleKeyedToc = computed<KeyedTocNode[]>(() => {
+  const total = totalTocCount.value
+  if (total <= visibleLimit.value) return keyedToc.value
+  return takeKeyedNodes(keyedToc.value, { remaining: visibleLimit.value })
+})
 
 // Track which headings the user collapsed, by stable key (#3028). Headings are
 // expanded by default; a collapse is remembered here.
@@ -78,7 +182,7 @@ const expandedKeys = computed<string[]>(() => {
       walk(node.children, collapsed)
     }
   }
-  walk(keyedToc.value, false)
+  walk(visibleKeyedToc.value, false)
   return keys
 })
 
@@ -114,6 +218,29 @@ const handleClick = (data: { slug?: unknown }): void => {
   letter-spacing: 0.01em;
   margin: 0;
   padding: 14px 14px 8px;
+}
+
+.toc-streaming-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.72;
+  font-variant-numeric: tabular-nums;
+}
+
+.toc-streaming-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--highlightThemeColor, #3b82f6);
+  animation: toc-pulse 1s ease-in-out infinite;
+}
+
+@keyframes toc-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.1); }
 }
 
 .document-toc-close {

@@ -135,8 +135,32 @@ class TextSelection {
         this._emitSelectionChange();
     }
 
+    hasNonCollapsedSelection(): boolean {
+        const domSel = this._doc.getSelection();
+        if (domSel && domSel.rangeCount > 0 && !domSel.isCollapsed) {
+            const { anchorNode, focusNode } = domSel;
+            if (
+                this._muya.domNode.contains(anchorNode)
+                && this._muya.domNode.contains(focusNode)
+            ) {
+                return true;
+            }
+        }
+        if (
+            this.anchorBlock?.outMostBlock
+            && this.focusBlock?.outMostBlock
+            && this.anchor
+            && this.focus
+            && (this.anchorBlock !== this.focusBlock || this.anchor.offset !== this.focus.offset)
+        ) {
+            return true;
+        }
+        return false;
+    }
+
     selectAllContent() {
         const { _scrollPage: scrollPage } = this;
+        scrollPage?.ensureAllHydrated();
         const aBlock = scrollPage?.firstContentInDescendant();
         const fBlock = scrollPage?.lastContentInDescendant();
 

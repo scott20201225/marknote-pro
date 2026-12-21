@@ -3,19 +3,22 @@ import type { RouteRecordRaw } from 'vue-router'
 // shim in src/types/renderer.d.ts. Vite handles extension-less imports at
 // runtime, but vue-tsc needs the suffix.
 import App from '@/pages/app.vue'
-import Preference from '@/pages/preference.vue'
-import ClipboardModal from '@/pages/clipboardModal.vue'
-import ScreenCapture from '@/pages/screenCapture.vue'
-import PinWindow from '@/pages/pinWindow.vue'
-import PinToolbar from '@/pages/pinToolbar.vue'
-import General from '@/prefComponents/general/index.vue'
-import Editor from '@/prefComponents/editor/index.vue'
-import Markdown from '@/prefComponents/markdown/index.vue'
-import SpellChecker from '@/prefComponents/spellchecker/index.vue'
-import Theme from '@/prefComponents/theme/index.vue'
-import Image from '@/prefComponents/image/index.vue'
-import Keybindings from '@/prefComponents/keybindings/index.vue'
-import Terminal from '@/prefComponents/terminal/index.vue'
+
+// Lazy-load secondary windows and setting panels so opening the main editor window
+// does not parse/compile Preference, Capture, Pin or Settings components up front.
+const Preference = () => import('@/pages/preference.vue')
+const ClipboardModal = () => import('@/pages/clipboardModal.vue')
+const ScreenCapture = () => import('@/pages/screenCapture.vue')
+const PinWindow = () => import('@/pages/pinWindow.vue')
+const PinToolbar = () => import('@/pages/pinToolbar.vue')
+const General = () => import('@/prefComponents/general/index.vue')
+const Editor = () => import('@/prefComponents/editor/index.vue')
+const Markdown = () => import('@/prefComponents/markdown/index.vue')
+const SpellChecker = () => import('@/prefComponents/spellchecker/index.vue')
+const Theme = () => import('@/prefComponents/theme/index.vue')
+const Image = () => import('@/prefComponents/image/index.vue')
+const Keybindings = () => import('@/prefComponents/keybindings/index.vue')
+const Terminal = () => import('@/prefComponents/terminal/index.vue')
 
 const parseSettingsPage = (type: string | null | undefined): string => {
   let pageUrl = '/preference'

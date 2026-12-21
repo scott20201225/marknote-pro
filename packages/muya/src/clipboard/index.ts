@@ -29,11 +29,11 @@ class Clipboard {
     public copyInfo: string = '';
 
     get selection() {
-        return this.muya.editor.selection;
+        return this.muya.editor?.selection;
     }
 
     get scrollPage() {
-        return this.muya.editor.scrollPage;
+        return this.muya.editor?.scrollPage;
     }
 
     static create(muya: Muya) {
@@ -56,10 +56,16 @@ class Clipboard {
 
             const isCut = event.type === 'cut';
 
-            this.copyHandler(event);
+            this.scrollPage?.setCopyLock(true);
+            try {
+                this.copyHandler(event);
 
-            if (isCut)
-                this.cutHandler();
+                if (isCut)
+                    this.cutHandler();
+            }
+            finally {
+                this.scrollPage?.setCopyLock(false);
+            }
         };
 
         const keydownHandler = (event: Event) => {
@@ -112,16 +118,28 @@ class Clipboard {
         eventCenter.attachDOMEvent(document, 'keydown', keydownHandler);
     }
 
-    getClipboardData(): IClipboardPayload {
-        return getClipboardData(this);
+    getClipboardData(options?: { includeHtml?: boolean }): IClipboardPayload {
+        return getClipboardData(this, options);
     }
 
     copyHandler(event: ClipboardEvent): void {
-        writeClipboardData(this, event);
+        this.scrollPage?.setCopyLock(true);
+        try {
+            writeClipboardData(this, event);
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     cutHandler(): void {
-        cutSelection(this);
+        this.scrollPage?.setCopyLock(true);
+        try {
+            cutSelection(this);
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     pasteHandler(
@@ -133,27 +151,51 @@ class Clipboard {
     }
 
     copyAsMarkdown() {
-        this.copyType = CopyType.COPY_AS_MARKDOWN;
-        document.execCommand('copy');
-        this.copyType = CopyType.NORMAL;
+        this.scrollPage?.setCopyLock(true);
+        try {
+            this.copyType = CopyType.COPY_AS_MARKDOWN;
+            document.execCommand('copy');
+            this.copyType = CopyType.NORMAL;
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     copyAsHtml() {
-        this.copyType = CopyType.COPY_AS_HTML;
-        document.execCommand('copy');
-        this.copyType = CopyType.NORMAL;
+        this.scrollPage?.setCopyLock(true);
+        try {
+            this.copyType = CopyType.COPY_AS_HTML;
+            document.execCommand('copy');
+            this.copyType = CopyType.NORMAL;
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     copyAsRich() {
-        this.copyType = CopyType.COPY_AS_RICH;
-        document.execCommand('copy');
-        this.copyType = CopyType.NORMAL;
+        this.scrollPage?.setCopyLock(true);
+        try {
+            this.copyType = CopyType.COPY_AS_RICH;
+            document.execCommand('copy');
+            this.copyType = CopyType.NORMAL;
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     copyAsExcel() {
-        this.copyType = CopyType.COPY_AS_EXCEL;
-        document.execCommand('copy');
-        this.copyType = CopyType.NORMAL;
+        this.scrollPage?.setCopyLock(true);
+        try {
+            this.copyType = CopyType.COPY_AS_EXCEL;
+            document.execCommand('copy');
+            this.copyType = CopyType.NORMAL;
+        }
+        finally {
+            this.scrollPage?.setCopyLock(false);
+        }
     }
 
     // Chromium removed programmatic clipboard reads via

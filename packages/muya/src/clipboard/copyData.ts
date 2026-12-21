@@ -11,9 +11,48 @@ import StateToMarkdown from '../state/stateToMarkdown';
 import { getClipBoardHtml, getSanitizeClipboardHtml } from '../utils/marked';
 import { CopyType } from './types';
 
+export const MAX_CLIPBOARD_COPY_CHARS = 50_000;
+
 export interface IClipboardPayload {
     html: string;
     text: string;
+    truncated?: boolean;
+}
+
+function estimateStateChars(state: TState | undefined): number {
+    if (!state)
+        return 0;
+    let total = typeof (state as { text?: unknown }).text === 'string'
+        ? (state as { text: string }).text.length + 2
+        : 2;
+    const children = (state as { children?: TState[] }).children;
+    if (Array.isArray(children)) {
+        for (const child of children) {
+            total += estimateStateChars(child);
+        }
+    }
+    return total;
+}
+
+export function truncateClipboardText(
+    text: string,
+    limit: number = MAX_CLIPBOARD_COPY_CHARS,
+): { text: string; truncated: boolean } {
+    if (text.length <= limit)
+        return { text, truncated: false };
+
+    let end = limit;
+    // Avoid splitting a UTF-16 surrogate pair.
+    const prevCode = text.charCodeAt(end - 1);
+    if (prevCode >= 0xD800 && prevCode <= 0xDBFF) {
+        end -= 1;
+    }
+
+    const slice = text.slice(0, end);
+    const minBreak = Math.floor(end * 0.7);
+    const lastNewline = slice.lastIndexOf('\n');
+    const cleanText = lastNewline > minBreak ? slice.slice(0, lastNewline) : slice;
+    return { text: cleanText, truncated: true };
 }
 
 // Document-order resolution of a cross-block selection: the start/end outmost
@@ -351,38 +390,80 @@ function collectSameOutMostBlockState(order: ICopyOrder): TState[] {
     return copyState;
 }
 
-function collectCopyState(order: ICopyOrder): TState[] {
+function collectCopyState(
+    clipboard: Clipboard,
+    order: ICopyOrder,
+): { copyState: TState[]; hitBudget: boolean } {
     const { anchorOutMostBlock, focusOutMostBlock, startOutBlock, endOutBlock } = order;
 
-    if (anchorOutMostBlock === focusOutMostBlock)
-        return collectSameOutMostBlockState(order);
+    if (anchorOutMostBlock === focusOutMostBlock) {
+        return { copyState: collectSameOutMostBlockState(order), hitBudget: false };
+    }
 
     const copyState: TState[] = [];
     appendPartialState(copyState, order, 'start');
-    // Get State between the start outmost block and the end outmost block.
+    let approxChars = 0;
+    for (const s of copyState) {
+        approxChars += estimateStateChars(s);
+    }
+
+    // Read dehydrated middle blocks straight from jsonState.peekState() without inflating DOM,
+    // and stop early once selection comfortably exceeds MAX_CLIPBOARD_COPY_CHARS.
+    const maxScanBudget = MAX_CLIPBOARD_COPY_CHARS + 2048;
+    let hitBudget = false;
     let node: Nullable<TreeNode> = startOutBlock?.next;
     while (node && node !== endOutBlock) {
-        copyState.push((node as Parent).getState());
+        if (approxChars > maxScanBudget) {
+            hitBudget = true;
+            break;
+        }
+        const parentNode = node as Parent;
+        const state = clipboard.scrollPage?.getTopLevelBlockState
+            ? clipboard.scrollPage.getTopLevelBlockState(parentNode)
+            : parentNode.getState();
+        copyState.push(state);
+        approxChars += estimateStateChars(state);
         node = node.next;
     }
-    appendPartialState(copyState, order, 'end');
 
-    return copyState;
+    if (!hitBudget && approxChars <= maxScanBudget) {
+        appendPartialState(copyState, order, 'end');
+    }
+    else {
+        hitBudget = true;
+    }
+
+    return { copyState, hitBudget };
 }
 
-export function getClipboardData(clipboard: Clipboard): IClipboardPayload {
+export function getClipboardData(
+    clipboard: Clipboard,
+    dataOptions?: { includeHtml?: boolean },
+): IClipboardPayload {
     const { copyType, copyInfo } = clipboard;
+    const includeHtml = dataOptions?.includeHtml ?? true;
+
     if (copyType === CopyType.COPY_CODE_CONTENT) {
+        const capped = truncateClipboardText(copyInfo);
         return {
             html: '',
-            text: copyInfo,
+            text: capped.text,
+            truncated: capped.truncated,
         };
     }
 
     // A frozen cross-cell table selection copies just that rectangle.
     const tableData = getTableSelectionClipboardData(clipboard);
-    if (tableData != null)
-        return tableData;
+    if (tableData != null) {
+        const capped = truncateClipboardText(tableData.text);
+        return {
+            html: capped.truncated && includeHtml
+                ? getClipBoardHtml(capped.text, buildHtmlOptions(clipboard.muya.options))
+                : (includeHtml ? tableData.html : ''),
+            text: capped.text,
+            truncated: capped.truncated,
+        };
+    }
 
     const selection = clipboard.selection.getSelection();
     if (selection == null)
@@ -402,9 +483,14 @@ export function getClipboardData(clipboard: Clipboard): IClipboardPayload {
         const begin = Math.min(anchor.offset, focus.offset);
         const end = Math.max(anchor.offset, focus.offset);
 
-        const text = anchorBlock.text.substring(begin, end);
+        const rawText = anchorBlock.text.substring(begin, end);
+        const capped = truncateClipboardText(rawText);
 
-        return { html: getClipBoardHtml(text, options), text };
+        return {
+            html: includeHtml ? getClipBoardHtml(capped.text, options) : '',
+            text: capped.text,
+            truncated: capped.truncated,
+        };
     }
 
     // Handle select multiple blocks.
@@ -412,12 +498,14 @@ export function getClipboardData(clipboard: Clipboard): IClipboardPayload {
     if (order == null)
         return { html: '', text: '' };
 
-    const copyState = collectCopyState(order);
+    const { copyState, hitBudget } = collectCopyState(clipboard, order);
 
-    const text = new StateToMarkdown().generate(copyState);
-    const html = getClipBoardHtml(text, options);
+    const rawText = new StateToMarkdown().generate(copyState);
+    const capped = truncateClipboardText(rawText);
+    const truncated = capped.truncated || hitBudget;
+    const html = includeHtml ? getClipBoardHtml(capped.text, options) : '';
 
-    return { html, text };
+    return { html, text: capped.text, truncated };
 }
 
 export function writeClipboardData(
@@ -440,10 +528,19 @@ export function writeClipboardData(
     }
 
     const { copyType } = clipboard;
-    const { html, text }
+    const needsRichHtml
+        = copyType === CopyType.COPY_AS_RICH || copyType === CopyType.COPY_AS_EXCEL;
+    const payload
         = copyType === CopyType.COPY_AS_EXCEL
-            ? getTableSelectionExcelClipboardData(clipboard) ?? clipboard.getClipboardData()
-            : clipboard.getClipboardData();
+            ? getTableSelectionExcelClipboardData(clipboard) ?? clipboard.getClipboardData({ includeHtml: true })
+            : clipboard.getClipboardData({ includeHtml: needsRichHtml });
+    const { html, text } = payload;
+
+    if (payload.truncated) {
+        clipboard.muya.eventCenter?.emit('clipboard-copy-truncated', {
+            limit: MAX_CLIPBOARD_COPY_CHARS,
+        });
+    }
 
     // Mirror native copy behavior: leave the system clipboard untouched
     // when the selection has nothing to contribute, so a previous copy

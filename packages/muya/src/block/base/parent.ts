@@ -130,6 +130,24 @@ class Parent extends TreeNode {
     }
 
     /**
+     * Append a batch of pre-created child nodes using a single DocumentFragment
+     * insertion (no OT operations emitted; used for initial / chunked rendering).
+     */
+    protected appendBatch(nodes: Parent[]) {
+        if (nodes.length === 0)
+            return;
+
+        const frag = this.domNode!.ownerDocument.createDocumentFragment();
+        for (const node of nodes) {
+            node.parent = this;
+            if (node.domNode)
+                frag.appendChild(node.domNode);
+        }
+        this.domNode!.appendChild(frag);
+        this.children.append(...nodes);
+    }
+
+    /**
      * This method will only be used when initialization.
      * @param  {...any} nodes attachment blocks
      */
@@ -230,6 +248,16 @@ class Parent extends TreeNode {
         });
     }
 
+    /**
+     * Detach all children without dispatching user edit ops or invoking
+     * subclass overrides such as Table.empty() (which clears cell text in jsonState).
+     */
+    clearChildrenSilently(): void {
+        this.forEach((child) => {
+            this.removeChild(child, 'api');
+        });
+    }
+
     removeChild(node: TreeNode, source = 'user') {
         if (!this.children.contains(node)) {
             debug.warn(
@@ -240,7 +268,7 @@ class Parent extends TreeNode {
         if (node.isParent())
             node.remove(source);
         else if (node.isContent())
-            node.remove();
+            node.remove(source);
 
         return node;
     }

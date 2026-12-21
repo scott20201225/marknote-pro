@@ -122,6 +122,10 @@ class Selection {
         return this._text.getSelection();
     }
 
+    hasNonCollapsedSelection(): boolean {
+        return this._table.hasSelection || this._text.hasNonCollapsedSelection();
+    }
+
     setSelection(anchor: IAnchorFocusInfo, focus: IAnchorFocusInfo): void {
         this._text.setSelection(anchor, focus);
     }

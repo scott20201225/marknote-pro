@@ -32,6 +32,11 @@
               />
               <template v-else>{{ projectDisplayName }}</template>
             </span>
+            <span
+              v-if="isWorkspaceScanning"
+              class="workspace-scan-dot"
+              aria-hidden="true"
+            />
             <button
               type="button"
               class="note-navigation-toggle"
@@ -173,7 +178,7 @@ const layoutStore = useLayoutStore()
 const editorStore = useEditorStore()
 
 // Computed properties
-const { createCache, renameCache, clipboard } = storeToRefs(projectStore)
+const { createCache, renameCache, clipboard, isWorkspaceScanning } = storeToRefs(projectStore)
 const { selectedNotePath } = storeToRefs(projectStore)
 const { noteNavigationMode, sideBarWidth, noteListWidth } = storeToRefs(layoutStore)
 const { currentFile } = storeToRefs(editorStore)
@@ -769,5 +774,18 @@ watch(
 }
 .bold {
   font-weight: 600;
+}
+.workspace-scan-dot {
+  width: 6px;
+  height: 6px;
+  flex-shrink: 0;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--highlightThemeColor, #3b82f6);
+  animation: workspace-scan-pulse 1s ease-in-out infinite;
+}
+@keyframes workspace-scan-pulse {
+  0%, 100% { opacity: 0.3; transform: scale(0.85); }
+  50% { opacity: 1; transform: scale(1.15); }
 }
 </style>

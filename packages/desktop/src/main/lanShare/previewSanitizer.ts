@@ -221,43 +221,124 @@ export function sanitizePreviewHtml(html: string): string {
   })
 }
 
-export function renderSafeMarkdownHtml(md: string): string {
-  try {
-    const renderer = new marked.Renderer()
-    const origText = renderer.text.bind(renderer)
-    renderer.html = (rawHtml: string) => escapeHtml(rawHtml)
-    renderer.text = function (text: string) {
-      let res = origText(text)
-      res = res.replace(/\[ \]/g, '<input type="checkbox" disabled class="inline-checkbox">')
-      res = res.replace(/\[[xX]\]/g, '<input type="checkbox" checked disabled class="inline-checkbox">')
-      return res
-    }
-    renderer.table = function (header: string, body: string) {
-      return `<div class="table-wrapper"><table><thead>${header}</thead><tbody>${body}</tbody></table></div>`
-    }
-    renderer.listitem = function (text: string, task: boolean, checked: boolean) {
-      if (task) {
-        const cleanText = text.replace(/^<input[^>]+>/, '').trim()
-        return `<li class="task-list-item"><input type="checkbox" ${checked ? 'checked' : ''} disabled class="task-checkbox"> <span>${cleanText}</span></li>`
+export const LAN_SHARE_SEGMENTED_THRESHOLD_BYTES = 10 * 1024
+export const LAN_SHARE_CHUNK_TARGET_BYTES = 5 * 1024
+
+/**
+ * Split large Markdown content (>= 10KB) at safe top-level block boundaries
+ * without cutting inside fenced code blocks or Markdown tables.
+ */
+export function splitMarkdownIntoSafeChunks(
+  md: string,
+  targetBytes: number = LAN_SHARE_CHUNK_TARGET_BYTES,
+  thresholdBytes: number = LAN_SHARE_SEGMENTED_THRESHOLD_BYTES
+): string[] {
+  if (!md || Buffer.byteLength(md, 'utf8') < thresholdBytes) {
+    return [md]
+  }
+
+  const lines = md.split(/\r?\n/)
+  const chunks: string[] = []
+  let currentLines: string[] = []
+  let currentBytes = 0
+  let fenceChar: '`' | '~' | null = null
+  let fenceLen = 0
+  let inTable = false
+
+  const flushChunk = () => {
+    if (currentLines.length === 0) return
+    chunks.push(currentLines.join('\n'))
+    currentLines = []
+    currentBytes = 0
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!
+    const lineBytes = Buffer.byteLength(line, 'utf8') + 1
+
+    const fenceMatch = line.match(/^\s{0,3}(`{3,}|~{3,})/)
+    if (fenceMatch) {
+      const marker = fenceMatch[1]!
+      const ch = marker[0] as '`' | '~'
+      if (!fenceChar) {
+        fenceChar = ch
+        fenceLen = marker.length
+      } else if (fenceChar === ch && marker.length >= fenceLen && /^\s*$/.test(line.slice(fenceMatch[0].length))) {
+        fenceChar = null
+        fenceLen = 0
       }
-      return `<li>${text}</li>`
-    }
-    renderer.link = function (href: string, title: string | null | undefined, text: string) {
-      const safeHref = sanitizePreviewUrl(href, false)
-      const isExternal = /^https?:\/\//i.test(safeHref)
-      const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
-      const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''
-      return `<a href="${escapeHtml(safeHref)}"${titleAttr}${targetAttr}>${text}</a>`
-    }
-    renderer.image = function (href: string, title: string | null | undefined, text: string) {
-      const safeSrc = sanitizePreviewUrl(href, true)
-      if (safeSrc === '#') {
-        return escapeHtml(text || '')
-      }
-      const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
-      return `<img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(text || '')}"${titleAttr}>`
     }
 
+    const trimmed = line.trim()
+    if (!fenceChar) {
+      if (trimmed.startsWith('|')) {
+        inTable = true
+      } else if (trimmed === '') {
+        inTable = false
+      } else if (inTable && !trimmed.includes('|')) {
+        inTable = false
+      }
+    }
+
+    const isSafeBoundaryBeforeLine =
+      !fenceChar &&
+      !inTable &&
+      currentBytes >= targetBytes &&
+      (trimmed === '' || /^#{1,6}\s/.test(line) || /^(?:---|\*\*\*|___)\s*$/.test(trimmed))
+
+    if (isSafeBoundaryBeforeLine) {
+      flushChunk()
+    }
+
+    currentLines.push(line)
+    currentBytes += lineBytes
+  }
+
+  flushChunk()
+  return chunks.length > 0 ? chunks : [md]
+}
+
+function createSafeMarkdownRenderer(): marked.Renderer {
+  const renderer = new marked.Renderer()
+  const origText = renderer.text.bind(renderer)
+  renderer.html = (rawHtml: string) => escapeHtml(rawHtml)
+  renderer.text = function (text: string) {
+    let res = origText(text)
+    res = res.replace(/\[ \]/g, '<input type="checkbox" disabled class="inline-checkbox">')
+    res = res.replace(/\[[xX]\]/g, '<input type="checkbox" checked disabled class="inline-checkbox">')
+    return res
+  }
+  renderer.table = function (header: string, body: string) {
+    return `<div class="table-wrapper"><table><thead>${header}</thead><tbody>${body}</tbody></table></div>`
+  }
+  renderer.listitem = function (text: string, task: boolean, checked: boolean) {
+    if (task) {
+      const cleanText = text.replace(/^<input[^>]+>/, '').trim()
+      return `<li class="task-list-item"><input type="checkbox" ${checked ? 'checked' : ''} disabled class="task-checkbox"> <span>${cleanText}</span></li>`
+    }
+    return `<li>${text}</li>`
+  }
+  renderer.link = function (href: string, title: string | null | undefined, text: string) {
+    const safeHref = sanitizePreviewUrl(href, false)
+    const isExternal = /^https?:\/\//i.test(safeHref)
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+    const targetAttr = isExternal ? ' target="_blank" rel="noopener noreferrer"' : ''
+    return `<a href="${escapeHtml(safeHref)}"${titleAttr}${targetAttr}>${text}</a>`
+  }
+  renderer.image = function (href: string, title: string | null | undefined, text: string) {
+    const safeSrc = sanitizePreviewUrl(href, true)
+    if (safeSrc === '#') {
+      return escapeHtml(text || '')
+    }
+    const titleAttr = title ? ` title="${escapeHtml(title)}"` : ''
+    return `<img src="${escapeHtml(safeSrc)}" alt="${escapeHtml(text || '')}"${titleAttr}>`
+  }
+  return renderer
+}
+
+export function renderSafeMarkdownHtml(md: string): string {
+  try {
+    const renderer = createSafeMarkdownRenderer()
     marked.setOptions({
       gfm: true,
       breaks: true,
@@ -269,5 +350,80 @@ export function renderSafeMarkdownHtml(md: string): string {
   } catch (e) {
     console.warn('[LanShareServer] Markdown parse error:', e)
     return `<pre style="white-space: pre-wrap;">${escapeHtml(md)}</pre>`
+  }
+}
+
+/**
+ * Lex the full Markdown document once so global link/image reference definitions
+ * (`[ref]: url`) are shared across all segmented chunks, then group top-level AST
+ * tokens into ~targetBytes HTML chunks without ever splitting blocks mid-syntax.
+ */
+export function renderSegmentedMarkdownChunks(
+  md: string,
+  targetBytes: number = LAN_SHARE_CHUNK_TARGET_BYTES,
+  thresholdBytes: number = LAN_SHARE_SEGMENTED_THRESHOLD_BYTES
+): string[] {
+  if (!md || Buffer.byteLength(md, 'utf8') < thresholdBytes) {
+    return [renderSafeMarkdownHtml(md)]
+  }
+
+  try {
+    const renderer = createSafeMarkdownRenderer()
+    marked.setOptions({
+      gfm: true,
+      breaks: true,
+      renderer
+    })
+
+    const tokens = marked.lexer(md) as marked.TokensList & { links?: Record<string, unknown> }
+    const globalLinks = tokens.links || {}
+    const groups: marked.Token[][] = []
+    let currentGroup: marked.Token[] = []
+    let currentBytes = 0
+    let hasContent = false
+
+    for (let i = 0; i < tokens.length; i++) {
+      const token = tokens[i]!
+      const tokenBytes = Buffer.byteLength(token.raw || '', 'utf8')
+      if (token.type !== 'space' && token.type !== 'def') {
+        hasContent = true
+      }
+
+      if (hasContent && currentBytes >= targetBytes && token.type !== 'space') {
+        groups.push(currentGroup)
+        currentGroup = []
+        currentBytes = 0
+        hasContent = token.type !== 'space' && token.type !== 'def'
+      }
+
+      currentGroup.push(token)
+      currentBytes += tokenBytes
+    }
+
+    if (currentGroup.length > 0) {
+      // Avoid emitting a trailing chunk composed solely of link defs / whitespace.
+      if (!hasContent && groups.length > 0) {
+        groups[groups.length - 1]!.push(...currentGroup)
+      } else {
+        groups.push(currentGroup)
+      }
+    }
+
+    if (groups.length === 0) {
+      return [renderSafeMarkdownHtml(md)]
+    }
+
+    const htmlChunks = groups
+      .map((group) => {
+        const list = Object.assign([...group], { links: globalLinks }) as unknown as marked.TokensList
+        const rawHtml = marked.parser(list, { gfm: true, breaks: true, renderer })
+        return sanitizePreviewHtml(typeof rawHtml === 'string' ? rawHtml : String(rawHtml))
+      })
+      .filter((html) => html.trim().length > 0)
+
+    return htmlChunks.length > 0 ? htmlChunks : [renderSafeMarkdownHtml(md)]
+  } catch (e) {
+    console.warn('[LanShareServer] Segmented AST render failed, falling back:', e)
+    return splitMarkdownIntoSafeChunks(md, targetBytes, thresholdBytes).map((c) => renderSafeMarkdownHtml(c))
   }
 }

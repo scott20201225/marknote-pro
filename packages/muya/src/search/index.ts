@@ -166,6 +166,7 @@ export class Search {
 
         // Highlight current search.
         if (value) {
+            this._scrollPage?.ensureAllHydrated();
             this._scrollPage?.depthFirstTraverse((block: TreeNode) => {
                 if (block.isContent()) {
                     const { text } = block;

@@ -207,6 +207,8 @@ class ParagraphContent extends Format {
         return content;
     }
 
+    private _lastRefLabel: string | null = null;
+
     constructor(muya: Muya, text: string) {
         super(muya, text);
 
@@ -220,11 +222,20 @@ class ParagraphContent extends Format {
     }
 
     override update(cursor?: IRenderCursor, highlights = []) {
+        const { label, info } = this.inlineRenderer.getLabelInfo(this);
+        if (label !== null || this._lastRefLabel !== null) {
+            this.inlineRenderer.updateLiveLabel(this._lastRefLabel, label, info);
+        }
         this.inlineRenderer.patch(this, cursor, highlights);
-        const { label } = this.inlineRenderer.getLabelInfo(this);
+        const previousLabel = this._lastRefLabel;
+        this._lastRefLabel = label;
 
-        if (this.scrollPage && label)
-            this.scrollPage.updateRefLinkAndImage(label);
+        if (this.scrollPage) {
+            if (label)
+                this.scrollPage.updateRefLinkAndImage(label);
+            if (previousLabel && previousLabel !== label)
+                this.scrollPage.updateRefLinkAndImage(previousLabel);
+        }
     }
 
     override backspaceHandler(event: Event) {

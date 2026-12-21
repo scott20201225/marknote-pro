@@ -14,6 +14,8 @@ import type { IMuyaOptions, Nullable } from './types';
 import Format from './block/base/format';
 import OrderList from './block/commonMark/orderList';
 import { canTurnInto, insertBlockBelowByLabel, insertFrontMatterAtStart, replaceBlockByLabel } from './block/blockTransforms';
+import { cleanupCodeBlockObserversForMuya } from './block/content/codeBlockContent';
+import { cleanupDiagramObserversForMuya } from './block/extra/diagram/diagramPreview';
 import { ScrollPage } from './block/scrollPage';
 import { findEnclosingAdmonition, resolveBlockAnchorAtPoint, resolveBlockAnchorForInsertion } from './block/utils/anchor';
 import emptyStates from './config/emptyStates';
@@ -1604,6 +1606,19 @@ export class Muya {
         if (!anchor || !focus)
             return;
 
+        if (scrollPage.hasPendingRender() || scrollPage.hasDehydratedBlocks()) {
+            const topIndices = [anchorPath?.[0], focusPath?.[0]].filter(
+                (n): n is number => typeof n === 'number',
+            );
+            if (topIndices.length > 0) {
+                for (const idx of topIndices)
+                    scrollPage.hydrateTopBlockIndex(idx);
+            }
+            else {
+                scrollPage.ensureAllHydrated();
+            }
+        }
+
         const { anchorBlock, focusBlock } = this._resolveCursorBlocks(
             cursor,
             scrollPage,
@@ -1692,6 +1707,7 @@ export class Muya {
         const savedHistory = this.getHistory();
 
         this.editor.setContent(sentinelMarkdown);
+        this.editor.scrollPage!.flushPendingRender();
         const cursor = resolveSentinelCursor(this.editor.scrollPage!);
         this.editor.setContent(cleanMarkdown);
         this.setHistory(savedHistory);
@@ -2355,7 +2371,25 @@ export class Muya {
         newBlock.firstContentInDescendant()?.setCursor(0, 0, true);
     }
 
+    public isDestroyed = false;
+
+    flushPendingRender() {
+        this.editor.scrollPage?.flushPendingRender();
+    }
+
+    ensureAllHydrated() {
+        this.editor.scrollPage?.ensureAllHydrated();
+    }
+
+    hydrateBlockElement(el: Element | null | undefined): Element | null {
+        return this.editor.scrollPage?.hydrateBlockElement(el) ?? el ?? null;
+    }
+
     destroy() {
+        this.isDestroyed = true;
+        this.editor.scrollPage?.destroyViewportManager();
+        cleanupDiagramObserversForMuya(this);
+        cleanupCodeBlockObserversForMuya(this);
         this.eventCenter.detachAllDomEvents();
         this.eventCenter.unsubscribeAll();
         // this.domNode[BLOCK_DOM_PROPERTY] = null;

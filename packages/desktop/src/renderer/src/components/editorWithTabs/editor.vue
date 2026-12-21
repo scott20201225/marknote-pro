@@ -167,7 +167,7 @@ import '@/assets/themes/codemirror/one-dark.css'
 import { Close as CloseIcon } from '@element-plus/icons-vue'
 import { type InputNumberInstance } from 'element-plus'
 
-const { t } = useI18n()
+const { t, locale } = useI18n()
 const STANDAR_Y = 320
 
 // Map the desktop language preference to the engine's bundled locale objects.
@@ -1348,18 +1348,46 @@ const scrollToHighlight = () => {
 const scrollToHeader = (slug: unknown) => {
   const container = getScrollContainer()
   if (!container) return
-  scrollElementIntoView(resolveTocHeadingElement(container, editorStore.listToc, slug))
+  editor.value?.flushPendingRender?.()
+  const rawEl = resolveTocHeadingElement(container, editorStore.listToc, slug)
+  if (!rawEl) return
+  const liveEl = editor.value?.hydrateBlockElement?.(rawEl) ?? rawEl
+  const { y } = liveEl.getBoundingClientRect()
+  const delta = y - STANDAR_Y
+  if (Math.abs(delta) > container.clientHeight * 1.5) {
+    container.scrollTop += delta
+    requestAnimationFrame(() => {
+      const settled = resolveTocHeadingElement(container, editorStore.listToc, slug)
+      const target = (settled && editor.value?.hydrateBlockElement?.(settled)) ?? settled
+      if (target && target.isConnected) {
+        const sy = target.getBoundingClientRect().y
+        if (Math.abs(sy - STANDAR_Y) > 4) {
+          container.scrollTop += sy - STANDAR_Y
+        }
+      }
+    })
+    return
+  }
+  scrollElementIntoView(liveEl)
 }
 
 // Scrolls to a non-heading in-document anchor target (e.g. a custom
 // `<a id="...">`) resolved by `FORMAT_LINK_CLICK` via `getElementById`.
 const scrollToAnchorElement = (element: unknown) => {
-  if (element instanceof Element) scrollElementIntoView(element)
+  if (element instanceof Element) {
+    const liveEl = editor.value?.hydrateBlockElement?.(element) ?? element
+    scrollElementIntoView(liveEl)
+  }
 }
 
 const scrollToElement = (selector: string) => {
   // Scroll to search highlight word
-  scrollElementIntoView(document.querySelector(selector))
+  editor.value?.flushPendingRender?.()
+  const rawEl = document.querySelector(selector)
+  if (!rawEl) return
+  editor.value?.hydrateBlockElement?.(rawEl)
+  const liveEl = document.querySelector(selector) ?? rawEl
+  scrollElementIntoView(liveEl)
 }
 
 const handleFindAction = (action: unknown) => {
@@ -1752,6 +1780,9 @@ const handleFileChange = (payload: unknown) => {
   }
 
   if (typeof scrollTop === 'number') {
+    if (scrollTop > 0) {
+      editor.value.flushPendingRender?.()
+    }
     container.style.visibility = 'hidden'
     container.style.pointerEvents = 'none'
     scrollToCords(scrollTop)
@@ -1955,6 +1986,8 @@ onMounted(() => {
   // `file-loaded` / `setMarkdownToEditor` runs for it — seed its TOC here.
   editorStore.UPDATE_TOC(muya.getTOC())
   queueHeadingNumbersSync()
+  muya.on('scrollpage-render-complete', queueHeadingNumbersSync)
+  muya.on('scrollpage-block-hydrated', queueHeadingNumbersSync)
 
   // Seed the save-tracking baseline for the mount-loaded document (from the
   // engine's OWN serialization, same reason as setMarkdownToEditor). Without
@@ -2065,6 +2098,23 @@ onMounted(() => {
   // clipboard (resolved via `listToc.find(i => i.slug === key)`).
   editor.value.on('heading-copy-link', ({ key }: { key: string }) => {
     editorStore.copyGithubSlug(key)
+  })
+
+  let lastCopyTruncatedToastAt = 0
+  editor.value.on('clipboard-copy-truncated', ({ limit }: { limit?: number }) => {
+    const now = Date.now()
+    if (now - lastCopyTruncatedToastAt < 2000) return
+    lastCopyTruncatedToastAt = now
+    const cap = (limit || 50000).toLocaleString()
+    const isZh = (locale.value || '').toLowerCase().startsWith('zh')
+    notice.notify({
+      title: isZh ? '已限制超大内容复制' : 'Large Copy Limited',
+      type: 'warning',
+      time: 5000,
+      message: isZh
+        ? `单次复制超过 ${cap} 字符上限，已仅保留前部分内容；完整内容建议直接发送源文件或通过局域网分享。`
+        : `Selection exceeded the ${cap}-character copy limit and was truncated. Send or share the file directly for full content.`
+    })
   })
 
   editor.value.on(

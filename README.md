@@ -1,6 +1,12 @@
 <p align="center"><img src="docs/assets/logo-small.png" alt="MarkNotePro" width="100" height="100"></p>
 
-<h1 align="center">MarkNotePro</h1>
+<h1 align="center">MarkNotePro (Archived · Final Release v1.4.5)</h1>
+
+> [!IMPORTANT]
+> **Project Archived / 归档迁移通知**: **MarkNotePro v1.4.5 is the final release**, and this repository is now **archived**.
+> Active development and all future updates have been unified into **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** ([Gitee Mirror](https://gitee.com/cmflovekm/marktext-pro)).
+>
+> Your notes and attachments are stored in plain local folders (`.md`, `Attachments/`, `.drawio`, `.smm`, `.kdbx`). **No conversion or migration tool is required**—simply open your existing workspace directory in **[MarkTextPro](https://github.com/scott20201225/marktext-pro/releases/latest)** to continue editing seamlessly.
 
 <div align="center">
   <strong>Local-First Markdown Note-Taking App &amp; Structured Knowledge Workbench</strong><br>
@@ -61,9 +67,9 @@ An overview centered on local Markdown note-taking with built-in complementary w
 
 ## Positioning &amp; Product Comparison
 
-**MarkNotePro** is a **local-first Markdown note-taking app and structured knowledge workbench**: the left sidebar organizes your Markdown knowledge base through a **Workspace → Section Group (nested) → Section → Document** hierarchy while filtering out engineering clutter, and the right pane pairs a modern Markdown editor with complementary offline editors, KDBX/SSH tooling, LAN transfer, and Git sync.
+> **Migration Note**: **MarkNotePro** concludes active maintenance at **v1.4.5 (Archived)** to consolidate development focus. Please switch to **[MarkTextPro](https://github.com/scott20201225/marktext-pro)**—your existing folders, Markdown notes, attachments, diagrams, KDBX vaults, and Git repositories work out of the box.
 
-Its sibling **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** is a **local-first open-filesystem Markdown editor &amp; workbench** that preserves authentic disk folder trees for codebases and standalone files. Visual comparison of the same directory opened in both products:
+Historically, **MarkNotePro** focused on a structured **Workspace → Section Group (nested) → Section → Document** hierarchy, whereas its active successor **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** is a **local-first open-filesystem Markdown editor &amp; workbench** that preserves authentic disk folder trees without strict filesystem constraints. Visual comparison of the same directory opened in both products:
 
 <table>
   <tr>
@@ -80,13 +86,13 @@ Its sibling **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** is 
   </tr>
 </table>
 
-| Dimension | MarkNotePro (This Repo) | [MarkTextPro](https://github.com/scott20201225/marktext-pro) (Sibling Project) |
+| Dimension | MarkNotePro (Archived at v1.4.5) | **[MarkTextPro](https://github.com/scott20201225/marktext-pro) (Recommended · Active)** |
 | --- | --- | --- |
 | **Core Positioning** | **Markdown Note-Taking &amp; Knowledge Workbench** (structured PKM) | **Open-Filesystem Markdown Editor &amp; Workbench** (folders &amp; repos) |
 | **Organization** | Structured Workspace / Section Groups / Sections / Markdown Notes (Tree &amp; List views) | Real disk folder trees plus standalone external Markdown &amp; workbench files |
 | **Best For** | Long-term Markdown knowledge bases, structured study/tech notes &amp; organized vaults | Code repositories, project READMEs, free folders &amp; ad-hoc Markdown editing |
 | **Complementary Workbench** | Shared offline engines (Draw.io, MindMap, PDF, KDBX/2FA/SSH, Git &amp; LAN transfer) | Same |
-| **Links** | [GitHub Releases](https://github.com/scott20201225/marknote-pro/releases/latest) · [Gitee Mirror](https://gitee.com/cmflovekm/marknote-pro) | [GitHub Releases](https://github.com/scott20201225/marktext-pro/releases/latest) · [Gitee Mirror](https://gitee.com/cmflovekm/marktext-pro) |
+| **Links** | [Final Archive Release (v1.4.5)](https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5) · [Gitee Archive](https://gitee.com/cmflovekm/marknote-pro) | [GitHub Releases (Active)](https://github.com/scott20201225/marktext-pro/releases/latest) · [Gitee Mirror](https://gitee.com/cmflovekm/marktext-pro) |
 
 ## Core Capabilities
 
@@ -154,8 +160,8 @@ flowchart LR
 
 ![platform](https://img.shields.io/static/v1.svg?label=Platform&message=Linux%20x64%20|%20macOS%20x64%2Farm64%20|%20Windows%20x64%2Farm64&style=for-the-badge)
 
-- **GitHub Releases**: [https://github.com/scott20201225/marknote-pro/releases/latest](https://github.com/scott20201225/marknote-pro/releases/latest)
-- **Gitee Mirror**: [https://gitee.com/cmflovekm/marknote-pro](https://gitee.com/cmflovekm/marknote-pro)
+- **Recommended (Active Replacement)**: Download **[MarkTextPro Releases](https://github.com/scott20201225/marktext-pro/releases/latest)** ([Gitee Mirror](https://gitee.com/cmflovekm/marktext-pro)) and open your existing MarkNotePro folder directly.
+- **MarkNotePro Final Archive (v1.4.5)**: [https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5](https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5) · [Gitee Mirror](https://gitee.com/cmflovekm/marknote-pro)
 - **Installers**: macOS `marknotepro-mac-(arm64|x64)-%version%.dmg` · Windows `marknotepro-win-(x64|arm64)-%version%-setup.exe` · Linux `deb / rpm / snap / tar.gz`
 
 ```bash

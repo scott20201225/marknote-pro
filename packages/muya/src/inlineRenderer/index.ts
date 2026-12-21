@@ -14,9 +14,32 @@ const debug = logger('inlineRenderer:');
 class InlineRenderer {
     public labels: Labels = new Map();
     public renderer: Renderer;
+    private _labelsDirty = true;
 
     constructor(public muya: Muya) {
         this.renderer = new Renderer(muya, this);
+    }
+
+    invalidateLabels() {
+        this._labelsDirty = true;
+    }
+
+    updateLiveLabel(
+        previousLabel: string | null,
+        nextLabel: string | null,
+        info: { href: string; title: string } | null,
+    ) {
+        if (this._labelsDirty) {
+            this._collectReferenceDefinitions();
+        }
+        if (previousLabel && previousLabel !== nextLabel) {
+            this.labels.delete(previousLabel);
+            // If another paragraph defines the same label, mark dirty so next patch recovers it.
+            this._labelsDirty = true;
+        }
+        if (nextLabel && info) {
+            this.labels.set(nextLabel, info);
+        }
     }
 
     private _tokenizer(block: Format, highlights: IHighlight[]) {
@@ -60,7 +83,8 @@ class InlineRenderer {
     }
 
     patch(block: Format, cursor?: IRenderCursor, highlights: IHighlight[] = []) {
-        this._collectReferenceDefinitions();
+        if (this._labelsDirty)
+            this._collectReferenceDefinitions();
         const { domNode } = block;
         if (block.isParent())
             debug.error('Patch can only handle content block');
@@ -75,10 +99,10 @@ class InlineRenderer {
     }
 
     private _collectReferenceDefinitions() {
-        const state = this.muya.editor.jsonState.getState();
+        const state = this.muya.editor.jsonState.peekState();
         const labels = new Map();
 
-        const travel = (sts: TState[]) => {
+        const travel = (sts: readonly TState[]) => {
             if (Array.isArray(sts) && sts.length) {
                 for (const st of sts) {
                     if (st.name === 'paragraph') {
@@ -96,6 +120,7 @@ class InlineRenderer {
         travel(state);
 
         this.labels = labels;
+        this._labelsDirty = false;
     }
 
     getLabelInfo(blockOrState: ParagraphContent | IParagraphState) {
