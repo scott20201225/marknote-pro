@@ -769,6 +769,7 @@ watch(hideQuickInsertHint, (value, oldValue) => {
 watch(editorLineWidth, (value, oldValue) => {
   if (value !== oldValue) {
     setEditorWidth(value)
+    editor.value?.editor?.scrollPage?.invalidateViewportLayout({ rebuildObserver: true })
   }
 })
 
