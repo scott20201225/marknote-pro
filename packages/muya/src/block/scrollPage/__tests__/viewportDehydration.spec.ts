@@ -352,4 +352,129 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
         }
         expect(muya.editor.scrollPage!.length()).toBe(170);
     });
+
+    it('time-slices bulk fast-scroll rehydration across frames and cancels blocks that leave window', async () => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+
+        const md = buildLargeMarkdown(85); // 170 top-level blocks
+        muya = new Muya(host, { markdown: md });
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
+        muya.init();
+
+        for (let i = 0; i < 30 && muya.editor.scrollPage!.hasPendingRender(); i++) {
+            await flushRaf();
+        }
+
+        const scrollObserver = MockIntersectionObserver.instances.find(
+            inst => inst.options.root === muya!.domNode,
+        )!;
+        const targets: any[] = [];
+        for (let i = 2; i < 32; i++) {
+            const b = muya.editor.scrollPage!.find(i) as any;
+            vi.spyOn(b.domNode, 'getBoundingClientRect').mockReturnValue({
+                height: 40,
+                width: 700,
+                top: -2000,
+                bottom: -1960,
+                left: 0,
+                right: 700,
+                x: 0,
+                y: -2000,
+                toJSON: () => ({}),
+            });
+            targets.push(b);
+        }
+
+        // Dehydrate 30 blocks offscreen
+        scrollObserver.trigger(targets.map(b => ({ target: b.domNode, isIntersecting: false })));
+        await flushRaf();
+        expect(targets.every(b => b.domNode.dataset.muDehydrated === '1')).toBe(true);
+
+        // Simulate rapid scroll: all 30 enter offscreen buffer (outside visible 1x1 screen),
+        // then first 15 immediately exit before the next animation frame arrives.
+        let nowMs = 0;
+        vi.spyOn(performance, 'now').mockImplementation(() => {
+            nowMs += 4;
+            return nowMs;
+        });
+
+        scrollObserver.trigger(
+            targets.map(b => ({
+                target: b.domNode,
+                isIntersecting: true,
+                boundingClientRect: { top: 2000, bottom: 2040, height: 40, width: 700, left: 0, right: 700, x: 0, y: 2000, toJSON: () => ({}) } as DOMRectReadOnly,
+            })) as unknown as Array<{ target: Element; isIntersecting: boolean }>,
+        );
+
+        // At most one frame slice should have hydrated synchronously
+        const hydratedAfterFirstTick = targets.filter((_, idx) => {
+            const b = muya!.editor.scrollPage!.find(idx + 2) as any;
+            return b.domNode.dataset.muDehydrated === undefined;
+        }).length;
+        expect(hydratedAfterFirstTick).toBeGreaterThanOrEqual(6);
+        expect(hydratedAfterFirstTick).toBeLessThan(30);
+
+        // Remaining buffer blocks that immediately leave window get cancelled
+        const tailTargets = targets.slice(20);
+        scrollObserver.trigger(tailTargets.map(b => ({ target: b.domNode, isIntersecting: false })));
+        for (let i = 0; i < 6; i++) {
+            await flushRaf();
+        }
+        // Tail blocks that left before their frame should remain dehydrated rather than wasting CPU
+        expect(tailTargets.every(b => b.domNode.dataset.muDehydrated === '1')).toBe(true);
+    });
+
+    it('preserves dehydrated state across viewport resize / typography rebuilds without losing track', async () => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+
+        const md = buildLargeMarkdown(85);
+        muya = new Muya(host, { markdown: md });
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
+        muya.init();
+
+        for (let i = 0; i < 30 && muya.editor.scrollPage!.hasPendingRender(); i++) {
+            await flushRaf();
+        }
+
+        const blockBefore = muya.editor.scrollPage!.find(5) as any;
+        const reusedBlock = muya.editor.scrollPage!.find(12) as any;
+        vi.spyOn(blockBefore.domNode, 'getBoundingClientRect').mockReturnValue({
+            height: 60,
+            width: 700,
+            top: -2000,
+            bottom: -1940,
+            left: 0,
+            right: 700,
+            x: 0,
+            y: -2000,
+            toJSON: () => ({}),
+        });
+
+        const firstObserver = MockIntersectionObserver.instances.find(
+            inst => inst.options.root === muya!.domNode,
+        )!;
+        firstObserver.trigger([{ target: blockBefore.domNode, isIntersecting: false }]);
+        await flushRaf();
+        expect(blockBefore.domNode.dataset.muDehydrated).toBe('1');
+        expect(muya.editor.scrollPage!.hasDehydratedBlocks()).toBe(true);
+
+        // Simulate window height resize + fontSize change triggering invalidateViewportLayout
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 900, configurable: true });
+        muya.setOptions({ fontSize: 20 });
+
+        const rebuiltObserver = MockIntersectionObserver.instances.at(-1)!;
+        expect(rebuiltObserver).not.toBe(firstObserver);
+        expect(rebuiltObserver.options.rootMargin).toBe('1800px 0px 1800px 0px');
+        // Dehydrated map must stay intact across observer rebuild, and non-dehydrated overlap stays reused
+        expect(muya.editor.scrollPage!.hasDehydratedBlocks()).toBe(true);
+        expect(muya.editor.scrollPage!.find(12)).toBe(reusedBlock);
+
+        // Entering the resized window still cleanly rehydrates the preserved block
+        rebuiltObserver.trigger([{ target: blockBefore.domNode, isIntersecting: true }]);
+        const restored = muya.editor.scrollPage!.find(5) as any;
+        expect(restored.domNode.dataset.muDehydrated).toBeUndefined();
+        expect(restored.domNode.textContent).toContain('Paragraph content block number');
+    });
 });

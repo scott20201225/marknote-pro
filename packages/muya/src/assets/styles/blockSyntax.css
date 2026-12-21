@@ -1324,4 +1324,5 @@ pre.mu-active.mu-fenced-code::after {
 .mu-container > [data-mu-dehydrated="1"] {
     box-sizing: border-box !important;
     overflow: hidden !important;
+    contain: layout style;
 }

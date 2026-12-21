@@ -348,7 +348,9 @@ let switchLanguageCommand: SpellcheckerLanguageCommand | null = null
 let imageViewer: SimpleImageViewer | null = null
 // The engine has no `scroll` event; we listen on the scroll container directly.
 let scrollHandler: ((e: Event) => void) | null = null
+let scrollPositionFrame: number | null = null
 let headingNumberSyncFrame: number | null = null
+let hasAppliedHeadingNumbers = false
 
 // The engine's undo/redo history (`getHistory()`) has a different shape than
 // the desktop store's `tab.history` (which drives the save/dirty tracking and
@@ -607,6 +609,9 @@ watch(focus, (value) => {
 })
 
 const syncHeadingNumbers = (): void => {
+  const showNumbers = Boolean(currentFile.value?.showHeadingNumbers)
+  if (!showNumbers && !hasAppliedHeadingNumbers) return
+
   // Muya replaces the Vue-owned host node during construction, so the template
   // ref points at the detached original element. Read the live Muya root to
   // update the headings the user actually sees.
@@ -614,18 +619,21 @@ const syncHeadingNumbers = (): void => {
   if (!root) return
 
   const headings = Array.from(root.querySelectorAll<HTMLElement>(TOP_LEVEL_HEADINGS_SELECTOR))
-  const numbers = computeHeadingNumbers(headings.map((heading) => Number(heading.tagName.slice(1))), {
-    includeTopLevel: currentFile.value?.headingNumberingIncludesTopLevel === true
-  })
+  const numbers = showNumbers
+    ? computeHeadingNumbers(headings.map((heading) => Number(heading.tagName.slice(1))), {
+      includeTopLevel: currentFile.value?.headingNumberingIncludesTopLevel === true
+    })
+    : []
 
   headings.forEach((heading, index) => {
-    const number = currentFile.value?.showHeadingNumbers ? numbers[index] : ''
+    const number = showNumbers ? numbers[index] : ''
     if (number) {
       heading.dataset.marknoteTitleNumber = number
     } else {
       delete heading.dataset.marknoteTitleNumber
     }
   })
+  hasAppliedHeadingNumbers = showNumbers
 }
 
 const queueHeadingNumbersSync = (): void => {
@@ -2085,11 +2093,16 @@ onMounted(() => {
   })
 
   // The engine does not emit `scroll`; listen on the scroll container directly
-  // so the desktop can persist each tab's scroll position.
+  // so the desktop can persist each tab's scroll position. Coalesce per frame
+  // so high-frequency Windows wheel/scrollbar drags do not churn Pinia state.
   scrollHandler = () => {
-    if (currentFile.value) {
-      editorStore.updateScrollPosition(currentFile.value.id, container.scrollTop)
-    }
+    if (scrollPositionFrame != null) return
+    scrollPositionFrame = window.requestAnimationFrame(() => {
+      scrollPositionFrame = null
+      if (currentFile.value) {
+        editorStore.updateScrollPosition(currentFile.value.id, container.scrollTop)
+      }
+    })
   }
   container.addEventListener('scroll', scrollHandler, { passive: true })
 
@@ -2292,6 +2305,11 @@ onBeforeUnmount(() => {
     container?.removeEventListener('scroll', scrollHandler)
   }
   scrollHandler = null
+
+  if (scrollPositionFrame != null) {
+    window.cancelAnimationFrame(scrollPositionFrame)
+    scrollPositionFrame = null
+  }
 
   if (headingNumberSyncFrame != null) {
     window.cancelAnimationFrame(headingNumberSyncFrame)

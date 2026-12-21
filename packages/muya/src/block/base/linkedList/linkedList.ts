@@ -63,7 +63,15 @@ export class LinkedList<T extends ILinkedNode> {
     }
 
     offset(node: T) {
-        return [...this.iterator()].indexOf(node);
+        let cur = this.head;
+        let idx = 0;
+        while (cur) {
+            if (cur === node)
+                return idx;
+            cur = cur.next as T;
+            idx++;
+        }
+        return -1;
     }
 
     remove(node: T) {
@@ -89,7 +97,16 @@ export class LinkedList<T extends ILinkedNode> {
         if (index < 0 || index >= this.length)
             return null;
 
-        return [...this.iterator()][index];
+        if (index <= (this.length >> 1)) {
+            let cur = this.head;
+            for (let i = 0; i < index && cur; i++)
+                cur = cur.next as T;
+            return cur;
+        }
+        let cur = this.tail;
+        for (let i = this.length - 1; i > index && cur; i--)
+            cur = cur.prev as T;
+        return cur;
     }
 
     forEach(callback: (cur: T, i: number) => void) {

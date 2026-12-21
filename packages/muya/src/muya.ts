@@ -401,8 +401,20 @@ export class Muya {
 
         applyAppearance(this.domNode, options);
 
-        if (!forceRender)
+        if (!forceRender) {
+            const layoutAffectingKeys: Array<keyof IMuyaOptions> = [
+                'fontSize',
+                'lineHeight',
+                'editorFontFamily',
+                'codeFontSize',
+                'codeFontFamily',
+                'wrapCodeBlocks',
+            ];
+            if (layoutAffectingKeys.some(key => key in options)) {
+                this.editor.scrollPage?.invalidateViewportLayout({ rebuildObserver: true });
+            }
             return;
+        }
 
         if (Object.keys(options).some(key => PARSE_AFFECTING_OPTIONS.has(key as keyof IMuyaOptions))) {
             const { jsonState } = this.editor;
