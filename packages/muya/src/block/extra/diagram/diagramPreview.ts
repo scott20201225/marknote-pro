@@ -197,8 +197,13 @@ function ensureDiagramPrewarmObserver(muya: Muya, state: DiagramRenderQueueState
         },
         { rootMargin: `${marginPx}px 0px` },
     );
-    for (const target of state.handlers.keys())
+    for (const target of state.handlers.keys()) {
+        if (!target.isConnected) {
+            state.handlers.delete(target);
+            continue;
+        }
         state.observer.observe(target);
+    }
 }
 
 function getDiagramQueueState(muya: Muya): DiagramRenderQueueState {
