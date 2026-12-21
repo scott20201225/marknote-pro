@@ -2130,7 +2130,7 @@
     "errResponseTooLarge": "La risposta del server supera il limite di dimensione",
     "errDownloadExceedsLimit": "Il download supera il limite di 500 MB ed è stato interrotto",
     "errTooManyConcurrentZips": "Troppi download ZIP simultanei, riprova più tardi",
-    "errPreviewTooLarge": "I file superiori a 20 MB non possono essere visualizzati in anteprima online; scaricali direttamente",
+    "errPreviewTooLarge": "I file superiori a 100 KB non possono essere visualizzati in anteprima online; scaricali direttamente",
     "errDownloadIntegrityFailed": "Verifica di integrità del file scaricato non riuscita; file temporaneo rimosso",
     "errDownloadIncomplete": "Trasferimento di download non completato correttamente; file temporaneo rimosso"
   },

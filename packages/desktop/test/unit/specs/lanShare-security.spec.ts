@@ -430,7 +430,7 @@ describe('LanShare Security & Auto-Close', () => {
     const server = new LanShareServer(zipRecord, 'marknotepro')
     const port = await server.start(19538)
     try {
-      // Files > 20MB must not show preview button in portal HTML and /api/preview returns 413
+      // Files > 100KB must not show preview button in portal HTML and /api/preview returns 413
       const portalRes = await requestHttp(`http://127.0.0.1:${port}/`)
       expect(portalRes.status).toBe(200)
       expect(portalRes.body).toContain('/api/preview/f_2')
@@ -438,7 +438,7 @@ describe('LanShare Security & Auto-Close', () => {
 
       const bigPreviewRes = await requestHttp(`http://127.0.0.1:${port}/api/preview/f_big_md`)
       expect(bigPreviewRes.status).toBe(413)
-      expect(bigPreviewRes.body).toContain('20MB')
+      expect(bigPreviewRes.body).toContain('100KB')
     } finally {
       await server.stop()
     }

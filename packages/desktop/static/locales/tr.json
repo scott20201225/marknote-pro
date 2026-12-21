@@ -2130,7 +2130,7 @@
     "errResponseTooLarge": "Sunucu yanıtı boyut sınırını aşıyor",
     "errDownloadExceedsLimit": "İndirme 500 MB sınırını aştığı için durduruldu",
     "errTooManyConcurrentZips": "Çok fazla eşzamanlı ZIP indirmesi var, lütfen daha sonra tekrar deneyin",
-    "errPreviewTooLarge": "20 MB üzerindeki dosyalar çevrimiçi önizlenemez; lütfen doğrudan indirin",
+    "errPreviewTooLarge": "100 KB üzerindeki dosyalar çevrimiçi önizlenemez; lütfen doğrudan indirin",
     "errDownloadIntegrityFailed": "İndirilen dosya bütünlük doğrulaması başarısız oldu; geçici dosya silindi",
     "errDownloadIncomplete": "İndirme aktarımı tam olarak tamamlanmadı; geçici dosya silindi"
   },
