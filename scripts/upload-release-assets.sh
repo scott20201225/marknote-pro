@@ -58,11 +58,15 @@ if [[ -z "${repo}" ]]; then
 fi
 
 version="${tag#v}"
-dist_default="${repo_root}/packages/desktop/dist"
+if [[ -d "${repo_root}/dist" ]]; then
+  dist_default="${repo_root}/dist"
+else
+  dist_default="${repo_root}/packages/desktop/dist"
+fi
 
 if [[ ${#inputs[@]} -eq 0 ]]; then
   if [[ ! -d "${dist_default}" ]]; then
-    echo "Default dist directory not found: ${dist_default}" >&2
+    echo "Default dist directory not found: ${repo_root}/dist or ${repo_root}/packages/desktop/dist" >&2
     exit 1
   fi
   shopt -s nullglob
