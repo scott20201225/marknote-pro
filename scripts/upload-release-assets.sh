@@ -5,15 +5,20 @@ set -euo pipefail
 usage() {
   cat <<'EOF'
 Usage:
-  ./scripts/upload-release-assets.sh <tag> [--repo owner/name] [file_or_dir ...]
+  ./scripts/upload-release-assets.sh <tag> [--repo owner/name] [--create] [--publish] [file_or_dir ...]
 
-Uploads locally packaged release artifacts (e.g. macOS arm64 builds skipped in CI)
-to an existing GitHub Release, merges local latest*.yml manifests with the remote
-release's manifests so multi-arch auto-update remains intact, and updates
+Uploads locally packaged release artifacts (e.g. macOS arm64 or Windows x64 builds
+skipped in CI) to a GitHub Release, merges local latest*.yml manifests with the
+remote release's manifests so multi-arch auto-update remains intact, and updates
 SHA256SUMS.txt without deleting existing assets from other platforms.
 
-If no files/directories are provided, defaults to scanning packages/desktop/dist/
-for artifacts matching <tag>'s version and any latest*.yml manifests.
+Options:
+  --repo owner/name  Override GitHub repo inferred from git origin
+  --create           Create a draft release if <tag> does not exist yet
+  --publish          When creating a release, publish immediately instead of draft
+
+If no files/directories are provided, defaults to scanning dist/ (or
+packages/desktop/dist/) for artifacts matching <tag>'s version and latest*.yml.
 EOF
 }
 
@@ -26,12 +31,22 @@ tag="$1"
 shift
 
 repo=""
+create_if_missing=false
+publish_on_create=false
 inputs=()
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --repo)
       repo="${2:-}"
       shift 2
+      ;;
+    --create)
+      create_if_missing=true
+      shift
+      ;;
+    --publish)
+      publish_on_create=true
+      shift
       ;;
     -h|--help)
       usage
@@ -92,8 +107,11 @@ if [[ ${#inputs[@]} -eq 0 ]]; then
   exit 1
 fi
 
-if ! gh release view "${tag}" --repo "${repo}" >/dev/null 2>&1; then
-  echo "GitHub Release '${tag}' does not exist on ${repo} yet. Run the CI release workflow first (you can disable congested platforms like macos-arm64)." >&2
+release_exists=false
+if gh release view "${tag}" --repo "${repo}" >/dev/null 2>&1; then
+  release_exists=true
+elif [[ "${create_if_missing}" != "true" ]]; then
+  echo "GitHub Release '${tag}' does not exist on ${repo} yet. Re-run with --create to create a draft release first, or wait for CI." >&2
   exit 1
 fi
 
@@ -116,21 +134,46 @@ for item in "${inputs[@]}"; do
   fi
 done
 
-gh release view "${tag}" --repo "${repo}" --json assets --jq '.assets[].name' > "${existing_dir}/existing_assets.txt"
-gh release download "${tag}" --repo "${repo}" --dir "${existing_dir}" --pattern 'latest*.yml' --pattern 'SHA256SUMS.txt' >/dev/null 2>&1 || true
+if [[ "${release_exists}" == "true" ]]; then
+  gh release view "${tag}" --repo "${repo}" --json assets --jq '.assets[].name' > "${existing_dir}/existing_assets.txt"
+  gh release download "${tag}" --repo "${repo}" --dir "${existing_dir}" --pattern 'latest*.yml' --pattern 'SHA256SUMS.txt' >/dev/null 2>&1 || true
+fi
 
 python3 "${repo_root}/.github/scripts/merge-release-artifacts.py" \
   --input-dir "${tmp_dir}/raw" \
   --existing-manifests-dir "${existing_dir}" \
   --output-dir "${out_dir}"
 
+sha_extra_args=()
+if [[ "${release_exists}" == "true" && -f "${existing_dir}/SHA256SUMS.txt" ]]; then
+  sha_extra_args+=(--existing-sums "${existing_dir}/SHA256SUMS.txt")
+  if [[ -f "${existing_dir}/existing_assets.txt" ]]; then
+    sha_extra_args+=(--keep-assets-file "${existing_dir}/existing_assets.txt")
+  fi
+fi
 python3 "${repo_root}/.github/scripts/update-sha256sums.py" \
   --dist-dir "${out_dir}" \
-  --existing-sums "${existing_dir}/SHA256SUMS.txt" \
-  --keep-assets-file "${existing_dir}/existing_assets.txt"
+  "${sha_extra_args[@]}"
 
-echo "Uploading $(ls -1 "${out_dir}" | wc -l | tr -d ' ') file(s) to ${repo} release ${tag}:"
+echo "Prepared $(ls -1 "${out_dir}" | wc -l | tr -d ' ') file(s) for ${repo} release ${tag}:"
 ls -lh "${out_dir}"
 
-gh release upload "${tag}" "${out_dir}"/* --clobber --repo "${repo}"
-echo "✅ Release ${tag} on ${repo} updated successfully."
+if [[ "${release_exists}" == "true" ]]; then
+  gh release upload "${tag}" "${out_dir}"/* --clobber --repo "${repo}"
+  echo "✅ Release ${tag} on ${repo} updated successfully."
+else
+  notes_file="${tmp_dir}/release_body.md"
+  python3 "${repo_root}/.github/scripts/compose-release-notes.py" \
+    --tag "${tag}" \
+    --repo "${repo}" \
+    --dist-dir "${out_dir}" \
+    --output "${notes_file}"
+  create_flags=(--title "${tag}" --notes-file "${notes_file}" --repo "${repo}")
+  if [[ "${publish_on_create}" != "true" ]]; then
+    create_flags+=(--draft)
+  elif [[ "${tag}" == *-* ]]; then
+    create_flags+=(--prerelease)
+  fi
+  gh release create "${tag}" "${out_dir}"/* "${create_flags[@]}"
+  echo "✅ Created release ${tag} on ${repo} (draft=$([[ "${publish_on_create}" == "true" ]] && echo false || echo true))."
+fi
