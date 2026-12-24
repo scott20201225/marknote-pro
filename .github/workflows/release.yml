@@ -14,6 +14,36 @@ on:
         description: Existing semver tag to package and publish (for example v0.20.0-beta.1)
         required: true
         type: string
+      build_linux_x64:
+        description: Build Linux x64
+        required: false
+        default: true
+        type: boolean
+      build_linux_arm64:
+        description: Build Linux arm64
+        required: false
+        default: true
+        type: boolean
+      build_windows_x64:
+        description: Build Windows x64
+        required: false
+        default: true
+        type: boolean
+      build_windows_arm64:
+        description: Build Windows arm64
+        required: false
+        default: true
+        type: boolean
+      build_macos_x64:
+        description: Build macOS x64 (Intel)
+        required: false
+        default: true
+        type: boolean
+      build_macos_arm64:
+        description: Build macOS arm64 (Apple Silicon)
+        required: false
+        default: true
+        type: boolean
 
 concurrency:
   group: release-${{ github.ref }}
@@ -29,20 +59,76 @@ jobs:
     outputs:
       release_tag: ${{ steps.resolve.outputs.release_tag }}
       checkout_ref: ${{ steps.resolve.outputs.checkout_ref }}
+      matrix_json: ${{ steps.resolve.outputs.matrix_json }}
+      selected_platforms: ${{ steps.resolve.outputs.selected_platforms }}
+      is_partial: ${{ steps.resolve.outputs.is_partial }}
     steps:
-      - name: Resolve tag and checkout ref
+      - name: Resolve tag, checkout ref, and target matrix
         id: resolve
         env:
           INPUT_RELEASE_TAG: ${{ inputs.release_tag }}
+          INPUT_BUILD_LINUX_X64: ${{ inputs.build_linux_x64 }}
+          INPUT_BUILD_LINUX_ARM64: ${{ inputs.build_linux_arm64 }}
+          INPUT_BUILD_WINDOWS_X64: ${{ inputs.build_windows_x64 }}
+          INPUT_BUILD_WINDOWS_ARM64: ${{ inputs.build_windows_arm64 }}
+          INPUT_BUILD_MACOS_X64: ${{ inputs.build_macos_x64 }}
+          INPUT_BUILD_MACOS_ARM64: ${{ inputs.build_macos_arm64 }}
+          VAR_SKIP_PLATFORMS: ${{ vars.RELEASE_SKIP_PLATFORMS }}
         run: |
-          if [[ "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
-            tag="${INPUT_RELEASE_TAG}"
-          else
-            tag="${GITHUB_REF_NAME}"
-          fi
+          python3 - <<'PY'
+          import json
+          import os
+          import re
+          import sys
 
-          echo "release_tag=${tag}" >> "${GITHUB_OUTPUT}"
-          echo "checkout_ref=${tag}" >> "${GITHUB_OUTPUT}"
+          event = os.environ.get("GITHUB_EVENT_NAME", "")
+          if event == "workflow_dispatch":
+              tag = os.environ.get("INPUT_RELEASE_TAG", "").strip()
+          else:
+              tag = os.environ.get("GITHUB_REF_NAME", "").strip()
+
+          all_targets = [
+              {"name": "linux-x64", "os": "ubuntu-24.04", "platform": "linux", "arch": "x64", "env": "INPUT_BUILD_LINUX_X64"},
+              {"name": "linux-arm64", "os": "ubuntu-24.04-arm", "platform": "linux", "arch": "arm64", "env": "INPUT_BUILD_LINUX_ARM64"},
+              {"name": "windows-x64", "os": "windows-2022", "platform": "windows", "arch": "x64", "env": "INPUT_BUILD_WINDOWS_X64"},
+              {"name": "windows-arm64", "os": "windows-11-arm", "platform": "windows", "arch": "arm64", "env": "INPUT_BUILD_WINDOWS_ARM64"},
+              {"name": "macos-x64", "os": "macos-15-intel", "platform": "macos", "arch": "x64", "env": "INPUT_BUILD_MACOS_X64"},
+              {"name": "macos-arm64", "os": "macos-15", "platform": "macos", "arch": "arm64", "env": "INPUT_BUILD_MACOS_ARM64"},
+          ]
+
+          if event == "workflow_dispatch":
+              selected = [
+                  {k: t[k] for k in ("name", "os", "platform", "arch")}
+                  for t in all_targets
+                  if os.environ.get(t["env"], "true").strip().lower() != "false"
+              ]
+          else:
+              raw_skip = os.environ.get("VAR_SKIP_PLATFORMS", "")
+              skip = {x.strip().lower() for x in re.split(r"[\s,;]+", raw_skip) if x.strip()}
+              selected = [
+                  {k: t[k] for k in ("name", "os", "platform", "arch")}
+                  for t in all_targets
+                  if t["name"] not in skip
+              ]
+
+          if not selected:
+              print("::error::No target platforms selected for build.", file=sys.stderr)
+              sys.exit(1)
+
+          is_partial = "true" if len(selected) < len(all_targets) else "false"
+          selected_names = ",".join(t["name"] for t in selected)
+          print(f"Release tag: {tag}")
+          print(f"Selected platforms ({len(selected)}/{len(all_targets)}): {selected_names}")
+          print(f"Partial release: {is_partial}")
+
+          out_path = os.environ["GITHUB_OUTPUT"]
+          with open(out_path, "a", encoding="utf-8") as f:
+              f.write(f"release_tag={tag}\n")
+              f.write(f"checkout_ref={tag}\n")
+              f.write(f"matrix_json={json.dumps(selected, separators=(',', ':'))}\n")
+              f.write(f"selected_platforms={selected_names}\n")
+              f.write(f"is_partial={is_partial}\n")
+          PY
 
   validate:
     name: Validate tag
@@ -71,31 +157,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:
-          - name: linux-x64
-            os: ubuntu-24.04
-            platform: linux
-            arch: x64
-          - name: linux-arm64
-            os: ubuntu-24.04-arm
-            platform: linux
-            arch: arm64
-          - name: windows-x64
-            os: windows-2022
-            platform: windows
-            arch: x64
-          - name: windows-arm64
-            os: windows-11-arm
-            platform: windows
-            arch: arm64
-          - name: macos-x64
-            os: macos-15-intel
-            platform: macos
-            arch: x64
-          - name: macos-arm64
-            os: macos-15
-            platform: macos
-            arch: arm64
+        include: ${{ fromJson(needs.resolve.outputs.matrix_json) }}
 
     steps:
       - name: Check out Git repository
@@ -222,22 +284,63 @@ jobs:
         with:
           path: raw_artifacts
 
+      # Check whether the target Release already exists before merging so partial
+      # builds can preserve existing manifests, checksums, and unselected platform
+      # assets (for example manually uploaded macOS arm64 builds).
+      - name: Check existing GitHub Release state
+        id: check_release
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          IS_PARTIAL: ${{ needs.resolve.outputs.is_partial }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft,assets > release_state.json 2>/dev/null; then
+            IS_DRAFT="$(python3 -c "import json; print(str(json.load(open('release_state.json'))['isDraft']).lower())")"
+            if [[ "${IS_PARTIAL}" == "true" ]]; then
+              mkdir -p existing_meta
+              python3 -c "import json; print('\n'.join(a['name'] for a in json.load(open('release_state.json')).get('assets', [])))" > existing_meta/existing_assets.txt
+              gh release download "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --dir existing_meta --pattern 'latest*.yml' --pattern 'SHA256SUMS.txt' >/dev/null 2>&1 || true
+            fi
+            rm -f release_state.json
+            if [[ "${IS_DRAFT}" == "false" ]]; then
+              echo "mode=in_place" >> "${GITHUB_OUTPUT}"
+              echo "Existing published release '${RELEASE_TAG}' found; replacing assets in place."
+              exit 0
+            fi
+            echo "mode=draft_then_publish" >> "${GITHUB_OUTPUT}"
+            echo "Existing draft release '${RELEASE_TAG}' found; updating draft and promoting."
+            exit 0
+          fi
+          rm -f release_state.json
+          echo "mode=draft_then_publish" >> "${GITHUB_OUTPUT}"
+          echo "No existing release '${RELEASE_TAG}' found; creating/updating via draft."
+
       - name: Merge platform artifacts and update manifests
         run: |
+          extra_args=()
+          if [[ -d existing_meta ]]; then
+            extra_args+=(--existing-manifests-dir existing_meta)
+          fi
           python3 .github/scripts/merge-release-artifacts.py \
             --input-dir raw_artifacts \
-            --output-dir dist
+            --output-dir dist \
+            "${extra_args[@]}"
           rm -rf raw_artifacts
 
       - name: Generate SHA256SUMS.txt
-        working-directory: dist
+        env:
+          IS_PARTIAL: ${{ needs.resolve.outputs.is_partial }}
         run: |
-          # Deterministic ordering so identical inputs always produce identical output
-          find . -maxdepth 1 -type f ! -name 'SHA256SUMS.txt' -printf '%f\n' \
-            | LC_ALL=C sort \
-            | xargs -I{} sha256sum "{}" > SHA256SUMS.txt
+          extra_args=()
+          if [[ "${IS_PARTIAL}" == "true" && -f existing_meta/SHA256SUMS.txt ]]; then
+            extra_args+=(--existing-sums existing_meta/SHA256SUMS.txt)
+            if [[ -f existing_meta/existing_assets.txt ]]; then
+              extra_args+=(--keep-assets-file existing_meta/existing_assets.txt)
+            fi
+          fi
+          python3 .github/scripts/update-sha256sums.py --dist-dir dist "${extra_args[@]}"
           echo "---"
-          cat SHA256SUMS.txt
+          cat dist/SHA256SUMS.txt
 
       - name: Compose release notes body
         env:
@@ -249,34 +352,11 @@ jobs:
             --dist-dir dist \
             --output release_body.md
 
-      # Keep existing published releases live during in-place tag force-updates
-      # (requires immutable-releases to be disabled): overwrite assets with
-      # `--clobber` and update release notes without deleting the release or
-      # demoting it to draft. For brand-new releases (or existing drafts), upload
-      # via draft first (also compatible with immutable-release repos) and promote.
-      - name: Check existing GitHub Release state
-        id: check_release
-        env:
-          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq '.isDraft' > release_draft_state.txt 2>/dev/null; then
-            IS_DRAFT="$(cat release_draft_state.txt)"
-            rm -f release_draft_state.txt
-            if [[ "${IS_DRAFT}" == "false" ]]; then
-              echo "mode=in_place" >> "${GITHUB_OUTPUT}"
-              echo "Existing published release '${RELEASE_TAG}' found; replacing assets in place."
-              exit 0
-            fi
-          fi
-          rm -f release_draft_state.txt
-          echo "mode=draft_then_publish" >> "${GITHUB_OUTPUT}"
-          echo "No published release '${RELEASE_TAG}' found; creating/updating via draft."
-
       - name: Replace existing published release assets in place
         if: steps.check_release.outputs.mode == 'in_place'
         env:
           RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          IS_PARTIAL: ${{ needs.resolve.outputs.is_partial }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           EXISTING_ASSETS="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
@@ -286,14 +366,18 @@ jobs:
           else
             gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release_body.md --prerelease=false --repo "${GITHUB_REPOSITORY}"
           fi
-          CURRENT_ASSETS="$(cd dist && printf '%s\n' *)"
-          while IFS= read -r asset; do
-            [[ -z "${asset}" ]] && continue
-            if ! printf '%s\n' "${CURRENT_ASSETS}" | grep -Fxq "${asset}"; then
-              echo "Removing obsolete release asset: ${asset}"
-              gh release delete-asset "${RELEASE_TAG}" "${asset}" --yes --repo "${GITHUB_REPOSITORY}" || true
-            fi
-          done <<< "${EXISTING_ASSETS}"
+          if [[ "${IS_PARTIAL}" != "true" ]]; then
+            CURRENT_ASSETS="$(cd dist && printf '%s\n' *)"
+            while IFS= read -r asset; do
+              [[ -z "${asset}" ]] && continue
+              if ! printf '%s\n' "${CURRENT_ASSETS}" | grep -Fxq "${asset}"; then
+                echo "Removing obsolete release asset: ${asset}"
+                gh release delete-asset "${RELEASE_TAG}" "${asset}" --yes --repo "${GITHUB_REPOSITORY}" || true
+              fi
+            done <<< "${EXISTING_ASSETS}"
+          else
+            echo "Partial build: preserving existing assets from skipped platforms."
+          fi
 
       - name: Create draft release with assets
         if: steps.check_release.outputs.mode == 'draft_then_publish'

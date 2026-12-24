@@ -33,16 +33,30 @@ The workflow uploads per-platform artifacts to the workflow run.
 Use the `Release MarkNotePro` workflow in one of two ways:
 
 1. Push a semver tag like `v1.4.5` (or `v0.20.0-beta.1`).
-2. Or run `Release MarkNotePro` manually via `workflow_dispatch` and provide an existing semver tag.
+   - Optional repository variable `RELEASE_SKIP_PLATFORMS` (e.g. `macos-arm64`) skips congested runners on tag pushes.
+2. Or run `Release MarkNotePro` manually via `workflow_dispatch`, provide an existing semver tag, and toggle individual platform checkboxes (`build_linux_x64`, `build_linux_arm64`, `build_windows_x64`, `build_windows_arm64`, `build_macos_x64`, `build_macos_arm64`).
 
 The release workflow:
 
-- validates the tag,
-- builds every CI platform target,
-- generates `SHA256SUMS.txt` and release notes,
+- validates the tag and selected platform matrix,
+- builds every selected CI platform target,
+- merges per-arch `latest*.yml` manifests (preserving existing manifests from other platforms during partial runs),
+- generates/updates `SHA256SUMS.txt` and release notes,
 - publishes or updates the GitHub Release cleanly without deleting live releases:
   - **Brand-new version (no published release yet)**: creates a draft release, uploads all artifacts, and promotes it to published once complete.
-  - **Existing published release (in-place refresh)**: keeps the existing Release live (`draft=false`) throughout the entire CI matrix build, then runs `gh release upload --clobber` + `gh release edit` to replace assets and release notes in place and prunes any obsolete assets after upload.
+  - **Existing published release (in-place refresh)**: keeps the existing Release live (`draft=false`) throughout the entire CI matrix build, then runs `gh release upload --clobber` + `gh release edit` to replace assets and release notes in place. Full-matrix builds prune obsolete assets; partial builds preserve existing assets from skipped platforms.
+
+## Partial Builds & Manual Platform Upload (e.g. macOS arm64)
+
+When a CI runner is congested (for example `macos-15` for `macos-arm64`):
+
+1. Run `Release MarkNotePro` via `workflow_dispatch` with `build_macos_arm64` unchecked (or set repository variable `RELEASE_SKIP_PLATFORMS=macos-arm64`) so the remaining platforms publish normally.
+2. Build the skipped platform locally (e.g. on Apple Silicon Mac: `pnpm --filter marknotepro run build:mac:arm64`).
+3. Upload the local artifacts to the existing Release while merging `latest*.yml` and updating `SHA256SUMS.txt`:
+   ```bash
+   ./scripts/upload-release-assets.sh v1.4.6
+   ```
+   (Or pass explicit artifact paths/directories after the tag.)
 
 ## Re-releasing an Existing Tag Without Downtime
 

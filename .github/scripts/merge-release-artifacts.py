@@ -154,7 +154,11 @@ def merge_manifests(manifests: list[dict[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def merge_artifacts(input_dir: Path, output_dir: Path) -> None:
+def merge_artifacts(
+    input_dir: Path,
+    output_dir: Path,
+    existing_manifests_dir: Path | None = None,
+) -> None:
     output_dir.mkdir(parents=True, exist_ok=True)
     yml_groups: dict[str, list[Path]] = {}
 
@@ -176,6 +180,13 @@ def merge_artifacts(input_dir: Path, output_dir: Path) -> None:
                     raise RuntimeError(f"Conflicting duplicate artifact file: {name} from {art_dir.name}")
                 continue
             shutil.copy2(src, dst)
+
+    # Append existing release manifests AFTER new ones so freshly built entries
+    # overwrite stale hashes for the same filename while untouched arches survive.
+    if existing_manifests_dir and existing_manifests_dir.is_dir():
+        for src in sorted(existing_manifests_dir.glob("latest*.yml")):
+            if src.is_file() and src.name in yml_groups:
+                yml_groups[src.name].append(src)
 
     for yml_name, paths in sorted(yml_groups.items()):
         parsed = [parse_update_yaml(p.read_text(encoding="utf-8")) for p in paths]
@@ -207,8 +218,9 @@ def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input-dir", type=Path, required=True)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--existing-manifests-dir", type=Path, default=None)
     args = parser.parse_args()
-    merge_artifacts(args.input_dir, args.output_dir)
+    merge_artifacts(args.input_dir, args.output_dir, args.existing_manifests_dir)
     return 0
 
 
