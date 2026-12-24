@@ -153,7 +153,7 @@ if [[ "${release_exists}" == "true" && -f "${existing_dir}/SHA256SUMS.txt" ]]; t
 fi
 python3 "${repo_root}/.github/scripts/update-sha256sums.py" \
   --dist-dir "${out_dir}" \
-  "${sha_extra_args[@]}"
+  ${sha_extra_args[@]+"${sha_extra_args[@]}"}
 
 echo "Prepared $(ls -1 "${out_dir}" | wc -l | tr -d ' ') file(s) for ${repo} release ${tag}:"
 ls -lh "${out_dir}"
