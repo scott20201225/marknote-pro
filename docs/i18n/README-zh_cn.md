@@ -1,9 +1,6 @@
 <p align="center"><img src="../assets/logo-small.png" alt="MarkNotePro" width="100" height="100"></p>
 
-<h1 align="center">MarkNotePro（已归档 · 最终版本 v1.4.5）</h1>
-
-> [!IMPORTANT]
-> **项目归档与迁移通知**：**MarkNotePro `v1.4.5` 为最后一个发布版本**，本仓库已归档并统一合并至 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)**（[Gitee 镜像](https://gitee.com/cmflovekm/marktext-pro)），直接打开原工作区文件夹即可无缝继续使用。
+<h1 align="center">MarkNotePro</h1>
 
 <div align="center">
   <a href="https://twitter.com/intent/tweet?via=scott20201225&url=https://github.com/scott20201225/marknote-pro/&text=What%20do%20you%20want%20to%20say%20to%20app?&hashtags=happyMarkNotePro">

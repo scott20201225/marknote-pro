@@ -7,7 +7,7 @@ import { BLOCK_DOM_PROPERTY } from '../../config';
 import { isMouseEvent, throttle } from '../../utils';
 import { isPointInsideEditorViewport } from '../../utils/dom';
 import BaseFloat from '../baseFloat';
-import { resolveTableCellContext } from '../tableContext';
+import { focusTableEditor, resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, setTableHighlight } from '../tableHighlight';
 import './index.css';
 
@@ -597,6 +597,7 @@ export class TableDragBar extends BaseFloat {
             tableState,
         );
         table.replaceWith(newTable);
+        focusTableEditor(this.muya);
 
         if (cursorRowOffset !== null && cursorColumnOffset !== null) {
             const cursorBlock = newTable.firstChild

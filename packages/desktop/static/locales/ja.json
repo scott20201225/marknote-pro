@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night ライト",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "ユリシーズ ライト"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "切り取り",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "キーデータベースが必要です",
     "kdbxeClickRequireVaultDesc": "KDBXE ファイルをインポートするには、先にキーデータベース（.kdbx）を新規作成または開いてロック解除してください。",
     "kdbxeFileDeletedTitle": "ファイル削除済み",
-    "kdbxeFileDeletedDesc": "この KDBXE キーファイルは削除されたか存在しないため、インポートできません。"
+    "kdbxeFileDeletedDesc": "この KDBXE キーファイルは削除されたか存在しないため、インポートできません。",
+    "isBastion": "踏み台ホスト（現在のターミナルで監視）",
+    "noKeyAttachment": "秘密鍵添付なし",
+    "chooseSshKey": "キーファイルを選択",
+    "jumpHostSection": "踏み台 / 堡垒ホスト",
+    "sshLegacyKeyHint": "旧秘密鍵フィールドは保存時に添付へ変換されます",
+    "bastionAutoHint": "踏み台を設定すると堡垒監視モードが自動有効になります",
+    "readyTimeout": "接続タイムアウト (ms)",
+    "jumpTotpSecret": "踏み台 TOTP / 2FA シークレット",
+    "targetConfigSection": "ターゲットホスト設定",
+    "isJumpHost": "このホストは踏み台/堡垒ホスト",
+    "useJumpHost": "踏み台経由で接続（ProxyJump）",
+    "jumpConfigHint": "チェックを外すと保存時に踏み台設定が消去されます（誤操作防止のため保存前は保持）",
+    "bastionConfigSection": "現在の踏み台/堡垒ホスト設定",
+    "jumpConfigSection": "踏み台ホスト設定（ProxyJump でターゲットへ）",
+    "keyFromFile": "鍵ファイル添付",
+    "keyFromPaste": "鍵テキストを貼り付け"
   },
   "dialog": {
     "cancel": "キャンセル",
@@ -1934,7 +1951,53 @@
     "search": "ターミナル内を検索",
     "findPrev": "前の一致",
     "findNext": "次の一致",
-    "closeSearch": "検索を閉じる"
+    "closeSearch": "検索を閉じる",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "モニター",
+      "tooltip": "サーバーモニターを表示/非表示",
+      "collecting": "サーバー統計を取得中...",
+      "connecting": "接続後にサーバー統計を取得します...",
+      "disconnected": "切断されているためサーバー統計を取得できません",
+      "unsupported": "このサーバーは統計取得に対応していません（Linux のみ）",
+      "error": "サーバー統計の取得に失敗しました",
+      "retry": "再試行",
+      "panelTitle": "サーバーモニター",
+      "close": "閉じる",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "メモリ使用率",
+      "swapUsage": "スワップ",
+      "network": "ネットワーク",
+      "download": "ダウンロード",
+      "upload": "アップロード",
+      "diskUsage": "ディスク使用率",
+      "hostname": "ホスト名",
+      "uptimeLabel": "稼働時間",
+      "cores": "{count} コア",
+      "loadShort": "負荷 {one} / {five} / {fifteen}",
+      "waiting": "ターミナルがシェルのプロンプトにありません（実行中または入力中）。プロンプトに戻って再試行してください。",
+      "modeLabel": "監視モード",
+      "modeDefault": "デフォルト",
+      "modeBastion": "踏み台モード",
+      "modeDefaultHint": "独立した SSH exec チャネルで取得（安定、ターミナルに影響なし）",
+      "modeBastionHint": "現在のターミナルチャネルで取得（手動ジャンプ後のサーバーを追従）",
+      "ipAddress": "IP アドレス",
+      "osVersion": "OS バージョン",
+      "kernelVersion": "カーネル",
+      "processes": "プロセス数",
+      "loggedInUsers": "ログインユーザー",
+      "onJumpHost": "踏み台ホスト上",
+      "onTargetHost": "ターゲットホスト上",
+      "unknown": "不明",
+      "bastionNoData": "現在は踏み台ホストです。監視データを取得できません。ターゲットサーバーに入ってから再試行してください。"
+    },
+    "dialog": {
+      "isBastion": "踏み台ホスト（現在のターミナルで監視）"
+    },
+    "jumpForwardDisabled": "踏み台ホストでポート転送が無効です（ProxyJump は使用不可）。「このホストは踏み台/堡垒ホスト」モードに切り替えてください。"
   },
   "lanShare": {
     "panelTitle": "LANファイル共有",
@@ -2338,5 +2401,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} 語 · 約 {mins} 分"
-  }
+  },
+  "pdf": {}
 }

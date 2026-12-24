@@ -1,0 +1,316 @@
+// @vitest-environment node
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { TerminalProbeChannel } from '../../../src/main/terminal/terminalProbeChannel'
+import { LinuxHardwareProbe } from '../../../src/main/terminal/probeEngine'
+
+class FakeStream {
+  public writes: string[] = []
+  public write(data: string): boolean {
+    this.writes.push(data)
+    return true
+  }
+}
+
+describe('TerminalProbeChannel', () => {
+  let stream: FakeStream
+  let forwarded: string[]
+  let channel: TerminalProbeChannel
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    stream = new FakeStream()
+    forwarded = []
+    channel = new TerminalProbeChannel(stream, {
+      onTerminalData: (text) => forwarded.push(text)
+    })
+    channel.handleTerminalData('root@host:~# ')
+  })
+
+  afterEach(() => {
+    channel.dispose()
+    vi.useRealTimers()
+  })
+
+  function advanceIdle(): void {
+    vi.advanceTimersByTime(800)
+  }
+
+  it('strips only the nonce-tagged probe command and output', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo hello')
+    expect(stream.writes).toHaveLength(1)
+
+    const wrapped = stream.writes[0]
+    const beginMatch = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)
+    expect(beginMatch).toBeTruthy()
+    const begin = beginMatch![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    // Remote PTY echoes our wrapped command, then executes it.
+    channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+    channel.handleTerminalData(`${begin}\r\nhello\r\n${end}\r\nroot@host:~# `)
+
+    await expect(promise).resolves.toContain('hello')
+    const visible = forwarded.join('')
+    expect(visible).toContain('root@host:~#')
+    expect(visible).not.toContain(begin)
+    expect(visible).not.toContain(end)
+    expect(visible).not.toContain('hello')
+  })
+
+  it('never matches a user command that is identical to the probe command', () => {
+    advanceIdle()
+    forwarded = []
+    const userOutput = 'echo hello\r\nhello\r\nroot@host:~# '
+    channel.handleTerminalData(userOutput)
+    expect(forwarded.join('')).toBe(userOutput)
+  })
+
+  it('queues user input during a probe and flushes it in order afterwards', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo probe')
+    const wrapped = stream.writes[0]
+    const beginMatch = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)
+    const begin = beginMatch![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    channel.handleUserInput('l')
+    channel.handleUserInput('s\r')
+    expect(stream.writes).toHaveLength(1)
+
+    channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+    channel.handleTerminalData(`${begin}\r\nhello\r\n${end}\r\nroot@host:~# `)
+    await expect(promise).resolves.toContain('hello')
+
+    expect(stream.writes.slice(1)).toEqual(['l', 's\r'])
+    expect(forwarded.join('')).toContain('root@host:~#')
+  })
+
+  it('does not inject after the user submits a command until the next prompt appears', () => {
+    advanceIdle()
+    channel.handleUserInput('sz file\r')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+
+    channel.handleTerminalData('sz file\r\n')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+
+    channel.handleTerminalData('root@host:~# ')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+  })
+
+  it('rejects promptly on timeout, hides late probe output, and resumes at the next prompt', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo probe')
+    const pending = promise.catch((err) => err)
+    const wrapped = stream.writes[0]
+    const beginMatch = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)
+    const begin = beginMatch![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+    channel.handleUserInput('ls\r')
+    vi.advanceTimersByTime(5000)
+    const err = await pending
+    expect(err).toMatchObject({ code: 'BUSY' })
+    expect(stream.writes[stream.writes.length - 1]).toBe('\x03')
+
+    // Late probe output / end marker must not leak to the terminal.
+    channel.handleTerminalData(`${begin}\r\nlate-output\r\n${end}\r\nroot@host:~# `)
+    const visible = forwarded.join('')
+    expect(visible).not.toContain('late-output')
+    expect(visible).not.toContain(begin)
+    expect(visible).not.toContain(end)
+    expect(stream.writes.slice(2)).toEqual(['ls\r'])
+  })
+
+  it('recovers from timeout discard on non-standard prompts via idle fallback', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo probe')
+    const pending = promise.catch((err) => err)
+    vi.advanceTimersByTime(5000)
+    await expect(pending).resolves.toMatchObject({ code: 'BUSY' })
+
+    channel.handleTerminalData('custom-prompt> ')
+    expect(forwarded.join('')).not.toContain('custom-prompt')
+    vi.advanceTimersByTime(400)
+    forwarded = []
+    channel.handleTerminalData('visible-output\r\n')
+    expect(forwarded.join('')).toContain('visible-output')
+  })
+
+  it('drops ANSI-highlighted / wrapped probe echo before the begin marker', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo hello')
+    const wrapped = stream.writes[0]
+    const begin = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    channel.handleTerminalData(`\x1b[32mecho\x1b[0m ${wrapped.slice(5, -1)}\r\n`)
+    channel.handleTerminalData(`${begin}\r\nhello\r\n${end}\r\nroot@host:~# `)
+    await expect(promise).resolves.toContain('hello')
+
+    const visible = forwarded.join('')
+    expect(visible).not.toContain('echo')
+    expect(visible).not.toContain(begin)
+    expect(visible).toContain('root@host:~#')
+  })
+
+  it('detects bastion menu prompts separately from shell prompts', () => {
+    advanceIdle()
+    for (const prompt of ['\r\nOpt> ', '\r\n[Host]> ', '\r\nSearch: ']) {
+      channel.handleTerminalData(prompt)
+      expect(channel.isAtBastionMenu()).toBe(true)
+      vi.advanceTimersByTime(800)
+      expect(channel.isIdleAtPrompt()).toBe(false)
+    }
+    channel.handleTerminalData('\r\n[user@host ~]$ ')
+    vi.advanceTimersByTime(800)
+    expect(channel.isAtBastionMenu()).toBe(false)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+  })
+
+  it('rejects an in-flight probe and discards queued input on disconnect', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('echo probe')
+    const pending = promise.catch((err) => err)
+    channel.handleUserInput('sz file\r')
+    channel.dispose()
+    await expect(pending).resolves.toMatchObject({ code: 'BUSY' })
+  })
+
+  it('does not inject while the user is typing or in an alternate screen', () => {
+    advanceIdle()
+    channel.handleTerminalData('\x1b[?1049h')
+    expect(channel.isIdleAtPrompt()).toBe(false)
+    channel.handleTerminalData('\x1b[?1049lroot@host:~# ')
+    channel.handleUserInput('l')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+  })
+
+  it('does not treat REPL or bastion menu prompts as shell prompts', () => {
+    advanceIdle()
+    for (const prompt of ['\r\n>>> ', '\r\nmysql> ', '\r\nOpt> ', '\r\n[Host]> ', '\r\nSearch: ']) {
+      channel.handleTerminalData(prompt)
+      vi.advanceTimersByTime(800)
+      expect(channel.isIdleAtPrompt()).toBe(false)
+    }
+    channel.handleTerminalData('\r\n[user@host ~]$ ')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+    channel.handleTerminalData('\r\n➜  project git:(main) ')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+  })
+})
+
+describe('LinuxHardwareProbe parsing', () => {
+  it('parses sectioned Linux proc/df output', () => {
+    const probe = new LinuxHardwareProbe(() => Promise.resolve(''), () => {})
+    const sample = [
+      '__MT_S_CPU__',
+      'cpu  100 0 50 800 0 0 0 0 0',
+      'cpu0 50 0 25 400 0 0 0 0 0',
+      'cpu1 50 0 25 400 0 0 0 0 0',
+      '__MT_S_MEM__',
+      'MemTotal:       1000000 kB',
+      'MemAvailable:    500000 kB',
+      'SwapTotal:       200000 kB',
+      'SwapFree:        150000 kB',
+      '__MT_S_LOAD__',
+      '0.01 0.02 0.03 1/100 12345',
+      '__MT_S_NET__',
+      'Inter-|   Receive                                                |  Transmit',
+      ' face |bytes    packets errs drop fifo frame compressed multicast|bytes    packets errs drop fifo colls carrier compressed',
+      '    lo: 100 1 0 0 0 0 0 0 100 1 0 0 0 0 0 0',
+      '  eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0',
+      '__MT_S_UP__',
+      '12345.67 23456.78',
+      '__MT_S_HOST__',
+      'my-server',
+      '__MT_S_DF__',
+      'Filesystem     1024-blocks    Used Available Capacity Mounted on',
+      '/dev/sda1         1000000  400000    600000      40% /',
+      'tmpfs                 1000       0      1000       0% /run',
+      '__MT_S_PROC__',
+      '277',
+      '__MT_S_USERS__',
+      '1',
+      '__MT_S_IP__',
+      '192.168.2.62 10.0.0.5 ',
+      '__MT_S_OS__',
+      'PRETTY_NAME="Ubuntu 24.04.3 LTS"',
+      'VERSION_ID="24.04"',
+      '__MT_S_KERNEL__',
+      'Linux 6.8.0-149-generic',
+      ''
+    ].join('\n')
+
+    const stats = (probe as any).parseOutput(sample)
+    expect(stats).toBeTruthy()
+    expect(stats.hostname).toBe('my-server')
+    expect(stats.cpuCores).toBe(2)
+    expect(stats.memoryPercent).toBe(50)
+    expect(stats.swapPercent).toBe(25)
+    expect(stats.loadAvg).toEqual([0.01, 0.02, 0.03])
+    expect(stats.uptime).toBe('3h 25m')
+    expect(stats.diskUsage).toHaveLength(1)
+    expect(stats.diskUsage[0]).toMatchObject({ mount: '/', percent: 40 })
+    expect(stats.processCount).toBe(277)
+    expect(stats.loggedInUsers).toBe(1)
+    expect(stats.ipAddresses).toEqual(['192.168.2.62', '10.0.0.5'])
+    expect(stats.osName).toBe('Ubuntu 24.04.3 LTS')
+    expect(stats.kernelVersion).toBe('Linux 6.8.0-149-generic')
+  })
+
+  it('resets CPU/network baselines when the collected host changes', () => {
+    const probe = new LinuxHardwareProbe(() => Promise.resolve(''), () => {})
+    const hostASample = (rxBytes: number, cpuUser: number) => [
+      '__MT_S_CPU__',
+      `cpu  ${cpuUser} 0 50 800 0 0 0 0 0`,
+      '__MT_S_MEM__',
+      'MemTotal: 1000000 kB',
+      'MemAvailable: 500000 kB',
+      '__MT_S_LOAD__',
+      '0.01 0.02 0.03 1/100 12345',
+      '__MT_S_NET__',
+      '  eth0: 1000 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0',
+      '__MT_S_UP__',
+      '12345.67 23456.78',
+      '__MT_S_HOST__',
+      'host-a',
+      '__MT_S_IP__',
+      '192.168.2.62',
+      ''
+    ].join('\n')
+    const hostBSample = (rxBytes: number) => [
+      '__MT_S_CPU__',
+      'cpu  999999 0 50 800 0 0 0 0 0',
+      '__MT_S_MEM__',
+      'MemTotal: 1000000 kB',
+      'MemAvailable: 500000 kB',
+      '__MT_S_LOAD__',
+      '0.01 0.02 0.03 1/100 12345',
+      '__MT_S_NET__',
+      `  eth0: ${rxBytes} 1 0 0 0 0 0 0 2000 1 0 0 0 0 0 0`,
+      '__MT_S_UP__',
+      '12345.67 23456.78',
+      '__MT_S_HOST__',
+      'host-b',
+      '__MT_S_IP__',
+      '10.0.0.5',
+      ''
+    ].join('\n')
+    const first = probe as any
+    first.parseOutput(hostASample(1000, 100))
+    first.parseOutput(hostASample(2000, 150))
+    const switched = first.parseOutput(hostBSample(9999999))
+    expect(switched.hostname).toBe('host-b')
+    expect(switched.cpuUsage).toBe(0)
+    expect(switched.networkRx).toBe(0)
+  })
+})

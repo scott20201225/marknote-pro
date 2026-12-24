@@ -1,12 +1,6 @@
 <p align="center"><img src="docs/assets/logo-small.png" alt="MarkNotePro" width="100" height="100"></p>
 
-<h1 align="center">MarkNotePro（已归档 · 最终版本 v1.4.5）</h1>
-
-> [!IMPORTANT]
-> **项目归档与迁移通知**：**MarkNotePro `v1.4.5` 为最后一个发布版本**，本仓库现已**停止维护并归档**。
-> 后续全部新特性、性能优化与版本迭代已统一集中至 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)**（[Gitee 国内镜像](https://gitee.com/cmflovekm/marktext-pro)）。
->
-> 您的所有笔记均以标准本地文件保存（`.md`、`Attachments/`、`.drawio`、`.smm`、`.kdbx`），**无需任何格式转换或导入导出**，下载 **[MarkTextPro 最新版](https://github.com/scott20201225/marktext-pro/releases/latest)** 后直接打开原工作区文件夹即可无缝继续使用。
+<h1 align="center">MarkNotePro</h1>
 
 <div align="center">
   <strong>本地优先 Markdown 笔记与结构化知识工作台</strong><br>
@@ -67,9 +61,9 @@
 
 ## 产品定位与双产品对比
 
-> **迁移指引**：**MarkNotePro** 已在 **`v1.4.5` 封版归档**，以集中精力持续迭代维护更加开放灵活的 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)**。您在 MarkNotePro 中沉淀的所有文件夹、Markdown 笔记、附件、架构图、KDBX 密钥库与 Git 仓库，均可在 MarkTextPro 中直接打开使用。
+**MarkNotePro** 是一款**以 Markdown 为核心的本地优先结构化笔记软件与知识工作台**：左侧围绕「工作区 → 分区组（支持子组）→ 分区 → 文档」沉淀长期 Markdown 知识资产并过滤工程杂项，右侧集成现代化 Markdown 编辑器，并以补充工作台能力提供多模态图文档、KDBX/SSH 运维、局域网互传与 Git 联动。
 
-**MarkNotePro** 曾定位于「工作区 → 分区组 → 分区 → 文档」结构化笔记模式，而当前主力继续维护的 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** 定位于**本地开放目录 Markdown 编辑器与工作台**，直接映射真实目录树，兼容代码库、笔记库与工作区外独立文档，无需受严格笔记本目录约束。同一项目目录对比如下：
+姊妹项目 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)** 则定位于**本地开放目录 Markdown 编辑器与工作台**：完整保留原生真实目录树，适合代码仓库与工作区外独立 Markdown 文档处理。同一项目目录对比如下：
 
 <table>
   <tr>
@@ -86,13 +80,13 @@
   </tr>
 </table>
 
-| 维度 | MarkNotePro（已于 v1.4.5 归档） | **[MarkTextPro](https://github.com/scott20201225/marktext-pro)（推荐 · 持续维护）** |
+| 维度 | MarkNotePro（本仓库） | [MarkTextPro](https://github.com/scott20201225/marktext-pro)（姊妹项目） |
 | --- | --- | --- |
 | **核心定位** | **Markdown 笔记与结构化知识工作台**（体系化知识沉淀） | **开放目录 Markdown 编辑器与工作台**（真实目录与独立文件） |
 | **组织模型** | 笔记工作区、分区组（支持子组）、分区与 Markdown 笔记（Tree / List 双视图） | 开放文件系统真实目录树，支持直开工作区外独立 Markdown 与工作台文件 |
 | **适用场景** | 个人长期 Markdown 知识库、体系化笔记、团队研发文档与资料归档 | 代码仓库文档协作、项目 README 编写、自由目录与独立文件处理 |
 | **补充工作台** | 共享同一套离线扩展引擎（Draw.io、脑图、PDF、KDBX/2FA/SSH、Git 与局域网互传） | 同左 |
-| **仓库与下载** | [v1.4.5 最终归档版](https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5) · [Gitee 归档](https://gitee.com/cmflovekm/marknote-pro) | [GitHub Releases（持续更新）](https://github.com/scott20201225/marktext-pro/releases/latest) · [Gitee 镜像](https://gitee.com/cmflovekm/marktext-pro) |
+| **仓库与下载** | [GitHub Releases](https://github.com/scott20201225/marknote-pro/releases/latest) · [Gitee 镜像](https://gitee.com/cmflovekm/marknote-pro) | [GitHub Releases](https://github.com/scott20201225/marktext-pro/releases/latest) · [Gitee 镜像](https://gitee.com/cmflovekm/marktext-pro) |
 
 ## 核心能力矩阵
 
@@ -160,8 +154,8 @@ flowchart LR
 
 ![platform](https://img.shields.io/static/v1.svg?label=Platform&message=Linux%20x64%20|%20macOS%20x64%2Farm64%20|%20Windows%20x64%2Farm64&style=for-the-badge)
 
-- **推荐下载（持续维护主力版）**：前往 **[MarkTextPro Releases](https://github.com/scott20201225/marktext-pro/releases/latest)**（[Gitee 国内镜像](https://gitee.com/cmflovekm/marktext-pro)），安装后直接打开原有 MarkNotePro 文件夹即可无缝迁移。
-- **MarkNotePro 最终归档版（v1.4.5）**：[https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5](https://github.com/scott20201225/marknote-pro/releases/tag/v1.4.5) · [Gitee 镜像](https://gitee.com/cmflovekm/marknote-pro)
+- **GitHub Releases 官方下载**：[https://github.com/scott20201225/marknote-pro/releases/latest](https://github.com/scott20201225/marknote-pro/releases/latest)
+- **Gitee 国内镜像**：[https://gitee.com/cmflovekm/marknote-pro](https://gitee.com/cmflovekm/marknote-pro)
 - **安装包命名**：macOS `marknotepro-mac-(arm64|x64)-%version%.dmg` · Windows `marknotepro-win-(x64|arm64)-%version%-setup.exe` · Linux `deb / rpm / snap / tar.gz`
 
 ```bash

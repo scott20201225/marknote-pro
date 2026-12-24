@@ -2,7 +2,7 @@ import type Table from '../../block/gfm/table';
 import type { Muya } from '../../index';
 import { BLOCK_DOM_PROPERTY } from '../../config';
 import { throttle } from '../../utils';
-import { findScrollContainer, getBlock, isPointInsideEditorViewport } from '../../utils/dom';
+import { findScrollContainer, forwardWheelToEditorScroll, getBlock, isPointInsideEditorViewport } from '../../utils/dom';
 import './index.css';
 
 const ROW_SEAM_TOLERANCE = 5;
@@ -323,9 +323,14 @@ export class TableInsertBar {
             this._insertAtActiveSlot();
         };
 
+        const onBarWheel = (event: Event) => {
+            forwardWheelToEditorScroll(this.muya.domNode, event, () => this._hide());
+        };
+
         eventCenter.attachDOMEvent(document.body, 'mousemove', onMouseMove);
         eventCenter.attachDOMEvent(this._wrapper, 'mousedown', onBarMouseDown);
         eventCenter.attachDOMEvent(this._wrapper, 'click', onBarClick);
+        eventCenter.attachDOMEvent(this._wrapper, 'wheel', onBarWheel, { passive: false });
         window.addEventListener('blur', this._windowHideHandler);
         window.addEventListener('resize', this._windowHideHandler);
 

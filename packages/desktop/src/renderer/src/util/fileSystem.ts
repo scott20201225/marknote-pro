@@ -1,3 +1,9 @@
+import type {
+  ExecutePasteResult,
+  InspectPasteResult,
+  PasteConflictResolution
+} from '@shared/types/files'
+
 export type FileCreateType = 'file' | 'directory'
 export type PasteType = 'cut' | 'copy'
 export type HashType = 'sha1' | 'sha256' | 'sha512'
@@ -13,10 +19,46 @@ export interface PasteOptions {
   src: string
   dest: string
   type: PasteType
+  resolution?: PasteConflictResolution
 }
 
 export const paste = async({ src, dest, type }: PasteOptions): Promise<void> => {
   return type === 'cut' ? window.fileUtils.move(src, dest) : window.fileUtils.copy(src, dest)
+}
+
+export const inspectPaste = async({
+  src,
+  dest
+}: {
+  src: string
+  dest: string
+}): Promise<InspectPasteResult | null> => {
+  if (typeof window.fileUtils?.inspectPaste === 'function') {
+    return window.fileUtils.inspectPaste(src, dest)
+  }
+  return null
+}
+
+export const pasteWithMerge = async({
+  src,
+  dest,
+  type,
+  resolution
+}: PasteOptions): Promise<ExecutePasteResult> => {
+  if (typeof window.fileUtils?.paste === 'function') {
+    return window.fileUtils.paste(type, src, dest, resolution)
+  }
+  await paste({ src, dest, type })
+  const isDirectory =
+    typeof window.fileUtils?.isDirectory === 'function' ? await window.fileUtils.isDirectory(dest) : false
+  return {
+    merged: false,
+    removedSrc: type === 'cut',
+    movedItems: type === 'cut' ? [{ src, dest, isDirectory }] : [],
+    copiedItems: type === 'copy' ? [{ src, dest, isDirectory }] : [],
+    skippedCount: 0,
+    conflictCount: 0
+  }
 }
 
 export const rename = async(src: string, dest: string): Promise<void> => {

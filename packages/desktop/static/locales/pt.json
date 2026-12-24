@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night Claro",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses Claro"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "Cortar",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "Cofre de chaves necessário",
     "kdbxeClickRequireVaultDesc": "Crie ou abra e desbloqueie um cofre (.kdbx) primeiro para importar este arquivo KDBXE.",
     "kdbxeFileDeletedTitle": "Arquivo excluído",
-    "kdbxeFileDeletedDesc": "Este pacote de chaves KDBXE foi excluído ou não existe mais e não pode ser importado."
+    "kdbxeFileDeletedDesc": "Este pacote de chaves KDBXE foi excluído ou não existe mais e não pode ser importado.",
+    "isBastion": "Host bastião (monitoramento pelo terminal atual)",
+    "noKeyAttachment": "Sem anexo de chave privada",
+    "chooseSshKey": "Escolher arquivo de chave",
+    "jumpHostSection": "Host de salto / bastião",
+    "sshLegacyKeyHint": "O campo antigo de chave será convertido em anexo ao salvar",
+    "bastionAutoHint": "Configurar um host de salto ativa automaticamente o modo de monitoramento bastião",
+    "readyTimeout": "Tempo limite de conexão (ms)",
+    "jumpTotpSecret": "Segredo TOTP / 2FA do host de salto",
+    "targetConfigSection": "Configuração do host de destino",
+    "isJumpHost": "Este host é um host de salto/bastião",
+    "useJumpHost": "Conectar via host de salto (ProxyJump)",
+    "jumpConfigHint": "Desmarcar limpa as configurações de salto ao salvar; os valores são mantidos até salvar",
+    "bastionConfigSection": "Configuração atual do host de salto/bastião",
+    "jumpConfigSection": "Configuração do host de salto (ProxyJump para o destino)",
+    "keyFromFile": "Anexo de arquivo de chave",
+    "keyFromPaste": "Colar texto da chave"
   },
   "dialog": {
     "cancel": "Cancelar",
@@ -1934,7 +1951,53 @@
     "search": "Pesquisar no terminal",
     "findPrev": "Correspondência anterior",
     "findNext": "Próxima correspondência",
-    "closeSearch": "Fechar pesquisa"
+    "closeSearch": "Fechar pesquisa",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "Monitor",
+      "tooltip": "Mostrar ou ocultar o monitor do servidor",
+      "collecting": "Coletando estatísticas do servidor...",
+      "connecting": "As estatísticas começarão após conectar...",
+      "disconnected": "Desconectado; estatísticas do servidor indisponíveis",
+      "unsupported": "Este servidor não suporta coleta de estatísticas (somente Linux)",
+      "error": "Falha ao coletar estatísticas do servidor",
+      "retry": "Tentar novamente",
+      "panelTitle": "Monitor do servidor",
+      "close": "Fechar",
+      "cpuUsage": "Uso de CPU",
+      "memoryUsage": "Uso de memória",
+      "swapUsage": "Swap",
+      "network": "Rede",
+      "download": "Download",
+      "upload": "Upload",
+      "diskUsage": "Uso de disco",
+      "hostname": "Nome do host",
+      "uptimeLabel": "Tempo ativo",
+      "cores": "{count} núcleos",
+      "loadShort": "Carga {one} / {five} / {fifteen}",
+      "waiting": "O terminal não está no prompt do shell (ocupado ou digitando). Volte ao prompt e tente novamente.",
+      "modeLabel": "Modo de monitoramento",
+      "modeDefault": "Modo padrão",
+      "modeBastion": "Modo bastião",
+      "modeDefaultHint": "Usa um canal SSH exec independente; estável e sem afetar o terminal",
+      "modeBastionHint": "Usa o canal do terminal atual e acompanha o servidor após um salto manual",
+      "ipAddress": "Endereço IP",
+      "osVersion": "Sistema operacional",
+      "kernelVersion": "Kernel",
+      "processes": "Processos",
+      "loggedInUsers": "Usuários conectados",
+      "onJumpHost": "No host de salto",
+      "onTargetHost": "No host de destino",
+      "unknown": "Desconhecido",
+      "bastionNoData": "Atualmente no host bastião; os dados de monitorização não estão disponíveis. Entre no servidor de destino e tente novamente."
+    },
+    "dialog": {
+      "isBastion": "Host bastião (monitoramento pelo terminal atual)"
+    },
+    "jumpForwardDisabled": "O encaminhamento de portas está desativado no host de salto (ProxyJump indisponível). Mude para o modo \"Este host é um host de salto/bastião\"."
   },
   "lanShare": {
     "panelTitle": "Compartilhamento de Arquivos LAN",
@@ -2338,5 +2401,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} palavras · ~{mins} min"
-  }
+  },
+  "pdf": {}
 }

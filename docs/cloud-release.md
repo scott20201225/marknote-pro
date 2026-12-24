@@ -32,18 +32,37 @@ The workflow uploads per-platform artifacts to the workflow run.
 
 Use the `Release MarkNotePro` workflow in one of two ways:
 
-1. Push a semver tag like `v0.20.0-beta.1`.
-2. Or run `Release MarkNotePro` manually and provide an existing semver tag.
+1. Push a semver tag like `v1.4.5` (or `v0.20.0-beta.1`).
+2. Or run `Release MarkNotePro` manually via `workflow_dispatch` and provide an existing semver tag.
 
 The release workflow:
 
 - validates the tag,
 - builds every CI platform target,
-- uploads artifacts,
-- generates `SHA256SUMS.txt`,
-- creates/publishes the GitHub Release.
+- generates `SHA256SUMS.txt` and release notes,
+- publishes or updates the GitHub Release cleanly without deleting live releases:
+  - **Brand-new version (no published release yet)**: creates a draft release, uploads all artifacts, and promotes it to published once complete.
+  - **Existing published release (in-place refresh)**: keeps the existing Release live (`draft=false`) throughout the entire CI matrix build, then runs `gh release upload --clobber` + `gh release edit` to replace assets and release notes in place and prunes any obsolete assets after upload.
+
+## Re-releasing an Existing Tag Without Downtime
+
+When refreshing an already-published tag (for example updating `v1.4.5` with hotfixes without bumping the version):
+
+1. **Never delete the remote tag (`git push origin :refs/tags/<tag>`) or delete the existing GitHub Release** — deleting a tag detaches its Release into an untagged draft and immediately makes the release unavailable to users during CI.
+2. Move and force-push the tag in place instead:
+   ```bash
+   git push origin main
+   git tag -f v1.4.5
+   git push --force origin v1.4.5
+   ```
+   If mirroring to Gitee, force-push `main` and `--tags` (`sync-to-gitee.yml` also runs `git push --force --tags`).
+3. If an individual platform job times out or fails in CI, rerun only failed jobs instead of recreating the tag or deleting the release:
+   ```bash
+   gh run rerun <run-id> --failed
+   ```
 
 ## Notes
 
+- Zero-downtime in-place replacement assumes GitHub Immutable Releases is disabled on the repository.
 - macOS builds are currently unsigned in CI.
 - Linux artifact filenames include `${arch}` so x64 and arm64 outputs do not collide in one release.

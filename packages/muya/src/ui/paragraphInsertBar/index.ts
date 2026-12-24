@@ -2,7 +2,7 @@ import type Parent from '../../block/base/parent';
 import type { Muya } from '../../index';
 import { BLOCK_DOM_PROPERTY, GRABBING_CURSOR } from '../../config';
 import { throttle } from '../../utils';
-import { findScrollContainer, isPointInsideEditorViewport } from '../../utils/dom';
+import { findScrollContainer, forwardWheelToEditorScroll, isPointInsideEditorViewport } from '../../utils/dom';
 import './index.css';
 
 const BAR_HEIGHT = 12;
@@ -566,9 +566,14 @@ export class ParagraphInsertBar {
                 this.hide();
         };
 
+        const wheelHandler = (event: Event) => {
+            forwardWheelToEditorScroll(this.muya.domNode, event, () => this.hide());
+        };
+
         const scrollContainer = findScrollContainer(this.muya.domNode);
         eventCenter.attachDOMEvent(bar, 'mousedown', mouseDownHandler);
         eventCenter.attachDOMEvent(bar, 'click', clickHandler);
+        eventCenter.attachDOMEvent(floatBox, 'wheel', wheelHandler, { passive: false });
         eventCenter.attachDOMEvent(document, 'mousemove', mousemoveHandler);
         eventCenter.attachDOMEvent(scrollContainer, 'scroll', hideOnActivity);
         eventCenter.attachDOMEvent(this.muya.domNode, 'keydown', hideOnActivity);

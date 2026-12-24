@@ -17,6 +17,11 @@ export interface ITerminalConnectionConfig {
   jumpPort?: number
   jumpUsername?: string
   jumpPassword?: string
+  jumpAuthType?: 'password' | 'privateKey' | 'interactive'
+  jumpPrivateKey?: string
+  jumpPassphrase?: string
+  jumpTotpSecret?: string
+  isBastion?: boolean
   keepaliveInterval?: number
   readyTimeout?: number
   serialPort?: string
@@ -33,6 +38,8 @@ export interface ITerminalConnectionConfig {
 }
 
 export type TerminalSessionStatus = 'connecting' | 'connected' | 'disconnected' | 'error'
+export type HardwareStatsStatus = 'collecting' | 'ready' | 'waiting' | 'bastion' | 'unsupported' | 'error'
+export type HardwareProbeMode = 'default' | 'bastion'
 
 export interface ITerminalSessionInfo {
   id: string
@@ -50,7 +57,18 @@ export interface ITerminalSessionInfo {
   config: ITerminalConnectionConfig
 }
 
+export interface IDiskUsage {
+  filesystem: string
+  mount: string
+  total: number
+  used: number
+  available: number
+  percent: number
+}
+
 export interface IHardwareStats {
+  hostname?: string
+  cpuCores?: number
   cpuUsage: number
   cpuPercent?: number
   memoryPercent: number
@@ -61,6 +79,15 @@ export interface IHardwareStats {
   memTotalBytes?: number
   memUsedFormatted?: string
   memTotalFormatted?: string
+  swapTotal?: number
+  swapUsed?: number
+  swapPercent?: number
+  processCount?: number
+  loggedInUsers?: number
+  ipAddresses?: string[]
+  osName?: string
+  kernelVersion?: string
+  onBastionHost?: boolean
   loadAvg: [number, number, number]
   networkRx: number
   networkTx: number
@@ -68,6 +95,7 @@ export interface IHardwareStats {
   txSpeedBytes?: number
   rxSpeedFormatted?: string
   txSpeedFormatted?: string
+  diskUsage?: IDiskUsage[]
   uptime?: string
   uptimeSeconds?: number
 }

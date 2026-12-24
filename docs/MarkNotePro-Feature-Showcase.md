@@ -1,8 +1,5 @@
 # MarkNotePro Feature Showcase
 
-> [!IMPORTANT]
-> **项目归档与迁移通知**：**MarkNotePro `v1.4.5` 为最后一个发布版本**，后续更新已统一合并至 **[MarkTextPro](https://github.com/scott20201225/marktext-pro)**，安装后直接打开原有文件夹即可无缝迁移。
-
 > 一份适合截图、录屏和 README 展示替换的综合文档。
 
 ## 特色能力速览

@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night 浅色",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses 浅色"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "剪切",
@@ -367,7 +368,47 @@
       "mergeWorkspace": "合并其他工作区至此工作区",
       "markShare": "MarkShare（设备快传）"
     },
-    "lanShare": "局域网分享"
+    "lanShare": "局域网分享",
+    "paste": {
+      "forbiddenTitle": "无法粘贴",
+      "conflictTitle": "发现文件冲突",
+      "errorTitle": "粘贴失败",
+      "successTitle": "粘贴成功",
+      "skipTitle": "已跳过粘贴",
+      "samePath": "源路径和目标路径不能相同。",
+      "intoDescendant": "不能将文件夹粘贴到自身或其子文件夹中。",
+      "sourceNotFound": "源文件或文件夹“{name}”已不存在，请刷新目录后重试。",
+      "conflictMergedIntro": "合并同名文件夹后，以下 {count} 项在同目录存在同名冲突：",
+      "conflictSingleIntro": "目标目录中已存在同名项“{name}”：",
+      "conflictSameDirIntro": "当前目录中已存在“{name}”：",
+      "conflictMoreItems": "……等共 {count} 项冲突",
+      "conflictStrategyLabel": "处理方式",
+      "actionRename": "重命名",
+      "actionOverwrite": "覆盖",
+      "actionSkip": "跳过",
+      "conflictTipRename": "将为冲突项自动重命名保存（如“名称 (1)”），目标目录原有文件保持不变。",
+      "conflictTipSkip": "将跳过所有冲突项，目标目录中的原有文件保持不变。",
+      "conflictTipOverwrite": "注意：确认后将永久覆盖目标目录中的 {count} 个同名文件，此操作不可撤销。",
+      "copySuccess": "已复制并粘贴“{name}”。",
+      "moveSuccess": "已移动“{name}”到目标目录。",
+      "mergeSuccess": "已合并“{name}”到目标文件夹。",
+      "mergeWithSkippedSuccess": "已完成“{name}”的合并（跳过 {skipped} 个冲突项）。",
+      "skippedAll": "已跳过冲突项“{name}”，原有文件保持不变。"
+    },
+    "moveTo": {
+      "title": "移动到",
+      "titleWithName": "移动“{name}”到",
+      "rootTag": "工作区根目录",
+      "currentTag": "当前目录",
+      "searchPlaceholder": "搜索目录名称或路径...",
+      "emptySearch": "未找到匹配的目录",
+      "noAvailableFolders": "当前项目没有其他可移动到的目标目录。",
+      "confirm": "移动到此处",
+      "cannotMoveRoot": "工作区根目录不能移动。",
+      "successTitle": "移动成功",
+      "errorTitle": "移动失败",
+      "skipTitle": "已跳过移动"
+    }
   },
   "lanShare": {
     "panelTitle": "局域网文件分享",
@@ -1444,7 +1485,23 @@
     "kdbxeClickRequireVaultTitle": "需要密钥库才能导入",
     "kdbxeClickRequireVaultDesc": "请先新建密钥库或打开并解锁一个密钥库（.kdbx），再导入此 KDBXE 加密密钥文件。",
     "kdbxeFileDeletedTitle": "文件已删除",
-    "kdbxeFileDeletedDesc": "该 KDBXE 密钥文件已被删除或不存在，无法导入。"
+    "kdbxeFileDeletedDesc": "该 KDBXE 密钥文件已被删除或不存在，无法导入。",
+    "isBastion": "堡垒机（监控跟随当前终端）",
+    "noKeyAttachment": "未选择私钥附件",
+    "chooseSshKey": "选择密钥文件",
+    "jumpHostSection": "跳转机 / 堡垒机",
+    "sshLegacyKeyHint": "旧版私钥字段将在保存时转为附件",
+    "bastionAutoHint": "填写跳转机配置后自动启用堡垒机监控模式",
+    "readyTimeout": "连接超时 (ms)",
+    "jumpTotpSecret": "跳转机 TOTP / 2FA 密钥",
+    "targetConfigSection": "目标机配置",
+    "isJumpHost": "当前配置本身是跳转机/堡垒机",
+    "useJumpHost": "需要跳转机（通过跳转机连接目标机）",
+    "jumpConfigHint": "未勾选时保存会清空跳转机配置；保存前保留输入以防误点",
+    "bastionConfigSection": "当前跳转机/堡垒机配置",
+    "jumpConfigSection": "跳转机配置（通过跳转机转发到目标机）",
+    "keyFromFile": "私钥文件附件",
+    "keyFromPaste": "直接输入私钥"
   },
   "dialog": {
     "cancel": "取消",
@@ -2282,7 +2339,43 @@
       "memory": "内存: {used} / {total} ({percent}%)",
       "load": "系统负载: {load}",
       "netSpeed": "网络实时速率: ↑ {tx} / ↓ {rx}",
-      "uptime": "运行时长: {uptime}"
+      "uptime": "运行时长: {uptime}",
+      "button": "监控",
+      "tooltip": "显示或隐藏服务器监控",
+      "collecting": "正在采集服务器状态...",
+      "connecting": "连接成功后将开始采集服务器状态...",
+      "disconnected": "连接已断开，无法采集服务器状态",
+      "unsupported": "当前服务器不支持状态采集（仅支持 Linux）",
+      "error": "采集服务器状态失败",
+      "retry": "重试",
+      "panelTitle": "服务器监控",
+      "close": "关闭",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "内存使用率",
+      "swapUsage": "交换分区",
+      "network": "网络流量",
+      "download": "下载",
+      "upload": "上传",
+      "diskUsage": "磁盘使用",
+      "hostname": "主机名",
+      "uptimeLabel": "运行时间",
+      "cores": "{count} 核",
+      "loadShort": "负载 {one} / {five} / {fifteen}",
+      "waiting": "终端当前不在命令提示符（可能正在运行程序或输入中），请回到命令行后重试。",
+      "modeLabel": "监控模式",
+      "modeDefault": "默认模式",
+      "modeBastion": "堡垒机模式",
+      "modeDefaultHint": "通过独立 SSH exec 通道采集，稳定且不影响终端",
+      "modeBastionHint": "通过当前终端通道采集，跟随手动跳转后的服务器",
+      "ipAddress": "IP 地址",
+      "osVersion": "操作系统",
+      "kernelVersion": "内核版本",
+      "processes": "进程数",
+      "loggedInUsers": "登录用户",
+      "onJumpHost": "当前在跳转机",
+      "onTargetHost": "当前在目标机",
+      "unknown": "未知",
+      "bastionNoData": "当前是堡垒机，无法获取监控数据，请进入目标服务器后再试。"
     },
     "dialog": {
       "editTitle": "编辑连接配置",
@@ -2338,8 +2431,10 @@
       "enterHostFirst": "请先输入主机地址",
       "testSuccess": "连接成功，网络延迟: {ms} ms",
       "testFailed": "连接测试失败: {error}",
-      "saveSuccess": "已保存连接配置"
-    }
+      "saveSuccess": "已保存连接配置",
+      "isBastion": "堡垒机（监控跟随当前终端）"
+    },
+    "jumpForwardDisabled": "跳转机禁止了端口转发（ProxyJump 不可用）。请改用“当前配置本身是跳转机/堡垒机”模式。"
   },
   "workspaceMigration": {
     "switchGitTitle": "切换工作区",
@@ -2545,5 +2640,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} 词 · 约 {mins} 分钟"
-  }
+  },
+  "pdf": {}
 }

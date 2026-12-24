@@ -29,6 +29,19 @@
       </div>
 
       <div class="header-right-tools">
+        <!-- Server Hardware Stats Toggle (SSH only) -->
+        <el-tooltip :content="t('terminal.stats.tooltip')" placement="bottom" :show-after="400">
+          <el-button
+            v-if="currentSession?.config.type === 'ssh'"
+            size="small"
+            :type="isCurrentStatsOpen ? 'primary' : 'default'"
+            :icon="Odometer"
+            @click="toggleStatsPanel"
+          >
+            {{ t('terminal.stats.button') }}
+          </el-button>
+        </el-tooltip>
+
         <!-- SFTP Toggle (SSH only) -->
         <el-tooltip :content="t('terminal.sftp.tooltip')" placement="bottom" :show-after="400">
           <el-button
@@ -67,12 +80,6 @@
 
     <!-- Main Canvas Area -->
     <div class="terminal-main-workspace">
-      <!-- Linux Hardware Stats Monitor Banner -->
-      <stats-bar
-        v-if="currentSession?.config.type === 'ssh' && currentActiveStats"
-        :stats="currentActiveStats"
-      />
-
       <div class="terminal-body-container">
         <!-- Multi-session Canvas Viewport -->
         <div class="terminals-viewport">
@@ -102,6 +109,22 @@
           </div>
         </div>
 
+        <!-- Server Monitor Drawer (SSH only) -->
+        <server-monitor-panel
+          v-if="currentSession?.config.type === 'ssh' && isCurrentStatsOpen"
+          :session-id="currentSessionId"
+          :stats="currentActiveStats"
+          :status="currentStatsStatus"
+          :host="currentSession.config.host"
+          :port="currentSession.config.port"
+          :username="currentSession.config.username"
+          :is-bastion="Boolean(currentSession.config.isBastion)"
+          :bastion-host="currentSession.config.host"
+          :jump-host="currentSession.config.jumpHost"
+          @retry="retryStats"
+          @close="closeStatsPanel"
+        />
+
         <!-- Multi-session SFTP Drawers (Preserves each session's drawer state, hidden when inactive) -->
         <template v-for="session in sessions" :key="session.id">
           <SftpDrawer
@@ -127,6 +150,7 @@ import { storeToRefs } from 'pinia'
 import {
   Plus,
   Monitor,
+  Odometer,
   FolderOpened,
   Delete,
   Search
@@ -137,10 +161,10 @@ import { useTerminalStore } from '@/store/terminal'
 import { useEditorStore } from '@/store/editor'
 import bus from '@/bus'
 import type { IFileState } from '@shared/types/files'
-import type { ITerminalConnectionConfig, ITerminalSessionInfo } from '@shared/types/terminal'
+import type { HardwareProbeMode, HardwareStatsStatus, ITerminalConnectionConfig, ITerminalSessionInfo } from '@shared/types/terminal'
 
 import TerminalCanvas from './TerminalCanvas.vue'
-import StatsBar from './StatsBar.vue'
+import ServerMonitorPanel from './ServerMonitorPanel.vue'
 import SftpDrawer from './SFTPDrawer.vue'
 import NewConnectionDialog from './NewConnectionDialog.vue'
 import TwoFactorDialog from './TwoFactorDialog.vue'
@@ -155,11 +179,14 @@ const editorStore = useEditorStore()
 const {
   sessions,
   activeSessionId,
-  sessionStats
+  sessionStats,
+  sessionStatsStatus
 } = storeToRefs(terminalStore)
 
 const newConnDialogRef = ref<InstanceType<typeof NewConnectionDialog> | null>(null)
 const canvasRefs = new Map<string, any>()
+// Server stats are visible by default for SSH sessions; the header button toggles per session.
+const statsPanelClosedMap = ref<Record<string, boolean>>({})
 
 const currentSessionId = computed<string>(() => {
   if (props.file?.terminalSessionId) {
@@ -185,6 +212,22 @@ const currentActiveStats = computed(() => {
   return sessionStats.value[targetId] || null
 })
 
+const isCurrentStatsOpen = computed(() => {
+  const id = currentSessionId.value
+  if (!id || currentSession.value?.config.type !== 'ssh') return false
+  return !statsPanelClosedMap.value[id]
+})
+
+const currentStatsStatus = computed<HardwareStatsStatus | 'connecting' | 'disconnected'>(() => {
+  const session = currentSession.value
+  if (!session) return 'disconnected'
+  if (session.status === 'connecting') return 'connecting'
+  if (session.status === 'disconnected' || session.status === 'error') return 'disconnected'
+  const id = currentSessionId.value
+  const status = id ? sessionStatsStatus.value[id] : undefined
+  return status || 'collecting'
+})
+
 const statusTitle = computed(() => {
   const s = currentSession.value?.status
   if (s === 'connected') return t('terminal.status.connected')
@@ -203,12 +246,63 @@ watch(
   { immediate: true }
 )
 
+// Collect immediately when the monitor panel becomes visible on a connected SSH
+// session, and stop polling when the panel closes or another session is chosen.
+let monitoredStatsSessionId = ''
+function getCurrentProbeMode(): HardwareProbeMode {
+  return currentSession.value?.config.isBastion ? 'bastion' : 'default'
+}
+watch(
+  [currentSessionId, () => currentSession.value?.status, isCurrentStatsOpen, () => props.file?.isTerminal === true],
+  ([id, status, open, isTerminal]) => {
+    if (
+      monitoredStatsSessionId &&
+      (monitoredStatsSessionId !== id || !open || status !== 'connected' || !isTerminal)
+    ) {
+      const previousId = monitoredStatsSessionId
+      monitoredStatsSessionId = ''
+      void terminalStore.setStatsActive(previousId, false)
+    }
+    if (!id || !open || status !== 'connected' || !isTerminal) return
+    if (currentSession.value?.config.type !== 'ssh') return
+    if (monitoredStatsSessionId !== id) {
+      monitoredStatsSessionId = id
+      void terminalStore.refreshStats(id, getCurrentProbeMode())
+    }
+  },
+  { immediate: true }
+)
+
 function setCanvasRef(sessionId: string, el: any): void {
   if (el) {
     canvasRefs.set(sessionId, el)
   } else {
     canvasRefs.delete(sessionId)
   }
+}
+
+function toggleStatsPanel(): void {
+  const id = currentSessionId.value
+  if (!id) return
+  statsPanelClosedMap.value = {
+    ...statsPanelClosedMap.value,
+    [id]: !statsPanelClosedMap.value[id]
+  }
+}
+
+function closeStatsPanel(): void {
+  const id = currentSessionId.value
+  if (!id) return
+  statsPanelClosedMap.value = {
+    ...statsPanelClosedMap.value,
+    [id]: true
+  }
+}
+
+async function retryStats(): Promise<void> {
+  const id = currentSessionId.value
+  if (!id) return
+  await terminalStore.refreshStats(id, getCurrentProbeMode())
 }
 
 function toggleSftpDrawer(): void {
@@ -271,6 +365,10 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   bus.off('open-terminal-dialog', openNewConnectionDialog)
+  if (monitoredStatsSessionId) {
+    void terminalStore.setStatsActive(monitoredStatsSessionId, false)
+    monitoredStatsSessionId = ''
+  }
 })
 </script>
 
@@ -290,6 +388,10 @@ onBeforeUnmount(() => {
 }
 
 .terminal-control-header {
+  /* `.terminal-main-workspace` paints a 40px surround-colored box-shadow.
+     Keep the header above that shadow so its controls stay visible. */
+  position: relative;
+  z-index: 2;
   display: flex;
   align-items: center;
   justify-content: space-between;

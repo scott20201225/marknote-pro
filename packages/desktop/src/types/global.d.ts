@@ -11,7 +11,12 @@ import type {
   BootInfo
 } from '@shared/types/ipc'
 import type { MenuTemplate, MenuPopupPosition } from '@shared/types/menu'
-import type { SerializedStat } from '@shared/types/files'
+import type {
+  SerializedStat,
+  InspectPasteResult,
+  ExecutePasteResult,
+  PasteConflictResolution
+} from '@shared/types/files'
 
 declare global {
   // ---- Build-time defines (electron-vite `define`) ----
@@ -102,6 +107,13 @@ declare global {
     isDirectory(p: string): Promise<boolean>
     emptyDir(p: string): Promise<void>
     copy(src: string, dest: string): Promise<void>
+    inspectPaste?(src: string, dest: string): Promise<InspectPasteResult>
+    paste?(
+      type: 'cut' | 'copy',
+      src: string,
+      dest: string,
+      resolution?: PasteConflictResolution
+    ): Promise<ExecutePasteResult>
     ensureDir(p: string): Promise<void>
     outputFile(p: string, data: string | Uint8Array): Promise<void>
     move(src: string, dest: string): Promise<void>

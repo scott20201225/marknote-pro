@@ -37,7 +37,7 @@ class MockIntersectionObserver {
 
 const flushRaf = () => new Promise<void>(resolve => setTimeout(resolve, 35));
 
-describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
+describe('ScrollPage 10x10 viewport dehydration and selection/copy locks', () => {
     let origIO: unknown;
     let host: HTMLElement | null = null;
     let muya: Muya | null = null;
@@ -63,7 +63,7 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
         ).join('\n');
     }
 
-    it('uses 2x viewport height margin (1x5 window), dehydrates offscreen blocks with minHeight, pauses on selection/copy, and rehydrates cleanly', async () => {
+    it('uses a 10-screen buffer, dehydrates offscreen blocks with minHeight, pauses on selection/copy, and rehydrates cleanly', async () => {
         host = document.createElement('div');
         document.body.appendChild(host);
 
@@ -98,7 +98,7 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
             inst => inst.options.root === muya!.domNode,
         )!;
         expect(scrollObserver).toBeDefined();
-        expect(scrollObserver.options.rootMargin).toBe('0px 0px 1800px 0px'); // Fixed 3-screen buffer at top
+        expect(scrollObserver.options.rootMargin).toBe('6000px 0px 6000px 0px'); // 10 screens above/below at 600px
 
         // 1. Copy lock pauses dehydration even when block goes offscreen
         muya.editor.scrollPage!.setCopyLock(true);
@@ -466,7 +466,7 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
 
         const rebuiltObserver = MockIntersectionObserver.instances.at(-1)!;
         expect(rebuiltObserver).not.toBe(firstObserver);
-        expect(rebuiltObserver.options.rootMargin).toBe('0px 0px 2700px 0px'); // 3 * 900 = 2700 at scrollTop=0
+        expect(rebuiltObserver.options.rootMargin).toBe('9000px 0px 9000px 0px'); // 10 * 900 = 9000
         // Dehydrated map must stay intact across observer rebuild, and non-dehydrated overlap stays reused
         expect(muya.editor.scrollPage!.hasDehydratedBlocks()).toBe(true);
         expect(muya.editor.scrollPage!.find(12)).toBe(reusedBlock);
@@ -478,47 +478,97 @@ describe('ScrollPage 1x5 viewport dehydration and selection/copy locks', () => {
         expect(restored.domNode.textContent).toContain('Paragraph content block number');
     });
 
-    it('uses a fixed 3-screen buffer in middle and does not expand one-sided at document edges', async () => {
+    it('retains the whole document without dehydration when it fits within 21 screens', async () => {
         host = document.createElement('div');
         document.body.appendChild(host);
 
         const md = buildLargeMarkdown(85);
         muya = new Muya(host, { markdown: md });
         Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
-        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 12000, configurable: true });
+        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 600 * 18, configurable: true });
         muya.init();
 
         for (let i = 0; i < 30 && muya.editor.scrollPage!.hasPendingRender(); i++) {
             await flushRaf();
         }
 
-        // Scroll to middle (scrollTop=2400 -> >= 3*600 above & below): does not rebuild mid-scroll,
-        // then rebalances to symmetric ±1800px (1x7) once scroll settles (120ms idle).
-        const countBeforeScroll = MockIntersectionObserver.instances.length;
+        const block = muya.editor.scrollPage!.find(5) as any;
+        vi.spyOn(block.domNode, 'getBoundingClientRect').mockReturnValue({
+            height: 72,
+            width: 800,
+            top: -1500,
+            bottom: -1428,
+            left: 0,
+            right: 800,
+            x: 0,
+            y: -1500,
+            toJSON: () => ({}),
+        });
+        const scrollObserver = MockIntersectionObserver.instances.find(
+            inst => inst.options.root === muya!.domNode,
+        )!;
+        scrollObserver.trigger([{ target: block.domNode, isIntersecting: false }]);
+        await flushRaf();
+        await flushRaf();
+        expect(muya.editor.scrollPage!.hasDehydratedBlocks()).toBe(false);
+        expect((muya.editor.scrollPage!.find(5) as any).domNode.dataset.muDehydrated).toBeUndefined();
+        expect((muya.editor.scrollPage!.find(5) as any).domNode.textContent).toContain('Paragraph content block number');
+    });
+
+    it('shifts the 10-screen window only after scrolling a 5-screen step', async () => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
+
+        const md = buildLargeMarkdown(85);
+        muya = new Muya(host, { markdown: md });
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
+        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 600 * 40, configurable: true });
+        muya.init();
+
+        for (let i = 0; i < 30 && muya.editor.scrollPage!.hasPendingRender(); i++) {
+            await flushRaf();
+        }
+
+        const initialCount = MockIntersectionObserver.instances.length;
+        const scrollPage = muya.editor.scrollPage as any;
+
+        // 4 screens down: still inside the same 5-screen step, no window shift.
         Object.defineProperty(muya.domNode, 'scrollTop', { value: 2400, configurable: true });
         muya.domNode.dispatchEvent(new Event('scroll'));
-        expect(MockIntersectionObserver.instances.length).toBe(countBeforeScroll);
-        await new Promise(resolve => setTimeout(resolve, 150));
-        const middleObserver = MockIntersectionObserver.instances.at(-1)!;
-        expect(middleObserver.options.rootMargin).toBe('1800px 0px 1800px 0px');
+        await new Promise(resolve => setTimeout(resolve, 80));
+        expect(scrollPage._windowAnchorScreen).toBe(0);
+        expect(MockIntersectionObserver.instances.length).toBe(initialCount);
 
-        // Scroll to bottom (scrollTop=11400 -> remainingBelow=0): stays at ±3 screens (no upward expansion)
-        Object.defineProperty(muya.domNode, 'scrollTop', { value: 11400, configurable: true });
+        // 5 screens down: shift happens from the scroll rAF (before the 120ms idle
+        // timer), while reusing the single observer for the constant ±10 margin.
+        Object.defineProperty(muya.domNode, 'scrollTop', { value: 3000, configurable: true });
         muya.domNode.dispatchEvent(new Event('scroll'));
-        await new Promise(resolve => setTimeout(resolve, 150));
-        const bottomObserver = MockIntersectionObserver.instances.at(-1)!;
-        expect(bottomObserver.options.rootMargin).toBe('1800px 0px 0px 0px');
+        await new Promise(resolve => setTimeout(resolve, 80));
+        expect(scrollPage._windowAnchorScreen).toBeCloseTo(5, 1);
+        expect(MockIntersectionObserver.instances.length).toBe(initialCount);
+        expect(MockIntersectionObserver.instances.at(-1)!.options.rootMargin).toBe('6000px 0px 6000px 0px');
+    });
 
-        // 10% hysteresis near a 1-screen boundary (scrollTop=900 -> 2 screens above / 3 below)
-        Object.defineProperty(muya.domNode, 'scrollTop', { value: 900, configurable: true });
-        muya.domNode.dispatchEvent(new Event('scroll'));
-        await new Promise(resolve => setTimeout(resolve, 150));
-        expect(MockIntersectionObserver.instances.at(-1)!.options.rootMargin).toBe('1200px 0px 1800px 0px');
+    it('re-evaluates whole-document retention when pending render is flushed by a jump', async () => {
+        host = document.createElement('div');
+        document.body.appendChild(host);
 
-        const instancesAt24 = MockIntersectionObserver.instances.length;
-        Object.defineProperty(muya.domNode, 'scrollTop', { value: 595, configurable: true });
-        muya.domNode.dispatchEvent(new Event('scroll'));
-        await new Promise(resolve => setTimeout(resolve, 150));
-        expect(MockIntersectionObserver.instances.length).toBe(instancesAt24);
+        const md = buildLargeMarkdown(85);
+        muya = new Muya(host, { markdown: md });
+        Object.defineProperty(muya.domNode, 'clientHeight', { value: 600, configurable: true });
+        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 600 * 18, configurable: true });
+        muya.init();
+
+        const scrollPage = muya.editor.scrollPage as any;
+        expect(scrollPage.hasPendingRender()).toBe(true);
+        expect(scrollPage._wholeDocumentRetained).toBe(true);
+
+        // Simulate the document growing past 21 screens before a TOC/search jump
+        // flushes the remaining pending blocks in one call.
+        Object.defineProperty(muya.domNode, 'scrollHeight', { value: 600 * 40, configurable: true });
+        scrollPage.flushPendingRender();
+
+        expect(scrollPage.hasPendingRender()).toBe(false);
+        expect(scrollPage._wholeDocumentRetained).toBe(false);
     });
 });

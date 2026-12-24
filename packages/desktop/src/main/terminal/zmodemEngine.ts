@@ -574,7 +574,7 @@ export class ZModemSessionHandler {
   }
 
   public isSessionActive(): boolean {
-    return this.isActive || this.activeSession !== null
+    return this.isActive || this.activeSession !== null || this.isDraining
   }
 
   public abort(options?: {

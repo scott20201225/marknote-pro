@@ -12,6 +12,8 @@ import type {
   ITerminalConnectionConfig,
   ITerminalSessionInfo,
   IHardwareStats,
+  HardwareStatsStatus,
+  HardwareProbeMode,
   ISftpTransferProgress
 } from '../../shared/types/terminal'
 
@@ -80,6 +82,11 @@ export class TerminalManager {
           onStats: (stats: IHardwareStats) => {
             if (sender && !sender.isDestroyed()) {
               sender.send('mt::terminal:stats', { sessionId, stats })
+            }
+          },
+          onStatsStatus: (status: HardwareStatsStatus) => {
+            if (sender && !sender.isDestroyed()) {
+              sender.send('mt::terminal:stats-status', { sessionId, status })
             }
           },
           on2faPrompt: async (prompt: string, instruction?: string) => {
@@ -156,6 +163,27 @@ export class TerminalManager {
       }
       return true
     })
+
+    ipcMain.handle('mt::terminal:stats-refresh', async (_event, sessionId: string, mode?: HardwareProbeMode) => {
+      const s = this.sessions.get(sessionId)
+      if (s instanceof SshEngineSession) {
+        s.restartProbe(mode)
+        return true
+      }
+      return false
+    })
+
+    ipcMain.handle(
+      'mt::terminal:stats-set-active',
+      async (_event, sessionId: string, active: boolean, mode?: HardwareProbeMode) => {
+        const s = this.sessions.get(sessionId)
+        if (s instanceof SshEngineSession) {
+          s.setProbeActive(active, mode)
+          return true
+        }
+        return false
+      }
+    )
 
     // 4. 2FA Answer
     ipcMain.on('mt::terminal:2fa-answer', (_event, { promptId, code }: { promptId: string; code: string }) => {

@@ -209,7 +209,8 @@
       "tokyoNightLight": "Tokyo Night 淺色",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses 淺色"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "剪下",
@@ -1242,7 +1243,23 @@
     "kdbxeClickRequireVaultTitle": "需要金鑰庫才能匯入",
     "kdbxeClickRequireVaultDesc": "請先新增金鑰庫或開啟並解鎖一個金鑰庫（.kdbx），再匯入此 KDBXE 加密金鑰檔案。",
     "kdbxeFileDeletedTitle": "檔案已刪除",
-    "kdbxeFileDeletedDesc": "該 KDBXE 金鑰檔案已被刪除或不存在，無法匯入。"
+    "kdbxeFileDeletedDesc": "該 KDBXE 金鑰檔案已被刪除或不存在，無法匯入。",
+    "isBastion": "堡壘機（監控跟隨目前終端）",
+    "noKeyAttachment": "未選擇私鑰附件",
+    "chooseSshKey": "選擇金鑰檔案",
+    "jumpHostSection": "跳轉機 / 堡壘機",
+    "sshLegacyKeyHint": "舊版私鑰欄位將在儲存時轉為附件",
+    "bastionAutoHint": "填寫跳轉機設定後自動啟用堡壘機監控模式",
+    "readyTimeout": "連線逾時 (ms)",
+    "jumpTotpSecret": "跳轉機 TOTP / 2FA 金鑰",
+    "targetConfigSection": "目標機設定",
+    "isJumpHost": "目前設定本身是跳轉機/堡壘機",
+    "useJumpHost": "需要跳轉機（透過跳轉機連線目標機）",
+    "jumpConfigHint": "未勾選時儲存會清除跳轉機設定；儲存前保留輸入以防誤點",
+    "bastionConfigSection": "目前跳轉機/堡壘機設定",
+    "jumpConfigSection": "跳轉機設定（透過跳轉機轉發到目標機）",
+    "keyFromFile": "私鑰檔案附件",
+    "keyFromPaste": "直接輸入私鑰"
   },
   "dialog": {
     "cancel": "取消",
@@ -1971,7 +1988,53 @@
     "search": "在終端中尋找",
     "findPrev": "上一個符合項",
     "findNext": "下一個符合項",
-    "closeSearch": "關閉搜尋"
+    "closeSearch": "關閉搜尋",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "監控",
+      "tooltip": "顯示或隱藏伺服器監控",
+      "collecting": "正在擷取伺服器狀態...",
+      "connecting": "連線成功後將開始擷取伺服器狀態...",
+      "disconnected": "連線已中斷，無法擷取伺服器狀態",
+      "unsupported": "目前伺服器不支援狀態擷取（僅支援 Linux）",
+      "error": "擷取伺服器狀態失敗",
+      "retry": "重試",
+      "panelTitle": "伺服器監控",
+      "close": "關閉",
+      "cpuUsage": "CPU 使用率",
+      "memoryUsage": "記憶體使用率",
+      "swapUsage": "交換分區",
+      "network": "網路流量",
+      "download": "下載",
+      "upload": "上傳",
+      "diskUsage": "磁碟使用",
+      "hostname": "主機名稱",
+      "uptimeLabel": "執行時間",
+      "cores": "{count} 核",
+      "loadShort": "負載 {one} / {five} / {fifteen}",
+      "waiting": "終端目前不在命令提示字元（可能正在執行程式或輸入中），請回到命令列後重試。",
+      "modeLabel": "監控模式",
+      "modeDefault": "預設模式",
+      "modeBastion": "堡壘機模式",
+      "modeDefaultHint": "透過獨立 SSH exec 通道擷取，穩定且不影響終端",
+      "modeBastionHint": "透過目前終端通道擷取，跟隨手動跳轉後的伺服器",
+      "ipAddress": "IP 位址",
+      "osVersion": "作業系統",
+      "kernelVersion": "核心版本",
+      "processes": "處理程序數",
+      "loggedInUsers": "登入使用者",
+      "onJumpHost": "目前在跳轉機",
+      "onTargetHost": "目前在目標機",
+      "unknown": "未知",
+      "bastionNoData": "目前是堡壘機，無法取得監控資料，請進入目標伺服器後再試。"
+    },
+    "dialog": {
+      "isBastion": "堡壘機（監控跟隨目前終端）"
+    },
+    "jumpForwardDisabled": "跳轉機已停用連接埠轉送（ProxyJump 不可用）。請改用「目前設定本身是跳轉機/堡壘機」模式。"
   },
   "lanShare": {
     "panelTitle": "區域網路檔案分享",
@@ -2375,5 +2438,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} 詞 · 約 {mins} 分鐘"
-  }
+  },
+  "pdf": {}
 }

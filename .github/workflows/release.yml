@@ -249,11 +249,54 @@ jobs:
             --dist-dir dist \
             --output release_body.md
 
-      # Immutable-release repos forbid adding assets to an already-published
-      # release, and action-gh-release publishes before uploading the assets.
-      # Create the release as a draft (assets allowed), then promote it to a
-      # published release in the next step.
+      # Keep existing published releases live during in-place tag force-updates
+      # (requires immutable-releases to be disabled): overwrite assets with
+      # `--clobber` and update release notes without deleting the release or
+      # demoting it to draft. For brand-new releases (or existing drafts), upload
+      # via draft first (also compatible with immutable-release repos) and promote.
+      - name: Check existing GitHub Release state
+        id: check_release
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json isDraft --jq '.isDraft' > release_draft_state.txt 2>/dev/null; then
+            IS_DRAFT="$(cat release_draft_state.txt)"
+            rm -f release_draft_state.txt
+            if [[ "${IS_DRAFT}" == "false" ]]; then
+              echo "mode=in_place" >> "${GITHUB_OUTPUT}"
+              echo "Existing published release '${RELEASE_TAG}' found; replacing assets in place."
+              exit 0
+            fi
+          fi
+          rm -f release_draft_state.txt
+          echo "mode=draft_then_publish" >> "${GITHUB_OUTPUT}"
+          echo "No published release '${RELEASE_TAG}' found; creating/updating via draft."
+
+      - name: Replace existing published release assets in place
+        if: steps.check_release.outputs.mode == 'in_place'
+        env:
+          RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          EXISTING_ASSETS="$(gh release view "${RELEASE_TAG}" --repo "${GITHUB_REPOSITORY}" --json assets --jq '.assets[].name')"
+          gh release upload "${RELEASE_TAG}" dist/* --clobber --repo "${GITHUB_REPOSITORY}"
+          if [[ "${RELEASE_TAG}" == *-* ]]; then
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release_body.md --prerelease --repo "${GITHUB_REPOSITORY}"
+          else
+            gh release edit "${RELEASE_TAG}" --title "${RELEASE_TAG}" --notes-file release_body.md --prerelease=false --repo "${GITHUB_REPOSITORY}"
+          fi
+          CURRENT_ASSETS="$(cd dist && printf '%s\n' *)"
+          while IFS= read -r asset; do
+            [[ -z "${asset}" ]] && continue
+            if ! printf '%s\n' "${CURRENT_ASSETS}" | grep -Fxq "${asset}"; then
+              echo "Removing obsolete release asset: ${asset}"
+              gh release delete-asset "${RELEASE_TAG}" "${asset}" --yes --repo "${GITHUB_REPOSITORY}" || true
+            fi
+          done <<< "${EXISTING_ASSETS}"
+
       - name: Create draft release with assets
+        if: steps.check_release.outputs.mode == 'draft_then_publish'
         uses: softprops/action-gh-release@v2.6.2
         with:
           draft: true
@@ -268,9 +311,13 @@ jobs:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Promote draft to published release
+        if: steps.check_release.outputs.mode == 'draft_then_publish'
         env:
           RELEASE_TAG: ${{ needs.resolve.outputs.release_tag }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: gh release edit "${RELEASE_TAG}" --draft=false --repo "${GITHUB_REPOSITORY}"
+
+
+
 
 

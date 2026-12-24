@@ -289,3 +289,37 @@ export interface PageOptions {
 }
 
 export type ExportType = 'pdf' | 'html' | 'styledHtml' | 'docx' | 'png' | 'jpeg' | 'md'
+
+export type PasteConflictResolution = 'rename' | 'overwrite' | 'skip'
+
+export interface PasteConflictItem {
+  relativePath: string
+  srcPath: string
+  destPath: string
+  srcType: 'file' | 'directory'
+  destType: 'file' | 'directory'
+}
+
+export interface InspectPasteResult {
+  srcExists: boolean
+  destExists: boolean
+  srcIsDirectory: boolean
+  destIsDirectory: boolean
+  samePath: boolean
+  conflicts: PasteConflictItem[]
+}
+
+export interface PasteTransferItem {
+  src: string
+  dest: string
+  isDirectory: boolean
+}
+
+export interface ExecutePasteResult {
+  merged: boolean
+  removedSrc: boolean
+  movedItems: PasteTransferItem[]
+  copiedItems: PasteTransferItem[]
+  skippedCount: number
+  conflictCount: number
+}

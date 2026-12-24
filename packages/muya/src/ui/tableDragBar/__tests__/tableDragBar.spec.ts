@@ -196,6 +196,35 @@ describe('tableDragBar', () => {
         });
     });
 
+    it('restores editor focus after committing a drag reorder', async () => {
+        const muya = bootMuya(TABLE_MD);
+        const table = firstTable(muya);
+        const cell = table.cellAt(0, 0).firstContentInDescendant()!;
+        cell.setCursor(0, 0, true);
+        mockTableGeometry(table);
+        const plugin = new TableDragBar(muya);
+        armDragBar(plugin, table, 0, 0, 'bottom');
+        plugin.status = true;
+
+        const outsideButton = document.createElement('button');
+        document.body.appendChild(outsideButton);
+        outsideButton.focus();
+        expect(document.activeElement).toBe(outsideButton);
+
+        (plugin as TableDragBar & { _mousedown: (event: Event) => void })._mousedown(mouse('mousedown', 10, 10));
+        (plugin as TableDragBar & { _docMouseup: (event: Event) => void })._docMouseup(mouse('mouseup', 200, 10));
+
+        await vi.waitFor(() => {
+            expect(firstTableState(muya).children[0].children.map(cell => cell.text)).toEqual([
+                'b1',
+                'c1',
+                'a1',
+            ]);
+        });
+        expect(document.activeElement).toBe(muya.domNode);
+        outsideButton.remove();
+    });
+
     it('ignores hover hide logic while a drag session is active', () => {
         const muya = bootMuya(TABLE_MD);
         const table = firstTable(muya);

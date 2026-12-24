@@ -140,3 +140,45 @@ export function isPointInsideEditorViewport(
 
     return true;
 }
+
+/**
+ * Forward mouse-wheel / trackpad scroll gestures from a `document.body`-mounted
+ * floating bar (`position: fixed`, `pointer-events: auto`) to the editor's
+ * scroll container, hiding the bar so subsequent momentum ticks pass natively.
+ */
+export function forwardWheelToEditorScroll(
+    domNode: HTMLElement | null | undefined,
+    event: Event,
+    onHide?: () => void,
+): void {
+    const wheelEvent = event as WheelEvent;
+    if (typeof wheelEvent.deltaY !== 'number' && typeof wheelEvent.deltaX !== 'number')
+        return;
+    if (wheelEvent.ctrlKey || wheelEvent.metaKey)
+        return;
+
+    onHide?.();
+
+    if (!domNode)
+        return;
+
+    const scrollEl = findScrollContainer(domNode);
+    const viewHeight = typeof window !== 'undefined' ? (window.innerHeight || 800) : 800;
+    const factor = wheelEvent.deltaMode === 1
+        ? 16
+        : wheelEvent.deltaMode === 2
+            ? (scrollEl.clientHeight || viewHeight)
+            : 1;
+    const dx = (wheelEvent.deltaX || 0) * factor;
+    const dy = (wheelEvent.deltaY || 0) * factor;
+
+    const canScrollY = scrollEl.scrollHeight > scrollEl.clientHeight;
+    const canScrollX = scrollEl.scrollWidth > scrollEl.clientWidth;
+    if ((dy !== 0 && canScrollY) || (dx !== 0 && canScrollX)) {
+        wheelEvent.preventDefault?.();
+        if (dy !== 0 && canScrollY)
+            scrollEl.scrollTop += dy;
+        if (dx !== 0 && canScrollX)
+            scrollEl.scrollLeft += dx;
+    }
+}

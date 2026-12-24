@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night Clair",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses Clair"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "Couper",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "Coffre-fort requis",
     "kdbxeClickRequireVaultDesc": "Veuillez créer ou ouvrir et déverrouiller un coffre-fort (.kdbx) avant d’importer ce fichier KDBXE.",
     "kdbxeFileDeletedTitle": "Fichier supprimé",
-    "kdbxeFileDeletedDesc": "Ce fichier de clés KDBXE a été supprimé ou n'existe plus et ne peut pas être importé."
+    "kdbxeFileDeletedDesc": "Ce fichier de clés KDBXE a été supprimé ou n'existe plus et ne peut pas être importé.",
+    "isBastion": "Hôte bastion (surveillance via le terminal actuel)",
+    "noKeyAttachment": "Aucune pièce jointe de clé privée",
+    "chooseSshKey": "Choisir un fichier de clé",
+    "jumpHostSection": "Hôte rebond / bastion",
+    "sshLegacyKeyHint": "L’ancien champ de clé sera converti en pièce jointe à l’enregistrement",
+    "bastionAutoHint": "Un hôte rebond configuré active automatiquement le mode surveillance bastion",
+    "readyTimeout": "Délai de connexion (ms)",
+    "jumpTotpSecret": "Secret TOTP / 2FA de l’hôte rebond",
+    "targetConfigSection": "Configuration de l’hôte cible",
+    "isJumpHost": "Cet hôte est un hôte rebond/bastion",
+    "useJumpHost": "Se connecter via un hôte rebond (ProxyJump)",
+    "jumpConfigHint": "La désactivation efface les paramètres de rebond à l’enregistrement ; les valeurs restent avant enregistrement",
+    "bastionConfigSection": "Configuration actuelle de l’hôte rebond/bastion",
+    "jumpConfigSection": "Configuration de l’hôte rebond (ProxyJump vers la cible)",
+    "keyFromFile": "Pièce jointe fichier de clé",
+    "keyFromPaste": "Coller le texte de la clé"
   },
   "dialog": {
     "cancel": "Annuler",
@@ -1934,7 +1951,53 @@
     "search": "Rechercher dans le terminal",
     "findPrev": "Correspondance précédente",
     "findNext": "Correspondance suivante",
-    "closeSearch": "Fermer la recherche"
+    "closeSearch": "Fermer la recherche",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "Moniteur",
+      "tooltip": "Afficher ou masquer la surveillance du serveur",
+      "collecting": "Collecte des statistiques du serveur...",
+      "connecting": "Les statistiques démarreront après la connexion...",
+      "disconnected": "Déconnecté ; statistiques du serveur indisponibles",
+      "unsupported": "Ce serveur ne prend pas en charge la collecte de statistiques (Linux uniquement)",
+      "error": "Échec de la collecte des statistiques du serveur",
+      "retry": "Réessayer",
+      "panelTitle": "Surveillance du serveur",
+      "close": "Fermer",
+      "cpuUsage": "Utilisation CPU",
+      "memoryUsage": "Utilisation mémoire",
+      "swapUsage": "Swap",
+      "network": "Réseau",
+      "download": "Téléchargement",
+      "upload": "Envoi",
+      "diskUsage": "Utilisation disque",
+      "hostname": "Nom d'hôte",
+      "uptimeLabel": "Disponibilité",
+      "cores": "{count} cœurs",
+      "loadShort": "Charge {one} / {five} / {fifteen}",
+      "waiting": "Le terminal n’est pas sur une invite de shell (occupé ou saisie en cours). Revenez à l’invite et réessayez.",
+      "modeLabel": "Mode de surveillance",
+      "modeDefault": "Mode par défaut",
+      "modeBastion": "Mode bastion",
+      "modeDefaultHint": "Utilise un canal SSH exec indépendant ; stable et sans effet sur le terminal",
+      "modeBastionHint": "Utilise le canal du terminal actuel et suit le serveur après un saut manuel",
+      "ipAddress": "Adresse IP",
+      "osVersion": "Système d’exploitation",
+      "kernelVersion": "Noyau",
+      "processes": "Processus",
+      "loggedInUsers": "Utilisateurs connectés",
+      "onJumpHost": "Sur l’hôte rebond",
+      "onTargetHost": "Sur l’hôte cible",
+      "unknown": "Inconnu",
+      "bastionNoData": "Actuellement sur l’hôte bastion ; les données de surveillance ne sont pas disponibles. Entrez sur le serveur cible puis réessayez."
+    },
+    "dialog": {
+      "isBastion": "Hôte bastion (surveillance via le terminal actuel)"
+    },
+    "jumpForwardDisabled": "La redirection de port est désactivée sur l’hôte rebond (ProxyJump indisponible). Passez au mode « Cet hôte est un hôte rebond/bastion »."
   },
   "lanShare": {
     "panelTitle": "Partage de fichiers LAN",
@@ -2338,5 +2401,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} mots · ~{mins} min"
-  }
+  },
+  "pdf": {}
 }

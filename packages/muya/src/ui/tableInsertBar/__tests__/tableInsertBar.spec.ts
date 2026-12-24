@@ -409,4 +409,35 @@ describe('tableInsertBar + expanded edge toolbars', () => {
         expect(table.columnCount).toBe(4);
         expect(table.getState().children[0].children.map(c => c.text)).toEqual(['', 'a1', 'b1', 'c1']);
     });
+
+    it('forwards wheel scroll to the editor scroll container and hides the active table insert bar', () => {
+        vi.useFakeTimers();
+        const { muya } = bootWithTablePlugins(TABLE_MD);
+        const table = firstTable(muya);
+        setupTableGeometry(muya, table);
+
+        Object.defineProperty(muya.domNode, 'scrollHeight', { configurable: true, value: 2000 });
+        Object.defineProperty(muya.domNode, 'clientHeight', { configurable: true, value: 600 });
+        muya.domNode.scrollTop = 100;
+
+        dispatchMove(250, 130);
+        vi.advanceTimersByTime(50);
+        const bar = document.body.querySelector('.mu-table-insert-bar.active') as HTMLElement | null;
+        expect(bar).not.toBeNull();
+
+        // Ctrl+wheel zoom should not hijack zoom or hide the bar
+        const zoomEvt = new WheelEvent('wheel', { deltaY: 120, ctrlKey: true, cancelable: true, bubbles: true });
+        if (!zoomEvt.ctrlKey)
+            Object.defineProperty(zoomEvt, 'ctrlKey', { configurable: true, value: true });
+        bar!.dispatchEvent(zoomEvt);
+        expect(muya.domNode.scrollTop).toBe(100);
+        expect(bar!.classList.contains('active')).toBe(true);
+
+        // Normal wheel scroll forwards delta to editor container and hides the bar
+        const wheelEvt = new WheelEvent('wheel', { deltaY: 120, cancelable: true, bubbles: true });
+        bar!.dispatchEvent(wheelEvt);
+        expect(wheelEvt.defaultPrevented).toBe(true);
+        expect(muya.domNode.scrollTop).toBe(220);
+        expect(bar!.classList.contains('active')).toBe(false);
+    });
 });

@@ -6,7 +6,7 @@ import { isMouseEvent, throttle } from '../../utils';
 import { isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
-import { resolveTableCellContext } from '../tableContext';
+import { focusTableEditor, keepEditorFocusOnMousedown, resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, getTableInnerElement, getWholeTableHighlightCells, setTableHighlight } from '../tableHighlight';
 
 import './index.css';
@@ -46,7 +46,9 @@ export class TableDeleteButton extends BaseFloat {
     private _buttonContainer: HTMLDivElement = document.createElement('div');
 
     static pluginName = 'tableDeleteButton';
-    public override capturesContentKeydown = true;
+    // Hover-driven table chrome must not consume Enter/Shift+Enter while the
+    // caret remains inside a table cell.
+    public override capturesContentKeydown = false;
 
     constructor(muya: Muya, options = {}) {
         const name = 'mu-table-delete-button';
@@ -55,6 +57,7 @@ export class TableDeleteButton extends BaseFloat {
         this.options = opts;
         this.container!.appendChild(this._buttonContainer);
         this.floatBox!.classList.add('mu-table-delete-button-container');
+        keepEditorFocusOnMousedown(this.container);
         this.listen();
     }
 
@@ -205,6 +208,7 @@ export class TableDeleteButton extends BaseFloat {
             return;
         }
 
+        focusTableEditor(this.muya);
         context.block.firstContentInDescendant()?.setCursor(0, 0, true);
         this.muya.tableAction('table.delete');
         this.hide();

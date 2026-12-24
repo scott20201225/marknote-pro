@@ -83,6 +83,10 @@
           </el-form-item>
         </template>
 
+        <el-form-item>
+          <el-checkbox v-model="form.isBastion">{{ t('terminal.dialog.isBastion') }}</el-checkbox>
+        </el-form-item>
+
         <!-- Advanced SSH Options Toggle -->
         <el-collapse class="advanced-collapse">
           <el-collapse-item :title="t('terminal.dialog.advanced')">
@@ -266,6 +270,7 @@ const form = reactive<ITerminalConnectionConfig>({
   privateKey: '',
   passphrase: '',
   totpSecret: '',
+  isBastion: false,
   jumpHost: '',
   jumpPort: 22,
   jumpUsername: '',
@@ -324,6 +329,20 @@ function buildConfig(): ITerminalConnectionConfig {
   if (!config.id) {
     config.id = `conn_${Date.now()}_${Math.random().toString(36).substr(2, 6)}`
   }
+  const jumpHost = (config.jumpHost || '').trim()
+  if (config.type === 'ssh' && !(config.host || '').trim() && jumpHost) {
+    // No target host: treat the configured jump host as the bastion endpoint.
+    config.host = jumpHost
+    config.port = config.jumpPort || 22
+    if (config.jumpUsername) config.username = config.jumpUsername
+    if (config.jumpPassword) config.password = config.jumpPassword
+    config.jumpHost = ''
+    config.isBastion = true
+  } else if (config.type === 'ssh') {
+    config.isBastion = Boolean(form.isBastion)
+  } else {
+    config.isBastion = false
+  }
   if (!config.name) {
     if (config.type === 'serial') {
       config.name = `Serial: ${config.serialPort || 'COM'}`
@@ -363,6 +382,7 @@ function open(config?: Partial<ITerminalConnectionConfig>): void {
     privateKey: config?.privateKey || '',
     passphrase: config?.passphrase || '',
     totpSecret: config?.totpSecret || '',
+    isBastion: Boolean(config?.isBastion),
     jumpHost: config?.jumpHost || '',
     jumpPort: config?.jumpPort || 22,
     jumpUsername: config?.jumpUsername || '',

@@ -6,7 +6,7 @@ import { CLASS_NAMES } from '../../../../config';
 import I18n from '../../../../i18n';
 import { en } from '../../../../locales/en';
 import { zhCN } from '../../../../locales/zh-CN';
-import DiagramPreview from '../diagramPreview';
+import DiagramPreview, { cleanupDiagramObserversForMuya } from '../diagramPreview';
 
 // The diagram renderer (`utils/diagram` default export) dynamically imports
 // heavy renderer packages (mermaid / vega / flowchart) that don't load under
@@ -685,8 +685,8 @@ describe('diagramPreview — estimated height skeleton, mermaid.render fast path
             }),
         });
 
+        const { muya } = makeFakeMuya(en);
         try {
-            const { muya } = makeFakeMuya(en);
             const root = document.createElement('div');
             document.body.appendChild(root);
             bootedHosts.push(root);
@@ -852,9 +852,151 @@ describe('diagramPreview — estimated height skeleton, mermaid.render fast path
             expect(listeners.length).toBeGreaterThan(0);
             listeners.forEach(fn => fn());
 
-            await new Promise(resolve => setTimeout(resolve, 400));
+            await new Promise(resolve => setTimeout(resolve, 650));
             expect(renderedCodes.filter(c => c.includes('BROKEN'))).toHaveLength(1);
             expect(renderedCodes.filter(c => c.includes('GOOD'))).toHaveLength(1);
+        } finally {
+            (muya as unknown as { isDestroyed: boolean }).isDestroyed = true;
+            cleanupDiagramObserversForMuya(muya);
+            globalThis.IntersectionObserver = origIO;
+        }
+    });
+
+    it('shares concurrency slots between idle prewarm and visible renders and drains queued items cleanly', async () => {
+        let inFlight = 0;
+        let maxInFlight = 0;
+        const resolvers = new Map<string, () => void>();
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockImplementation((_id: string, code: string) => {
+                inFlight++;
+                maxInFlight = Math.max(maxInFlight, inFlight);
+                return new Promise<{ svg: string }>((resolve) => {
+                    resolvers.set(code, () => {
+                        inFlight--;
+                        resolve({ svg: `<svg><text>${code}</text></svg>` });
+                    });
+                });
+            }),
+        });
+
+        const origIO = globalThis.IntersectionObserver;
+        let ioCallback: ((entries: Array<{ target: Element; isIntersecting: boolean }>) => void) | null = null;
+        class MockIO {
+            constructor(cb: (entries: Array<{ target: Element; isIntersecting: boolean }>) => void) {
+                ioCallback = cb;
+            }
+            observe = vi.fn();
+            unobserve = vi.fn();
+            disconnect = vi.fn();
+        }
+        globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+
+        const { muya } = makeFakeMuya(en);
+        try {
+            const root = document.createElement('div');
+            document.body.appendChild(root);
+            bootedHosts.push(root);
+            (muya as unknown as { domNode: HTMLElement }).domNode = root;
+
+            const eventHandlers = new Map<string, Array<() => void>>();
+            (muya as unknown as { eventCenter: { on: (e: string, cb: () => void) => void; off: () => void } }).eventCenter = {
+                on: (evt: string, cb: () => void) => {
+                    const list = eventHandlers.get(evt) ?? [];
+                    list.push(cb);
+                    eventHandlers.set(evt, list);
+                },
+                off: vi.fn(),
+            };
+            (muya as unknown as { editor: unknown }).editor = {
+                scrollPage: {
+                    isActivelyScrolling: () => false,
+                    getCurrentViewportStartIndex: () => 0,
+                },
+                jsonState: {
+                    peekState: () => [
+                        { name: 'diagram', text: 'graph TD; IDLE_ONE', meta: { lang: 'mermaid', type: 'mermaid' } },
+                    ],
+                },
+            };
+
+            const v1 = new DiagramPreview(muya, makeState('graph TD; VIS_1', 'mermaid'));
+            const v2 = new DiagramPreview(muya, makeState('graph TD; VIS_2', 'mermaid'));
+            root.appendChild(v1.domNode!);
+            root.appendChild(v2.domNode!);
+            await Promise.resolve();
+
+            // Start idle prewarm first (takes 1 slot)
+            (eventHandlers.get('scrollpage-render-complete') ?? []).forEach(fn => fn());
+            await new Promise(resolve => setTimeout(resolve, 320));
+            expect(resolvers.has('graph TD; IDLE_ONE')).toBe(true);
+
+            // Trigger 2 visible renders while idle is still running: only 1 should start immediately, 2nd queues
+            ioCallback!([
+                { target: v1.domNode!, isIntersecting: true },
+                { target: v2.domNode!, isIntersecting: true },
+            ]);
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(maxInFlight).toBeLessThanOrEqual(2);
+            expect(resolvers.has('graph TD; VIS_1')).toBe(true);
+            expect(resolvers.has('graph TD; VIS_2')).toBe(false);
+
+            // Finish idle task -> queued VIS_2 must drain immediately
+            resolvers.get('graph TD; IDLE_ONE')!();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(resolvers.has('graph TD; VIS_2')).toBe(true);
+
+            resolvers.get('graph TD; VIS_1')!();
+            resolvers.get('graph TD; VIS_2')!();
+            await new Promise(resolve => setTimeout(resolve, 20));
+            expect(inFlight).toBe(0);
+        } finally {
+            (muya as unknown as { isDestroyed: boolean }).isDestroyed = true;
+            cleanupDiagramObserversForMuya(muya);
+            globalThis.IntersectionObserver = origIO;
+        }
+    });
+
+    it('remembers rendered height for oversized diagram keys without keeping full raw keys in height cache', async () => {
+        const longCode = `graph TD\n${'A-->B\n'.repeat(120)}`;
+        expect(longCode.length).toBeGreaterThan(600);
+        loadRendererMock.mockResolvedValue({
+            initialize: vi.fn(),
+            render: vi.fn().mockResolvedValue({
+                svg: '<svg id="long-svg" width="200" height="520"><rect/></svg>',
+            }),
+        });
+
+        const { preview } = makePreview(longCode, 'mermaid');
+        Object.defineProperty(preview.domNode!, 'offsetHeight', {
+            configurable: true,
+            value: 520,
+        });
+        await preview.update(longCode);
+
+        // Verify a second block sharing the same muya instance restores the remembered 520px height
+        // during loading even when the height key was compacted via hash.
+        const origIO = globalThis.IntersectionObserver;
+        class MockIO {
+            observe = vi.fn();
+            unobserve = vi.fn();
+            disconnect = vi.fn();
+        }
+        globalThis.IntersectionObserver = MockIO as unknown as typeof IntersectionObserver;
+        try {
+            // Evict the SVG render cache by inserting >5MB of unrelated entries so height cache is used alone
+            const bigSvg = `<svg>${'x'.repeat(2 * 1024 * 1024)}</svg>`;
+            loadRendererMock.mockResolvedValue({
+                initialize: vi.fn(),
+                render: vi.fn().mockResolvedValue({ svg: bigSvg }),
+            });
+            await preview.update('graph TD; FILL1');
+            await preview.update('graph TD; FILL2');
+            await preview.update('graph TD; FILL3');
+
+            const second = new DiagramPreview(preview.muya, makeState(longCode, 'mermaid'));
+            bootedHosts.push(second.domNode!);
+            expect(second.domNode!.style.minHeight).toBe('520px');
         } finally {
             globalThis.IntersectionObserver = origIO;
         }

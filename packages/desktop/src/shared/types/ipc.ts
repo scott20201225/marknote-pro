@@ -54,7 +54,10 @@ import type {
   UnsavedFile,
   UnsavedDrawioFile,
   UnsavedKdbxFile,
-  UnsavedMindMapFile
+  UnsavedMindMapFile,
+  InspectPasteResult,
+  ExecutePasteResult,
+  PasteConflictResolution
 } from './files'
 import type { MindMapStructure } from './files'
 import type {
@@ -70,6 +73,8 @@ import type {
   ITerminalConnectionConfig,
   ITerminalSessionInfo,
   IHardwareStats,
+  HardwareStatsStatus,
+  HardwareProbeMode,
   ISftpItem,
   ISftpTransferProgress
 } from './terminal'
@@ -306,6 +311,16 @@ export interface IpcInvokeChannels {
   }
   'mt::fs-trash-item': { args: [pathname: string]; ret: boolean | void }
   'mt::fs::copy': { args: [src: string, dest: string]; ret: void }
+  'mt::fs::inspect-paste': { args: [src: string, dest: string]; ret: InspectPasteResult }
+  'mt::fs::paste': {
+    args: [
+      type: 'cut' | 'copy',
+      src: string,
+      dest: string,
+      resolution?: PasteConflictResolution
+    ]
+    ret: ExecutePasteResult
+  }
   'mt::fs::empty-dir': { args: [path: string]; ret: void }
   'mt::fs::ensure-dir': { args: [path: string]; ret: void }
   'mt::fs::is-directory': { args: [path: string]; ret: boolean }
@@ -344,6 +359,8 @@ export interface IpcInvokeChannels {
   'mt::win::is-maximized': { args: []; ret: boolean }
   'mt::terminal:connect': { args: [config: ITerminalConnectionConfig, cols?: number, rows?: number, existingSessionId?: string]; ret: ITerminalSessionInfo }
   'mt::terminal:disconnect': { args: [sessionId: string]; ret: boolean }
+  'mt::terminal:stats-refresh': { args: [sessionId: string, mode?: HardwareProbeMode]; ret: boolean }
+  'mt::terminal:stats-set-active': { args: [sessionId: string, active: boolean, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:sftp-list': { args: [sessionId: string, dirPath: string]; ret: ISftpItem[] }
   'mt::terminal:sftp-upload': { args: [sessionId: string, localPath: string, remotePath: string]; ret: boolean }
   'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath: string]; ret: boolean }
@@ -814,6 +831,7 @@ export interface IpcMainEventChannels {
   'mt::terminal:data': [payload: { sessionId: string; data: string }]
   'mt::terminal:status': [info: ITerminalSessionInfo]
   'mt::terminal:stats': [payload: { sessionId: string; stats: IHardwareStats }]
+  'mt::terminal:stats-status': [payload: { sessionId: string; status: HardwareStatsStatus }]
   'mt::terminal:2fa-prompt': [payload: { sessionId: string; promptId: string; prompt: string; instruction?: string }]
   'mt::terminal:sftp-progress': [payload: { sessionId: string; progress: ISftpTransferProgress }]
   'mt::lan-share:download-progress': [payload: { index: number; total: number; name: string }]

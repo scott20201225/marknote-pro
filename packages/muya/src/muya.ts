@@ -409,6 +409,8 @@ export class Muya {
                 'codeFontSize',
                 'codeFontFamily',
                 'wrapCodeBlocks',
+                'viewportWindowHalfScreens',
+                'viewportWindowShiftScreens',
             ];
             if (layoutAffectingKeys.some(key => key in options)) {
                 this.editor.scrollPage?.invalidateViewportLayout({ rebuildObserver: true });

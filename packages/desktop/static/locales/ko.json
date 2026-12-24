@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night 라이트",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "율리시스 라이트"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "잘라내기",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "키 보관함 필요",
     "kdbxeClickRequireVaultDesc": "이 KDBXE 파일을 가져오려면 먼저 키 보관함(.kdbx)을 새로 만들거나 열어 잠금을 해제하세요.",
     "kdbxeFileDeletedTitle": "파일 삭제됨",
-    "kdbxeFileDeletedDesc": "이 KDBXE 키 파일이 삭제되었거나 존재하지 않아 가져올 수 없습니다."
+    "kdbxeFileDeletedDesc": "이 KDBXE 키 파일이 삭제되었거나 존재하지 않아 가져올 수 없습니다.",
+    "isBastion": "배스천 호스트 (현재 터미널에서 모니터링)",
+    "noKeyAttachment": "개인 키 첨부 없음",
+    "chooseSshKey": "키 파일 선택",
+    "jumpHostSection": "점프 / 배스천 호스트",
+    "sshLegacyKeyHint": "이전 개인 키 필드는 저장 시 첨부 파일로 변환됩니다",
+    "bastionAutoHint": "점프 호스트를 설정하면 배스천 모니터링 모드가 자동 활성화됩니다",
+    "readyTimeout": "연결 시간 초과 (ms)",
+    "jumpTotpSecret": "점프 호스트 TOTP / 2FA 키",
+    "targetConfigSection": "대상 호스트 설정",
+    "isJumpHost": "이 호스트는 점프/배스천 호스트",
+    "useJumpHost": "점프 호스트를 통해 연결 (ProxyJump)",
+    "jumpConfigHint": "체크를 해제하면 저장 시 점프 설정이 지워집니다(실수 방지를 위해 저장 전까지 유지)",
+    "bastionConfigSection": "현재 점프/배스천 호스트 설정",
+    "jumpConfigSection": "점프 호스트 설정 (ProxyJump로 대상 연결)",
+    "keyFromFile": "키 파일 첨부",
+    "keyFromPaste": "키 텍스트 붙여넣기"
   },
   "dialog": {
     "cancel": "취소",
@@ -1934,7 +1951,53 @@
     "search": "터미널에서 찾기",
     "findPrev": "이전 일치",
     "findNext": "다음 일치",
-    "closeSearch": "검색 닫기"
+    "closeSearch": "검색 닫기",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "모니터",
+      "tooltip": "서버 모니터 표시/숨기기",
+      "collecting": "서버 상태를 수집하는 중...",
+      "connecting": "연결 후 서버 상태를 수집합니다...",
+      "disconnected": "연결이 끊겨 서버 상태를 수집할 수 없습니다",
+      "unsupported": "이 서버는 상태 수집을 지원하지 않습니다 (Linux 전용)",
+      "error": "서버 상태 수집 실패",
+      "retry": "다시 시도",
+      "panelTitle": "서버 모니터",
+      "close": "닫기",
+      "cpuUsage": "CPU 사용률",
+      "memoryUsage": "메모리 사용률",
+      "swapUsage": "스왑",
+      "network": "네트워크",
+      "download": "다운로드",
+      "upload": "업로드",
+      "diskUsage": "디스크 사용량",
+      "hostname": "호스트 이름",
+      "uptimeLabel": "실행 시간",
+      "cores": "{count} 코어",
+      "loadShort": "부하 {one} / {five} / {fifteen}",
+      "waiting": "터미널이 셸 프롬프트에 있지 않습니다(실행 중이거나 입력 중). 프롬프트로 돌아간 후 다시 시도하세요.",
+      "modeLabel": "모니터 모드",
+      "modeDefault": "기본 모드",
+      "modeBastion": "배스천 모드",
+      "modeDefaultHint": "독립 SSH exec 채널로 수집(안정적이며 터미널에 영향 없음)",
+      "modeBastionHint": "현재 터미널 채널로 수집(수동 점프 후 서버를 따라감)",
+      "ipAddress": "IP 주소",
+      "osVersion": "OS 버전",
+      "kernelVersion": "커널",
+      "processes": "프로세스 수",
+      "loggedInUsers": "로그인 사용자",
+      "onJumpHost": "점프 호스트에 있음",
+      "onTargetHost": "대상 호스트에 있음",
+      "unknown": "알 수 없음",
+      "bastionNoData": "현재 배스천 호스트입니다. 모니터링 데이터를 가져올 수 없습니다. 대상 서버에 들어간 후 다시 시도하세요."
+    },
+    "dialog": {
+      "isBastion": "배스천 호스트 (현재 터미널에서 모니터링)"
+    },
+    "jumpForwardDisabled": "점프 호스트에서 포트 포워딩이 비활성화되어 있습니다(ProxyJump 사용 불가). \"이 호스트는 점프/배스천 호스트\" 모드로 전환하세요."
   },
   "lanShare": {
     "panelTitle": "LAN 파일 공유",
@@ -2338,5 +2401,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} 단어 · 약 {mins}분"
-  }
+  },
+  "pdf": {}
 }

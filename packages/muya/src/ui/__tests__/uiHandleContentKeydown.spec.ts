@@ -2,6 +2,10 @@
 import type { Muya } from '../../index';
 import type BaseFloat from '../baseFloat';
 import { describe, expect, it, vi } from 'vitest';
+import { TableColumnToolbar } from '../tableColumnToolbar';
+import { TableDeleteButton } from '../tableDeleteButton';
+import { TableRowColumMenu } from '../tableRowColumMenu';
+import { TableRowToolbar } from '../tableRowToolbar';
 import { Ui } from '../ui';
 
 function makeUi(): Ui {
@@ -57,6 +61,64 @@ describe('ui.handleContentKeydown', () => {
 
         expect(ui.handleContentKeydown(event)).toBe(true);
         expect(event.preventDefault).toHaveBeenCalled();
+    });
+
+    it('does not preventDefault for Shift+Enter when a capturing float is shown', () => {
+        const ui = makeUi();
+        ui.shownFloat.add(fakeFloat(true));
+        const event = {
+            key: 'Enter',
+            shiftKey: true,
+            preventDefault: vi.fn(),
+        } as unknown as KeyboardEvent;
+
+        expect(ui.handleContentKeydown(event)).toBe(false);
+        expect(event.preventDefault).not.toHaveBeenCalled();
+    });
+
+    it('keeps hover-driven table chrome passive so Enter/Shift+Enter reach table cells', () => {
+        const hadResizeObserver = 'ResizeObserver' in globalThis;
+        const originalResizeObserver = globalThis.ResizeObserver;
+        if (!hadResizeObserver) {
+            globalThis.ResizeObserver = class {
+                observe() {}
+                unobserve() {}
+                disconnect() {}
+            } as unknown as typeof ResizeObserver;
+        }
+
+        const domNode = document.createElement('div');
+        document.body.appendChild(domNode);
+        const muya = {
+            domNode,
+            eventCenter: {
+                attachDOMEvent: () => 'id',
+                detachDOMEvent: () => {},
+                subscribe: () => {},
+                emit: () => {},
+            },
+            i18n: { t: (key: string) => key },
+            ui: { shownFloat: new Set() },
+        } as unknown as Muya;
+        const plugins = [
+            new TableDeleteButton(muya),
+            new TableRowToolbar(muya),
+            new TableColumnToolbar(muya),
+            new TableRowColumMenu(muya),
+        ];
+        try {
+            for (const plugin of plugins)
+                expect(plugin.capturesContentKeydown).toBe(false);
+        }
+        finally {
+            for (const plugin of plugins)
+                plugin.destroy();
+            domNode.remove();
+            if (!hadResizeObserver)
+                delete (globalThis as { ResizeObserver?: typeof ResizeObserver }).ResizeObserver;
+            else
+                globalThis.ResizeObserver = originalResizeObserver;
+        }
     });
 
     // #3645 / #3824: Shift+ArrowUp/Down extends the native selection. Even when

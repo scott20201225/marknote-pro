@@ -8,6 +8,10 @@ export interface IMuyaOptions {
     codeFontFamily?: string;
     wrapCodeBlocks?: boolean;
     focusMode: boolean;
+    /** Number of screens retained above/below the viewport in segmented rendering. */
+    viewportWindowHalfScreens?: number;
+    /** Scroll distance (in screens) before the retained window shifts and prebuilds. */
+    viewportWindowShiftScreens?: number;
     trimUnnecessaryCodeBlockEmptyLines: boolean;
     preferLooseListItem: boolean;
     autoPairBracket: boolean;

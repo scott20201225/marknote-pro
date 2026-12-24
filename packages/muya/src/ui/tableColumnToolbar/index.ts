@@ -7,7 +7,7 @@ import { isMouseEvent, throttle } from '../../utils';
 import { isPointInsideEditorViewport } from '../../utils/dom';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
-import { resolveTableCellContext } from '../tableContext';
+import { focusTableEditor, keepEditorFocusOnMousedown, resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, getColumnHighlightCells, setTableHighlight } from '../tableHighlight';
 import { resolveTableSeamAtPoint } from '../tableInsertBar';
 import icons from './config';
@@ -38,7 +38,9 @@ export class TableColumnToolbar extends BaseFloat {
     private _toolsContainer: HTMLDivElement = document.createElement('div');
 
     static pluginName = 'tableColumnTools';
-    public override capturesContentKeydown = true;
+    // Hover-driven table chrome must not consume Enter/Shift+Enter while the
+    // caret remains inside a table cell.
+    public override capturesContentKeydown = false;
 
     constructor(muya: Muya, options = {}) {
         const name = 'mu-table-column-tools';
@@ -47,6 +49,7 @@ export class TableColumnToolbar extends BaseFloat {
         this.options = opts;
         this.container!.appendChild(this._toolsContainer);
         this.floatBox!.classList.add('mu-table-column-tools-container');
+        keepEditorFocusOnMousedown(this.container);
         this.listen();
     }
 
@@ -206,6 +209,7 @@ export class TableColumnToolbar extends BaseFloat {
         }
 
         const { table, rowOffset: rowCount, columnOffset: columnCount, block } = context;
+        focusTableEditor(this.muya);
         const offset = columnCount;
         let cursorBlock = null;
 

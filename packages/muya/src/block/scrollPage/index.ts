@@ -31,7 +31,8 @@ const CHUNK_TIME_BUDGET_MS = 6;
 const MIN_BLOCKS_PER_CHUNK = 12;
 const SCROLL_CHUNK_TIME_BUDGET_MS = 3;
 const SCROLL_MIN_BLOCKS_PER_CHUNK = 4;
-const VIEWPORT_HALF_BUFFER_SCREENS = 3;
+const VIEWPORT_HALF_BUFFER_SCREENS = 10;
+const VIEWPORT_WINDOW_SHIFT_SCREENS = 5;
 const EVICT_BATCH_LIMIT = 40;
 const EVICT_TIME_BUDGET_MS = 5;
 const EVICT_MIN_PER_FRAME = 4;
@@ -49,7 +50,6 @@ const VIEWPORT_WIDTH_INVALIDATE_DELTA_PX = 40;
 const OBSERVE_HEADROOM_SCREENS = 2;
 const OBSERVE_RETIRE_EXTRA_SCREENS = 1;
 const OBSERVE_JUMP_REBUILD_SCREENS = 3;
-const OBSERVE_REFRESH_MIN_SCREENS = 0.5;
 const OBSERVE_FALLBACK_RETRY_INTERVAL_MS = 500;
 const NORMAL_SCROLL_INPUT_TTL_MS = 300;
 
@@ -128,13 +128,17 @@ export class ScrollPage extends Parent {
     private _renderEpoch = 0;
     private _viewportWindowEnabled = false;
     private _viewportObserver: IntersectionObserver | null = null;
+    private _viewportObserverRoot: HTMLElement | null = null;
+    private _viewportObserverMargin: string | null = null;
     private _viewportResizeObserver: ResizeObserver | null = null;
     private _lastViewportHeight = 0;
     private _lastViewportWidth = 0;
-    private _windowTopScreens = 0;
-    private _windowBottomScreens = VIEWPORT_HALF_BUFFER_SCREENS;
     private _windowTopPx = 0;
     private _windowBottomPx = 0;
+    private _windowAnchorScreen = 0;
+    private _wholeDocumentRetained = false;
+    private _windowShiftCheckFromContent = false;
+    private _lastMeasuredScrollHeight = 0;
     private _observedBlocks = new Set<Parent>();
     private _observedFirst: Parent | null = null;
     private _observedLast: Parent | null = null;
@@ -169,6 +173,7 @@ export class ScrollPage extends Parent {
     private _isActivelyScrolling = false;
     private _copyLockCount = 0;
     private _selectionChangeHandler: (() => void) | null = null;
+    private _jsonChangeHandler: (() => void) | null = null;
 
     static override blockName = 'scrollpage';
 
@@ -736,6 +741,34 @@ export class ScrollPage extends Parent {
         return false;
     }
 
+    private _getViewportWindowHalfScreens(): number {
+        const configured = this.muya?.options?.viewportWindowHalfScreens;
+        return typeof configured === 'number' && Number.isFinite(configured) && configured > 0
+            ? Math.floor(configured)
+            : VIEWPORT_HALF_BUFFER_SCREENS;
+    }
+
+    private _getViewportWindowShiftScreens(): number {
+        const half = this._getViewportWindowHalfScreens();
+        const configured = this.muya?.options?.viewportWindowShiftScreens;
+        const requested = typeof configured === 'number' && Number.isFinite(configured) && configured > 0
+            ? Math.floor(configured)
+            : VIEWPORT_WINDOW_SHIFT_SCREENS;
+        // Keep the step within the retained buffer so the viewport can never
+        // scroll past the observed window before the next shift.
+        return Math.max(1, Math.min(half, requested));
+    }
+
+    private _documentFitsFullRetentionWindow(root: HTMLElement | null): boolean {
+        if (!root)
+            return false;
+        const height = root.clientHeight || this._lastViewportHeight || 0;
+        const scrollHeight = root.scrollHeight || 0;
+        if (height <= 0 || scrollHeight <= 0)
+            return false;
+        return scrollHeight <= height * (this._getViewportWindowHalfScreens() * 2 + 1);
+    }
+
     private _getViewportMargins(root: HTMLElement | null): {
         height: number;
         topScreens: number;
@@ -746,71 +779,65 @@ export class ScrollPage extends Parent {
         const winH = typeof window !== 'undefined' ? window.innerHeight : 800;
         const height = root?.clientHeight || winH || 800;
         this._lastViewportHeight = height;
-
-        const scrollTop = Math.max(0, root?.scrollTop ?? 0);
-        const scrollHeight = root?.scrollHeight ?? 0;
-        const half = VIEWPORT_HALF_BUFFER_SCREENS;
-
-        // Keep a fixed ±3-screen buffer at every scroll position. Do not
-        // redistribute an unused top/bottom side to the other side at document
-        // boundaries: that expanded the top of a freshly opened file to six
-        // screens of eager observation/rehydration and made the first screens
-        // noticeably slower than the middle of the document.
-        const aboveScreens = Math.min(half, Math.ceil(scrollTop / height));
-        const hasScrollableContent = scrollHeight > height;
-        const remainingBelow = hasScrollableContent
-            ? Math.max(0, scrollHeight - height - scrollTop)
-            : Number.POSITIVE_INFINITY;
-        const belowScreens = hasScrollableContent
-            ? Math.min(half, Math.ceil(remainingBelow / height))
-            : half;
-        const topScreens = aboveScreens;
-        const bottomScreens = belowScreens;
+        const half = this._getViewportWindowHalfScreens();
 
         return {
             height,
-            topScreens,
-            bottomScreens,
-            topPx: Math.round(height * topScreens),
-            bottomPx: Math.round(height * bottomScreens),
+            topScreens: half,
+            bottomScreens: half,
+            topPx: Math.round(height * half),
+            bottomPx: Math.round(height * half),
         };
     }
 
-    private _syncWindowMarginIfNeeded(root: HTMLElement): void {
-        const next = this._getViewportMargins(root);
-        if (next.topScreens === this._windowTopScreens && next.bottomScreens === this._windowBottomScreens) {
+    private _syncWindowMarginIfNeeded(root: HTMLElement, fromContentChange = false): void {
+        if (!this._viewportWindowEnabled || !this.muya?.domNode || this.muya.isDestroyed)
+            return;
+
+        const fitsFull = this._documentFitsFullRetentionWindow(root);
+        if (fitsFull !== this._wholeDocumentRetained) {
+            this._createViewportObserver(root, !fitsFull);
+            if (this._pendingEvictBlocks.size > 0)
+                this._scheduleEvictSweep();
+            return;
+        }
+        if (fitsFull)
+            return;
+        const height = root.clientHeight || this._lastViewportHeight || 800;
+        const currentScreen = Math.max(0, root.scrollTop || 0) / height;
+        if (this._coarseWindowFallback) {
+            if (this._tryRecoverCoarseWindow(root))
+                return;
+            // Geometry is still unavailable (e.g. a hidden editor). Keep the
+            // anchor aligned so recovery starts near the current viewport.
+            if (Math.abs(currentScreen - this._windowAnchorScreen) >= this._getViewportWindowShiftScreens())
+                this._windowAnchorScreen = currentScreen;
             return;
         }
 
-        const scrollTop = Math.max(0, root.scrollTop ?? 0);
-        const scrollHeight = root.scrollHeight ?? 0;
-        const remainingBelow = scrollHeight > next.height
-            ? Math.max(0, scrollHeight - next.height - scrollTop)
-            : Number.POSITIVE_INFINITY;
-        const atExactExtreme = scrollTop <= 1 || remainingBelow <= 1;
-        const bucketJump = Math.max(
-            Math.abs(next.topScreens - this._windowTopScreens),
-            Math.abs(next.bottomScreens - this._windowBottomScreens),
-        );
-
-        // Apply ~10% viewport height hysteresis on 1-screen boundary steps away from
-        // exact top/bottom extremes so resting near multiples (e.g. 595px <-> 605px)
-        // does not repeatedly recreate the IntersectionObserver.
-        if (!atExactExtreme && bucketJump < 2 && this._windowTopScreens > 0 && this._windowBottomScreens > 0) {
-            const hysteresisPx = next.height * 0.1;
-            const topMod = scrollTop % next.height;
-            const topBoundaryDist = Math.min(topMod, next.height - topMod);
-            const bottomBoundaryDist = Number.isFinite(remainingBelow)
-                ? Math.min(remainingBelow % next.height, next.height - (remainingBelow % next.height))
-                : Number.POSITIVE_INFINITY;
-            const topNearBoundary = next.topScreens !== this._windowTopScreens && topBoundaryDist < hysteresisPx;
-            const bottomNearBoundary = next.bottomScreens !== this._windowBottomScreens && bottomBoundaryDist < hysteresisPx;
-            if (topNearBoundary || bottomNearBoundary) {
+        if (fromContentChange) {
+            const scrollHeight = root.scrollHeight || 0;
+            const lastScrollHeight = this._lastMeasuredScrollHeight;
+            this._lastMeasuredScrollHeight = scrollHeight;
+            // Large single-edit content shifts (deleting/pasting many screens)
+            // move previously dehydrated blocks far enough that the scroll
+            // anchor alone would not trigger a window rebuild.
+            if (height > 0 && lastScrollHeight > 0 && Math.abs(scrollHeight - lastScrollHeight) >= height) {
+                this._createViewportObserver(root);
+                if (this._pendingEvictBlocks.size > 0)
+                    this._scheduleEvictSweep();
                 return;
             }
         }
 
-        this._createViewportObserver(root);
+        // Only shift the retained window after scrolling a full 5-screen step.
+        // Between shifts the observer set stays stable and the bottom/top buffer
+        // naturally shrinks from 10 to 5 screens before the next async prebuild.
+        if (Math.abs(currentScreen - this._windowAnchorScreen) >= this._getViewportWindowShiftScreens()) {
+            this._createViewportObserver(root);
+            if (this._pendingEvictBlocks.size > 0)
+                this._scheduleEvictSweep();
+        }
     }
 
     private _setupViewportWindow(): void {
@@ -857,12 +884,23 @@ export class ScrollPage extends Parent {
             document.addEventListener('selectionchange', this._selectionChangeHandler);
         }
 
+        if (this.muya.eventCenter?.on && !this._jsonChangeHandler) {
+            this._jsonChangeHandler = () => {
+                if (this.muya.isDestroyed || !this._viewportWindowEnabled)
+                    return;
+                const root = this._getScrollContainer() || this.muya.domNode;
+                if (root)
+                    this._scheduleWindowShiftCheck(root, true);
+            };
+            this.muya.eventCenter.on('json-change', this._jsonChangeHandler);
+        }
+
         const scrollEl = this._getScrollContainer();
         if (scrollEl && !this._scrollIdleHandler) {
             this._lastObservedScrollTop = Math.max(0, scrollEl.scrollTop || 0);
             this._scrollIdleHandler = () => {
                 this._setActivelyScrolling(true);
-                this._scheduleObservedWindowRefresh(scrollEl);
+                this._scheduleWindowShiftCheck(scrollEl);
                 if (this._evictScrollTimer !== null) {
                     clearTimeout(this._evictScrollTimer);
                 }
@@ -873,7 +911,9 @@ export class ScrollPage extends Parent {
                         this._scrollSourceIntent = 'normal';
                         this._scrollSourceIntentUntil = 0;
                     }
-                    // Rebalance boundary 1x7 window only after scrolling stops (avoid O(N) re-observe mid-scroll).
+                    // The rAF shift check handles 5-screen window moves while scrolling;
+                    // this idle pass aligns the final scroll position and schedules work
+                    // after scrolling has stopped.
                     this._syncWindowMarginIfNeeded(scrollEl);
                     if (!this.muya.isDestroyed && this._viewportWindowEnabled && this._pendingHydrateBlocks.size > 0) {
                         this._scheduleHydrateSweep();
@@ -888,102 +928,126 @@ export class ScrollPage extends Parent {
         }
     }
 
-    private _createViewportObserver(root: HTMLElement): void {
+    private _createViewportObserver(root: HTMLElement, forceQueueAllOutside = false): void {
         if (!this._viewportWindowEnabled || typeof IntersectionObserver === 'undefined')
             return;
 
-        this._viewportObserver?.disconnect();
-        this._viewportObserver = null;
+        const fitsFull = this._documentFitsFullRetentionWindow(root);
+        const wasRetained = this._wholeDocumentRetained;
+        this._wholeDocumentRetained = fitsFull;
+        if (wasRetained && !fitsFull)
+            forceQueueAllOutside = true;
         const previousObserved = Array.from(this._observedBlocks);
-        // Re-observation is now limited to the coarse window around the viewport, so
-        // keep already queued eviction candidates and filter them against the new
-        // window inside `_rebuildObservedWindow` instead of dropping them.
-        this._observedBlocks.clear();
-        this._observedFirst = null;
-        this._observedLast = null;
-        const { topScreens, bottomScreens, topPx, bottomPx } = this._getViewportMargins(root);
-        this._windowTopScreens = topScreens;
-        this._windowBottomScreens = bottomScreens;
+        const { topPx, bottomPx, height } = this._getViewportMargins(root);
+        const rootMargin = `${topPx}px 0px ${bottomPx}px 0px`;
+        const canReuseObserver = Boolean(
+            this._viewportObserver
+            && this._viewportObserverRoot === root
+            && this._viewportObserverMargin === rootMargin,
+        );
+        if (!canReuseObserver) {
+            this._viewportObserver?.disconnect();
+            this._viewportObserver = null;
+            this._viewportObserverRoot = null;
+            this._viewportObserverMargin = null;
+            this._observedBlocks.clear();
+            this._observedFirst = null;
+            this._observedLast = null;
+        }
         this._windowTopPx = topPx;
         this._windowBottomPx = bottomPx;
+        this._windowAnchorScreen = height > 0
+            ? Math.max(0, root.scrollTop || 0) / height
+            : 0;
+        this._lastMeasuredScrollHeight = root.scrollHeight || 0;
+        if (fitsFull)
+            this._pendingEvictBlocks.clear();
 
-        this._viewportObserver = new IntersectionObserver(
-            (entries) => {
-                if (this.muya.isDestroyed)
-                    return;
+        if (!canReuseObserver) {
+            this._viewportObserver = new IntersectionObserver(
+                (entries) => {
+                    if (this.muya.isDestroyed)
+                        return;
 
-                const scrollEl = this._getScrollContainer();
-                const scrollRect = scrollEl ? scrollEl.getBoundingClientRect() : null;
-                const viewTop = scrollRect ? scrollRect.top : 0;
-                const viewBottom = scrollRect ? scrollRect.bottom : 800;
+                    const scrollEl = this._getScrollContainer();
+                    const scrollRect = scrollEl ? scrollEl.getBoundingClientRect() : null;
+                    const viewTop = scrollRect ? scrollRect.top : 0;
+                    const viewBottom = scrollRect ? scrollRect.bottom : 800;
 
-                for (const entry of entries) {
-                    const block = (entry.target as unknown as Record<symbol | string, Parent | undefined>)[
-                        BLOCK_DOM_PROPERTY
-                    ];
-                    if (!block || block.parent !== this)
-                        continue;
+                    for (const entry of entries) {
+                        const block = (entry.target as unknown as Record<symbol | string, Parent | undefined>)[
+                            BLOCK_DOM_PROPERTY
+                        ];
+                        if (!block || block.parent !== this)
+                            continue;
 
-                    if (entry.isIntersecting) {
-                        this._pendingEvictBlocks.delete(block);
-                        if (this._dehydratedBlocks.has(block)) {
-                            const rect = entry.boundingClientRect;
-                            const scrollTop = scrollEl ? Math.max(0, scrollEl.scrollTop || 0) : 0;
-                            const hasGeometry = Boolean(
-                                rect
-                                && scrollRect
-                                && (rect.height > 0 || rect.width > 0),
-                            );
-                            const inViewport = hasGeometry && rect
-                                ? rect.bottom >= viewTop - 40 && rect.top <= viewBottom + 40
-                                : true;
-                            this._pendingHydrateBlocks.set(block, hasGeometry && rect && scrollRect
-                                ? {
-                                    inViewport,
-                                    measured: true,
-                                    top: rect.top,
-                                    bottom: rect.bottom,
-                                    height: rect.height,
-                                    width: rect.width,
-                                    scrollTop,
-                                    rootTop: scrollRect.top,
-                                }
-                                : {
-                                    inViewport,
-                                    measured: false,
-                                    top: 0,
-                                    bottom: 0,
-                                    height: 0,
-                                    width: 0,
-                                    scrollTop: 0,
-                                    rootTop: 0,
-                                });
+                        if (entry.isIntersecting) {
+                            this._pendingEvictBlocks.delete(block);
+                            if (this._dehydratedBlocks.has(block)) {
+                                const rect = entry.boundingClientRect;
+                                const scrollTop = scrollEl ? Math.max(0, scrollEl.scrollTop || 0) : 0;
+                                const hasGeometry = Boolean(
+                                    rect
+                                    && scrollRect
+                                    && (rect.height > 0 || rect.width > 0),
+                                );
+                                const inViewport = hasGeometry && rect
+                                    ? rect.bottom >= viewTop - 40 && rect.top <= viewBottom + 40
+                                    : true;
+                                this._pendingHydrateBlocks.set(block, hasGeometry && rect && scrollRect
+                                    ? {
+                                        inViewport,
+                                        measured: true,
+                                        top: rect.top,
+                                        bottom: rect.bottom,
+                                        height: rect.height,
+                                        width: rect.width,
+                                        scrollTop,
+                                        rootTop: scrollRect.top,
+                                    }
+                                    : {
+                                        inViewport,
+                                        measured: false,
+                                        top: 0,
+                                        bottom: 0,
+                                        height: 0,
+                                        width: 0,
+                                        scrollTop: 0,
+                                        rootTop: 0,
+                                    });
+                            }
+                        }
+                        else {
+                            this._pendingHydrateBlocks.delete(block);
+                            if (!this._dehydratedBlocks.has(block)) {
+                                this._pendingEvictBlocks.add(block);
+                            }
                         }
                     }
-                    else {
-                        this._pendingHydrateBlocks.delete(block);
-                        if (!this._dehydratedBlocks.has(block)) {
-                            this._pendingEvictBlocks.add(block);
-                        }
+
+                    if (this._pendingHydrateBlocks.size > 0) {
+                        this._flushPendingHydrationSlice(this._pendingHydrateBlocks.size <= HYDRATE_SYNC_FAST_COUNT);
                     }
-                }
 
-                if (this._pendingHydrateBlocks.size > 0) {
-                    this._flushPendingHydrationSlice(this._pendingHydrateBlocks.size <= HYDRATE_SYNC_FAST_COUNT);
-                }
-
-                if (this._pendingEvictBlocks.size > 0 && !this._hasDehydrationLock()) {
-                    this._scheduleEvictSweep();
-                }
-            },
-            {
-                root,
-                rootMargin: `${topPx}px 0px ${bottomPx}px 0px`,
-            },
-        );
+                    if (this._pendingEvictBlocks.size > 0 && !this._hasDehydrationLock()) {
+                        this._scheduleEvictSweep();
+                    }
+                },
+                {
+                    root,
+                    rootMargin,
+                },
+            );
+            this._viewportObserverRoot = root;
+            this._viewportObserverMargin = rootMargin;
+        }
 
         if (this._viewportObserver) {
-            this._rebuildObservedWindow(root, previousObserved);
+            this._rebuildObservedWindow(root, previousObserved, forceQueueAllOutside);
+            if (fitsFull && this._dehydratedBlocks.size > 0)
+                this.ensureAllHydrated();
+            if (this._pendingEvictBlocks.size > 0 && !this._wholeDocumentRetained)
+                this._scheduleEvictSweep();
         }
     }
 
@@ -1016,6 +1080,8 @@ export class ScrollPage extends Parent {
     }
 
     private _queueEvictIfEligible(block: Parent): void {
+        if (this._wholeDocumentRetained)
+            return;
         if (block.parent !== this || this._dehydratedBlocks.has(block))
             return;
         const activeOutMost = this.muya.editor?.activeContentBlock?.outMostBlock ?? null;
@@ -1166,19 +1232,29 @@ export class ScrollPage extends Parent {
         return false;
     }
 
-    private _tryRecoverCoarseWindow(root: HTMLElement): void {
+    private _tryRecoverCoarseWindow(root: HTMLElement): boolean {
         const now = typeof performance !== 'undefined' ? performance.now() : Date.now();
         if (now < this._coarseFallbackRetryAt)
-            return;
+            return false;
         this._coarseFallbackRetryAt = now + OBSERVE_FALLBACK_RETRY_INTERVAL_MS;
         if (!this._hasMeasurableViewportGeometry(root))
-            return;
+            return false;
         this._rebuildObservedWindow(root);
+        if (this._coarseWindowFallback)
+            return false;
+        const height = root.clientHeight || this._lastViewportHeight || 0;
+        if (height > 0)
+            this._windowAnchorScreen = Math.max(0, root.scrollTop || 0) / height;
+        this._lastMeasuredScrollHeight = root.scrollHeight || 0;
+        if (this._pendingEvictBlocks.size > 0 && !this._wholeDocumentRetained)
+            this._scheduleEvictSweep();
+        return true;
     }
 
     private _rebuildObservedWindow(
         root: HTMLElement,
         previousObserved: Parent[] = Array.from(this._observedBlocks),
+        forceQueueAllOutside = false,
     ): void {
         if (!this._viewportObserver)
             return;
@@ -1223,9 +1299,10 @@ export class ScrollPage extends Parent {
                 this._queueEvictIfEligible(block);
         }
 
-        // Initial window setup: queue hydrated blocks outside the coarse window
-        // that never went through the observer yet (at most the initial sync batch).
-        if (previousObserved.length === 0 && this._pendingEvictBlocks.size === 0) {
+        // Initial window setup (or transition out of whole-document retention):
+        // queue hydrated blocks outside the coarse window that never went through
+        // the observer yet (at most the initial sync batch).
+        if (forceQueueAllOutside || (previousObserved.length === 0 && this._pendingEvictBlocks.size === 0)) {
             for (const block of blocks) {
                 if (!desired.has(block))
                     this._queueEvictIfEligible(block);
@@ -1238,7 +1315,9 @@ export class ScrollPage extends Parent {
         this._observedLast = blocks[range.end] ?? null;
     }
 
-    private _scheduleObservedWindowRefresh(scrollEl: HTMLElement): void {
+    private _scheduleWindowShiftCheck(scrollEl: HTMLElement, fromContentChange = false): void {
+        if (fromContentChange)
+            this._windowShiftCheckFromContent = true;
         if (this._observeRefreshRafId !== null)
             return;
         const schedule = typeof requestAnimationFrame === 'function'
@@ -1247,12 +1326,14 @@ export class ScrollPage extends Parent {
 
         this._observeRefreshRafId = schedule(() => {
             this._observeRefreshRafId = null;
+            const fromContent = this._windowShiftCheckFromContent;
+            this._windowShiftCheckFromContent = false;
             if (!this.muya.isDestroyed && this._viewportWindowEnabled && this._viewportObserver)
-                this._refreshObservedWindow(scrollEl);
+                this._syncWindowMarginIfNeeded(scrollEl, fromContent);
         });
     }
 
-    private _refreshObservedWindow(scrollEl: HTMLElement, force = false): void {
+    private _refreshObservedWindow(scrollEl: HTMLElement): void {
         if (!this._viewportWindowEnabled || !this._viewportObserver || this.muya.isDestroyed)
             return;
         if (this._coarseWindowFallback) {
@@ -1268,13 +1349,6 @@ export class ScrollPage extends Parent {
             && this._observedFirst.parent === this
             && this._observedLast.parent === this,
         );
-        if (
-            !force
-            && hasValidObservedWindow
-            && jump < Math.max(120, Math.round(height * OBSERVE_REFRESH_MIN_SCREENS))
-        ) {
-            return;
-        }
         const bounds = this._getCoarseWindowBounds(scrollEl);
         if (
             !hasValidObservedWindow
@@ -1379,7 +1453,7 @@ export class ScrollPage extends Parent {
             }
         }
         else {
-            this._refreshObservedWindow(this._getScrollContainer() || this.muya.domNode, true);
+            this._refreshObservedWindow(this._getScrollContainer() || this.muya.domNode);
         }
         for (const node of nodes) {
             if (this._observedBlocks.has(node) || this._dehydratedBlocks.has(node))
@@ -1589,12 +1663,18 @@ export class ScrollPage extends Parent {
         this._scrollbarDragging = false;
         this._viewportObserver?.disconnect();
         this._viewportObserver = null;
+        this._viewportObserverRoot = null;
+        this._viewportObserverMargin = null;
         this._viewportResizeObserver?.disconnect();
         this._viewportResizeObserver = null;
         if (this._selectionChangeHandler && typeof document !== 'undefined') {
             document.removeEventListener('selectionchange', this._selectionChangeHandler);
         }
         this._selectionChangeHandler = null;
+        if (this._jsonChangeHandler) {
+            this.muya.eventCenter?.off?.('json-change', this._jsonChangeHandler);
+            this._jsonChangeHandler = null;
+        }
         this._observedBlocks.clear();
         this._observedFirst = null;
         this._observedLast = null;
@@ -1605,6 +1685,10 @@ export class ScrollPage extends Parent {
         this._pendingEvictBlocks.clear();
         this._pendingHydrateBlocks.clear();
         this._dehydratedBlocks.clear();
+        this._windowAnchorScreen = 0;
+        this._wholeDocumentRetained = false;
+        this._windowShiftCheckFromContent = false;
+        this._lastMeasuredScrollHeight = 0;
     }
 
     private _scheduleEvictSweep(): void {
@@ -1634,6 +1718,7 @@ export class ScrollPage extends Parent {
         if (
             this.muya.isDestroyed
             || !this._viewportWindowEnabled
+            || this._wholeDocumentRetained
             || this._hasDehydrationLock()
             || this.hasPendingRender()
             || this._pendingEvictBlocks.size === 0
@@ -1887,6 +1972,9 @@ export class ScrollPage extends Parent {
         if (this._pendingIndex >= this._pendingStates.length) {
             this.cancelPendingRender();
             this.muya.eventCenter.emit('scrollpage-render-complete');
+            const scrollEl = this._getScrollContainer() || this.muya.domNode;
+            if (scrollEl)
+                this._syncWindowMarginIfNeeded(scrollEl);
             this._scheduleEvictSweep();
         }
     }
@@ -1938,6 +2026,9 @@ export class ScrollPage extends Parent {
         else {
             this.cancelPendingRender();
             this.muya.eventCenter.emit('scrollpage-render-complete');
+            const scrollEl = this._getScrollContainer() || this.muya.domNode;
+            if (scrollEl)
+                this._syncWindowMarginIfNeeded(scrollEl);
             this._scheduleEvictSweep();
         }
     }

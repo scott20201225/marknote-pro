@@ -6,6 +6,8 @@ import path from 'path'
 import { fileURLToPath } from 'url'
 import { isFile as commonIsFile, isDirectory as commonIsDirectory } from 'common/filesystem'
 import { withSuspendedWatchersForPath } from '../filesystem/watcher'
+import { executePasteTransfer, inspectPastePaths } from './pasteTransfer'
+import type { PasteConflictResolution } from '../../shared/types/files'
 
 interface SerializedStat {
   size: number
@@ -101,21 +103,49 @@ const moveRecursively = async (src: string, dest: string): Promise<void> => {
   }
 }
 
+const moveSingleEntry = async (srcPath: string, destPath: string): Promise<void> => {
+  try {
+    await fs.move(srcPath, destPath, { overwrite: false })
+  } catch (err) {
+    if (process.platform === 'win32' && shouldFallbackMove(err)) {
+      await moveRecursively(srcPath, destPath)
+      return
+    }
+    throw err
+  }
+}
+
+const copyPath = (src: string, dest: string): Promise<void> => {
+  return fs.copy(normalizeIpcPath(src), normalizeIpcPath(dest))
+}
+
 const movePath = (src: string, dest: string): Promise<void> => {
   const srcPath = normalizeIpcPath(src)
   const destPath = normalizeIpcPath(dest)
 
-  return withSuspendedWatchersForPath(srcPath, async () => {
-    try {
-      await fs.move(srcPath, destPath, { overwrite: false })
-    } catch (err) {
-      if (process.platform === 'win32' && shouldFallbackMove(err)) {
-        await moveRecursively(srcPath, destPath)
-        return
-      }
-      throw err
-    }
-  })
+  return withSuspendedWatchersForPath(srcPath, () => moveSingleEntry(srcPath, destPath))
+}
+
+const pastePath = (
+  type: 'cut' | 'copy',
+  src: string,
+  dest: string,
+  resolution?: PasteConflictResolution
+) => {
+  const srcPath = normalizeIpcPath(src)
+  const destPath = normalizeIpcPath(dest)
+  const run = () =>
+    executePasteTransfer({
+      type,
+      srcPath,
+      destPath,
+      resolution,
+      moveEntry: moveSingleEntry
+    })
+
+  return type === 'cut'
+    ? withSuspendedWatchersForPath(srcPath, () => withSuspendedWatchersForPath(destPath, run))
+    : run()
 }
 
 export const registerFsHandlers = (): void => {
@@ -128,8 +158,14 @@ export const registerFsHandlers = (): void => {
     return pathname ? commonIsDirectory(pathname) : false
   })
   ipcMain.handle('mt::fs::empty-dir', (_e, p: string) => fs.emptyDir(normalizeIpcPath(p)))
-  ipcMain.handle('mt::fs::copy', (_e, src: string, dest: string) =>
-    fs.copy(normalizeIpcPath(src), normalizeIpcPath(dest))
+  ipcMain.handle('mt::fs::copy', (_e, src: string, dest: string) => copyPath(src, dest))
+  ipcMain.handle('mt::fs::inspect-paste', (_e, src: string, dest: string) =>
+    inspectPastePaths(normalizeIpcPath(src), normalizeIpcPath(dest))
+  )
+  ipcMain.handle(
+    'mt::fs::paste',
+    (_e, type: 'cut' | 'copy', src: string, dest: string, resolution?: PasteConflictResolution) =>
+      pastePath(type, src, dest, resolution)
   )
   ipcMain.handle('mt::fs::ensure-dir', (_e, p: string) => fs.ensureDir(normalizeIpcPath(p)))
 

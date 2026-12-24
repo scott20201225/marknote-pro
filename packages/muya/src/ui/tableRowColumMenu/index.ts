@@ -6,7 +6,7 @@ import type { MenuItem } from './config';
 import { isWin } from '../../config';
 import { h, patch } from '../../utils/snabbdom';
 import BaseFloat from '../baseFloat';
-import { resolveTableCellContext } from '../tableContext';
+import { focusTableEditor, keepEditorFocusOnMousedown, resolveTableCellContext } from '../tableContext';
 import { clearTableHighlight, getColumnHighlightCells, getRowHighlightCells, setTableHighlight } from '../tableHighlight';
 import { toolList } from './config';
 import './index.css';
@@ -28,7 +28,9 @@ interface ITableInfo {
 export class TableRowColumMenu extends BaseFloat {
     private static readonly HIGHLIGHT_OWNER = 'table-row-column-menu';
     static pluginName = 'tableBarTools';
-    public override capturesContentKeydown = true;
+    // Hover-driven table chrome must not consume Enter/Shift+Enter while the
+    // caret remains inside a table cell.
+    public override capturesContentKeydown = false;
     private _oldVNode: VNode | null = null;
     private _tableInfo: ITableInfo | null = null;
     private _block: TableBodyCell | null = null;
@@ -41,6 +43,7 @@ export class TableRowColumMenu extends BaseFloat {
 
         this.floatBox!.classList.add('mu-table-bar-tools');
         this.container!.appendChild(this._tableBarContainer);
+        keepEditorFocusOnMousedown(this.container);
         this.listen();
     }
 
@@ -130,6 +133,7 @@ export class TableRowColumMenu extends BaseFloat {
         }
 
         const { table, rowOffset: rowCount, columnOffset: columnCount } = context;
+        focusTableEditor(this.muya);
         const { location, action, target } = item;
 
         if (action === 'insert') {

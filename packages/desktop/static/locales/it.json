@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night Light",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses Light"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "Taglia",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "Archivio chiavi richiesto",
     "kdbxeClickRequireVaultDesc": "Crea o apri e sblocca prima un archivio (.kdbx) per importare questo file KDBXE.",
     "kdbxeFileDeletedTitle": "File eliminato",
-    "kdbxeFileDeletedDesc": "Questo file di chiavi KDBXE è stato eliminato o non esiste più e non può essere importato."
+    "kdbxeFileDeletedDesc": "Questo file di chiavi KDBXE è stato eliminato o non esiste più e non può essere importato.",
+    "isBastion": "Host bastion (monitoraggio tramite terminale corrente)",
+    "noKeyAttachment": "Nessun allegato chiave privata",
+    "chooseSshKey": "Scegli file chiave",
+    "jumpHostSection": "Host jump / bastion",
+    "sshLegacyKeyHint": "Il vecchio campo chiave verrà convertito in allegato al salvataggio",
+    "bastionAutoHint": "La configurazione di un jump host abilita automaticamente la modalità monitoraggio bastion",
+    "readyTimeout": "Timeout connessione (ms)",
+    "jumpTotpSecret": "Segreto TOTP / 2FA host jump",
+    "targetConfigSection": "Configurazione host di destinazione",
+    "isJumpHost": "Questo host è un host jump/bastion",
+    "useJumpHost": "Connetti tramite host jump (ProxyJump)",
+    "jumpConfigHint": "Deselezionando i campi jump vengono cancellati al salvataggio; i valori restano fino al salvataggio",
+    "bastionConfigSection": "Configurazione attuale host jump/bastion",
+    "jumpConfigSection": "Configurazione host jump (ProxyJump verso la destinazione)",
+    "keyFromFile": "Allegato file chiave",
+    "keyFromPaste": "Incolla testo chiave"
   },
   "dialog": {
     "cancel": "Cancel",
@@ -1934,7 +1951,53 @@
     "search": "Cerca nel terminale",
     "findPrev": "Corrispondenza precedente",
     "findNext": "Corrispondenza successiva",
-    "closeSearch": "Chiudi ricerca"
+    "closeSearch": "Chiudi ricerca",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "Monitor",
+      "tooltip": "Mostra o nascondi il monitor del server",
+      "collecting": "Raccolta statistiche del server...",
+      "connecting": "Le statistiche inizieranno dopo la connessione...",
+      "disconnected": "Disconnesso; statistiche del server non disponibili",
+      "unsupported": "Questo server non supporta la raccolta di statistiche (solo Linux)",
+      "error": "Raccolta statistiche del server non riuscita",
+      "retry": "Riprova",
+      "panelTitle": "Monitor server",
+      "close": "Chiudi",
+      "cpuUsage": "Utilizzo CPU",
+      "memoryUsage": "Utilizzo memoria",
+      "swapUsage": "Swap",
+      "network": "Rete",
+      "download": "Download",
+      "upload": "Caricamento",
+      "diskUsage": "Utilizzo disco",
+      "hostname": "Nome host",
+      "uptimeLabel": "Uptime",
+      "cores": "{count} core",
+      "loadShort": "Carico {one} / {five} / {fifteen}",
+      "waiting": "Il terminale non si trova al prompt della shell (occupato o digitazione in corso). Torna al prompt e riprova.",
+      "modeLabel": "Modalità monitoraggio",
+      "modeDefault": "Modalità predefinita",
+      "modeBastion": "Modalità bastion",
+      "modeDefaultHint": "Usa un canale SSH exec indipendente; stabile e senza effetti sul terminale",
+      "modeBastionHint": "Usa il canale del terminale corrente e segue il server dopo un salto manuale",
+      "ipAddress": "Indirizzo IP",
+      "osVersion": "Sistema operativo",
+      "kernelVersion": "Kernel",
+      "processes": "Processi",
+      "loggedInUsers": "Utenti connessi",
+      "onJumpHost": "Sull’host jump",
+      "onTargetHost": "Sull’host di destinazione",
+      "unknown": "Sconosciuto",
+      "bastionNoData": "Attualmente sull’host bastion; i dati di monitoraggio non sono disponibili. Entra nel server di destinazione e riprova."
+    },
+    "dialog": {
+      "isBastion": "Host bastion (monitoraggio tramite terminale corrente)"
+    },
+    "jumpForwardDisabled": "Il port forwarding è disabilitato sull’host jump (ProxyJump non disponibile). Passa alla modalità \"Questo host è un host jump/bastion\"."
   },
   "lanShare": {
     "panelTitle": "Condivisione file LAN",
@@ -2338,5 +2401,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} parole · ~{mins} min"
-  }
+  },
+  "pdf": {}
 }

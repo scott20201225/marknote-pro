@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night Hell",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses Hell"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "Ausschneiden",
@@ -1207,7 +1208,23 @@
     "kdbxeClickRequireVaultTitle": "Schlüsseltresor erforderlich",
     "kdbxeClickRequireVaultDesc": "Bitte erstellen oder öffnen und entsperren Sie zuerst einen Schlüsseltresor (.kdbx), um diese KDBXE-Datei zu importieren.",
     "kdbxeFileDeletedTitle": "Datei gelöscht",
-    "kdbxeFileDeletedDesc": "Diese KDBXE-Schlüsseldatei wurde gelöscht oder existiert nicht mehr und kann nicht importiert werden."
+    "kdbxeFileDeletedDesc": "Diese KDBXE-Schlüsseldatei wurde gelöscht oder existiert nicht mehr und kann nicht importiert werden.",
+    "isBastion": "Bastion-Host (Überwachung über aktuelles Terminal)",
+    "noKeyAttachment": "Kein privater Schlüssel angehängt",
+    "chooseSshKey": "Schlüsseldatei wählen",
+    "jumpHostSection": "Sprung-/Bastion-Host",
+    "sshLegacyKeyHint": "Altes Schlüssel-Feld wird beim Speichern in einen Anhang umgewandelt",
+    "bastionAutoHint": "Bei konfiguriertem Sprunghost wird der Bastion-Überwachungsmodus automatisch aktiviert",
+    "readyTimeout": "Verbindungs-Timeout (ms)",
+    "jumpTotpSecret": "Sprung-Host TOTP / 2FA-Geheimnis",
+    "targetConfigSection": "Zielhost-Konfiguration",
+    "isJumpHost": "Dieser Host ist ein Sprung-/Bastion-Host",
+    "useJumpHost": "Über Sprunghost verbinden (ProxyJump)",
+    "jumpConfigHint": "Deaktivieren löscht die Sprunghost-Einstellungen beim Speichern; Eingaben bleiben bis zum Speichern erhalten",
+    "bastionConfigSection": "Aktuelle Sprung-/Bastion-Host-Konfiguration",
+    "jumpConfigSection": "Sprunghost-Konfiguration (ProxyJump zum Ziel)",
+    "keyFromFile": "Schlüsseldatei-Anhang",
+    "keyFromPaste": "Schlüsseltext einfügen"
   },
   "dialog": {
     "cancel": "Abbrechen",
@@ -1935,7 +1952,53 @@
     "search": "Im Terminal suchen",
     "findPrev": "Vorheriger Treffer",
     "findNext": "Nächster Treffer",
-    "closeSearch": "Suche schließen"
+    "closeSearch": "Suche schließen",
+    "status": {},
+    "twoFactor": {},
+    "sftp": {},
+    "zmodem": {},
+    "stats": {
+      "button": "Monitor",
+      "tooltip": "Serverüberwachung ein-/ausblenden",
+      "collecting": "Serverstatistiken werden erfasst...",
+      "connecting": "Serverstatistiken starten nach dem Verbinden...",
+      "disconnected": "Getrennt; Serverstatistiken nicht verfügbar",
+      "unsupported": "Dieser Server unterstützt keine Statistik-Erfassung (nur Linux)",
+      "error": "Serverstatistiken konnten nicht erfasst werden",
+      "retry": "Erneut versuchen",
+      "panelTitle": "Serverüberwachung",
+      "close": "Schließen",
+      "cpuUsage": "CPU-Auslastung",
+      "memoryUsage": "Speicherauslastung",
+      "swapUsage": "Auslagerung",
+      "network": "Netzwerk",
+      "download": "Download",
+      "upload": "Upload",
+      "diskUsage": "Festplattenauslastung",
+      "hostname": "Hostname",
+      "uptimeLabel": "Laufzeit",
+      "cores": "{count} Kerne",
+      "loadShort": "Last {one} / {five} / {fifteen}",
+      "waiting": "Das Terminal befindet sich nicht an einer Shell-Eingabeaufforderung (beschäftigt oder Eingabe läuft). Zur Eingabeaufforderung zurückkehren und erneut versuchen.",
+      "modeLabel": "Überwachungsmodus",
+      "modeDefault": "Standardmodus",
+      "modeBastion": "Bastion-Modus",
+      "modeDefaultHint": "Nutzt einen unabhängigen SSH-Exec-Kanal; stabil und ohne Auswirkung auf das Terminal",
+      "modeBastionHint": "Nutzt den aktuellen Terminal-Kanal und folgt dem Server nach einem manuellen Sprung",
+      "ipAddress": "IP-Adresse",
+      "osVersion": "Betriebssystem",
+      "kernelVersion": "Kernel",
+      "processes": "Prozesse",
+      "loggedInUsers": "Angemeldete Benutzer",
+      "onJumpHost": "Auf Sprunghost",
+      "onTargetHost": "Auf Zielhost",
+      "unknown": "Unbekannt",
+      "bastionNoData": "Aktuell auf dem Bastion-Host; Überwachungsdaten sind nicht verfügbar. Zielserver betreten und erneut versuchen."
+    },
+    "dialog": {
+      "isBastion": "Bastion-Host (Überwachung über aktuelles Terminal)"
+    },
+    "jumpForwardDisabled": "Der Sprunghost hat Portweiterleitung deaktiviert (ProxyJump nicht verfügbar). Wechseln Sie in den Modus „Dieser Host ist ein Sprung-/Bastion-Host“."
   },
   "lanShare": {
     "panelTitle": "LAN-Dateifreigabe",
@@ -2339,5 +2402,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} Wörter · ca. {mins} Min."
-  }
+  },
+  "pdf": {}
 }

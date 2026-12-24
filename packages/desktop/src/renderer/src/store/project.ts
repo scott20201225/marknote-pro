@@ -1,6 +1,7 @@
-import { ref, watch } from 'vue'
+import { computed, defineComponent, h, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { ElMessageBox } from 'element-plus'
+import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
+import './sidebarTransferDialogs.css'
 import {
   addFile,
   unlinkFile,
@@ -11,7 +12,7 @@ import {
 } from './treeCtrl'
 import { usePreferencesStore } from './preferences'
 import bus from '../bus'
-import { create, paste, rename, type FileCreateType, type PasteOptions } from '../util/fileSystem'
+import { create, inspectPaste, pasteWithMerge, rename, type FileCreateType, type PasteType } from '../util/fileSystem'
 import { PATH_SEPARATOR } from '../config'
 import notice from '../services/notification'
 import { getFileStateFromData } from './help'
@@ -31,7 +32,7 @@ import {
   type NoteNodeKind
 } from '../util/noteWorkspace'
 import type { TreeFileNode, TreeNode } from '../components/sideBar/types'
-import type { FileChangeDetail } from '@shared/types/files'
+import type { FileChangeDetail, PasteConflictItem, PasteConflictResolution } from '@shared/types/files'
 import type { MindMapStructure } from '@shared/types/files'
 import { getDrawioConfiguration } from '../util/drawioConfiguration'
 import { getMindMapConfiguration } from '../util/mindmapConfiguration'
@@ -64,6 +65,187 @@ const ensureFolderArrays = (node: ProjectTree): void => {
 
 const normalizeProjectRoot = (pathname: string | null | undefined): string => {
   return pathname ? window.path.normalize(pathname) : ''
+}
+
+type PasteConflictChoice = PasteConflictResolution | 'cancel'
+
+const formatPasteError = (err: unknown): string => {
+  const raw = err instanceof Error ? err.message : String(err)
+  return raw.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/i, '').trim()
+}
+
+const joinProjectPath = (dir: string, name: string): string => {
+  if (typeof window.path?.join === 'function') {
+    return window.path.join(dir, name)
+  }
+  const sep = PATH_SEPARATOR || '/'
+  return dir.endsWith(sep) || dir.endsWith('/') || dir.endsWith('\\')
+    ? `${dir}${name}`
+    : `${dir}${sep}${name}`
+}
+
+const showSidebarToast = (
+  type: 'success' | 'info' | 'warning' | 'error',
+  message: string
+): void => {
+  ElMessage({
+    type,
+    message,
+    duration: 3000,
+    offset: 5,
+    customClass: 'mt-transfer-toast'
+  })
+}
+
+const promptPasteConflictResolution = async ({
+  conflicts,
+  mergedFolder,
+  allowOverwrite = true
+}: {
+  conflicts: PasteConflictItem[]
+  mergedFolder: boolean
+  allowOverwrite?: boolean
+}): Promise<PasteConflictChoice> => {
+  const previewLimit = 5
+  const previewItems = conflicts.slice(0, previewLimit)
+  const remainingCount = conflicts.length - previewItems.length
+  const conflictCount = Math.max(1, conflicts.length)
+
+  return new Promise<PasteConflictChoice>((resolve) => {
+    let settled = false
+    const settle = (choice: PasteConflictChoice) => {
+      if (settled) return
+      settled = true
+      resolve(choice)
+      ElMessageBox.close()
+    }
+
+    const introText = mergedFolder
+      ? t('sideBar.paste.conflictMergedIntro', { count: conflicts.length })
+      : allowOverwrite
+        ? t('sideBar.paste.conflictSingleIntro', { name: conflicts[0]?.relativePath || '' })
+        : t('sideBar.paste.conflictSameDirIntro', { name: conflicts[0]?.relativePath || '' })
+
+    const strategyOptions: Array<{
+      value: PasteConflictResolution
+      label: string
+      danger?: boolean
+    }> = [
+      { value: 'rename', label: t('sideBar.paste.actionRename') },
+      { value: 'skip', label: t('sideBar.paste.actionSkip') },
+      ...(allowOverwrite
+        ? [{ value: 'overwrite' as const, label: t('sideBar.paste.actionOverwrite'), danger: true }]
+        : [])
+    ]
+
+    const ConflictDialog = defineComponent({
+      name: 'SidebarConflictDialog',
+      setup() {
+        const selectedStrategy = ref<PasteConflictResolution>('rename')
+
+        const strategyTipText = computed(() => {
+          if (selectedStrategy.value === 'skip') {
+            return t('sideBar.paste.conflictTipSkip')
+          }
+          if (selectedStrategy.value === 'overwrite') {
+            return t('sideBar.paste.conflictTipOverwrite', { count: conflictCount })
+          }
+          return t('sideBar.paste.conflictTipRename')
+        })
+
+        return () =>
+          h('div', { class: 'mt-conflict-dialog' }, [
+            h('p', { class: 'mt-conflict-intro' }, introText),
+            conflicts.length > 0
+              ? h(
+                  'ul',
+                  { class: 'mt-conflict-list' },
+                  [
+                    ...previewItems.map((item) =>
+                      h('li', { key: item.relativePath }, item.relativePath)
+                    ),
+                    ...(remainingCount > 0
+                      ? [
+                          h(
+                            'li',
+                            { class: 'mt-conflict-more' },
+                            t('sideBar.paste.conflictMoreItems', { count: remainingCount })
+                          )
+                        ]
+                      : [])
+                  ]
+                )
+              : null,
+            h('div', { class: 'mt-conflict-strategy-row' }, [
+              h(
+                'span',
+                { class: 'mt-conflict-strategy-label' },
+                t('sideBar.paste.conflictStrategyLabel')
+              ),
+              h(
+                'div',
+                { role: 'radiogroup', class: 'mt-conflict-strategy-group' },
+                strategyOptions.map((opt) =>
+                  h(
+                    'button',
+                    {
+                      key: opt.value,
+                      type: 'button',
+                      role: 'radio',
+                      'aria-checked': selectedStrategy.value === opt.value,
+                      'data-strategy': opt.value,
+                      class: [
+                        'mt-conflict-strategy-btn',
+                        opt.danger ? 'is-danger' : '',
+                        selectedStrategy.value === opt.value ? 'is-active' : ''
+                      ]
+                        .filter(Boolean)
+                        .join(' '),
+                      onClick: () => {
+                        selectedStrategy.value = opt.value
+                      }
+                    },
+                    opt.label
+                  )
+                )
+              )
+            ]),
+            h(
+              'div',
+              { class: `mt-conflict-tip strategy-${selectedStrategy.value}` },
+              strategyTipText.value
+            ),
+            h('div', { class: 'mt-conflict-footer' }, [
+              h(
+                ElButton,
+                { size: 'small', text: true, onClick: () => settle('cancel') },
+                () => t('common.cancel')
+              ),
+              h(
+                ElButton,
+                {
+                  type: selectedStrategy.value === 'overwrite' ? 'danger' : 'primary',
+                  size: 'small',
+                  onClick: () => settle(selectedStrategy.value)
+                },
+                () => t('common.ok')
+              )
+            ])
+          ])
+      }
+    })
+
+    ElMessageBox({
+      title: t('sideBar.paste.conflictTitle'),
+      message: h(ConflictDialog),
+      customClass: 'mt-transfer-message-box',
+      showConfirmButton: false,
+      showCancelButton: false,
+      showClose: true,
+      closeOnClickModal: false,
+      callback: () => settle('cancel')
+    }).catch(() => settle('cancel'))
+  })
 }
 
 const createProjectRoot = (pathname: string): ProjectTree | null => {
@@ -151,6 +333,7 @@ interface ClipboardEntry {
   type: 'copy' | 'cut' | string
   src: string
   dest?: string
+  isDirectory?: boolean
 }
 
 interface PendingEvent {
@@ -1098,7 +1281,7 @@ export const useProjectStore = defineStore('project', () => {
       }
 
       const { pathname: src } = activeItem.value
-      clipboard.value = { type: String(type), src }
+      clipboard.value = { type: String(type), src, isDirectory: !!activeItem.value?.isDirectory }
     })
     bus.on('SIDEBAR::paste', () => {
       const rootPath = projectTree.value?.pathname ?? null
@@ -1110,30 +1293,113 @@ export const useProjectStore = defineStore('project', () => {
       const cb = clipboard.value
       const { pathname, isDirectory } = activeItem.value
       const dirname = isDirectory ? pathname : window.path.dirname(pathname)
-      if (cb && cb.src) {
-        cb.dest = dirname + PATH_SEPARATOR + window.path.basename(cb.src)
+      if (!cb?.src || !dirname) return
 
-        if (window.path.normalize(cb.src) === window.path.normalize(cb.dest)) {
-          notice.notify({
-            title: 'Paste Forbidden',
-            type: 'warning',
-            message: 'Source and destination must not be the same.'
-          })
-          return
-        }
+      const src = cb.src
+      const pasteType: PasteType = cb.type === 'cut' ? 'cut' : 'copy'
+      const itemName = window.path.basename(src) || src
+      const dest = joinProjectPath(dirname, itemName)
+      const isMoveAction = pasteType === 'cut'
 
-        paste(cb as PasteOptions)
-          .then(() => {
-            clipboard.value = null
-          })
-          .catch((err) => {
-            notice.notify({
-              title: 'Error while pasting',
-              type: 'error',
-              message: err instanceof Error ? err.message : String(err)
-            })
-          })
+      if (isMoveAction && isProjectPathMatch(src, dest)) {
+        showSidebarToast('warning', t('sideBar.paste.samePath'))
+        return
       }
+
+      if (isSameOrDescendantPath(dirname, src)) {
+        showSidebarToast('warning', t('sideBar.paste.intoDescendant'))
+        return
+      }
+
+      void (async () => {
+        try {
+          let resolution: PasteConflictResolution | undefined
+          const inspection = await inspectPaste({ src, dest })
+
+          if (inspection) {
+            if (!inspection.srcExists) {
+              showSidebarToast('error', t('sideBar.paste.sourceNotFound', { name: itemName }))
+              return
+            }
+
+            if (inspection.conflicts.length > 0) {
+              if (pasteType === 'copy' && inspection.samePath) {
+                resolution = 'rename'
+              } else {
+                const choice = await promptPasteConflictResolution({
+                  conflicts: inspection.conflicts,
+                  mergedFolder:
+                    inspection.srcIsDirectory &&
+                    inspection.destIsDirectory &&
+                    !inspection.samePath,
+                  allowOverwrite: !inspection.samePath
+                })
+                if (choice === 'cancel') return
+                resolution = choice
+              }
+            }
+          } else if (window.fileUtils?.pathExists) {
+            const srcExists = await window.fileUtils.pathExists(src)
+            if (!srcExists) {
+              showSidebarToast('error', t('sideBar.paste.sourceNotFound', { name: itemName }))
+              return
+            }
+
+            const destExists = await window.fileUtils.pathExists(dest)
+            if (destExists) {
+              const fallbackIsDir = Boolean(cb.isDirectory)
+              const choice = await promptPasteConflictResolution({
+                conflicts: [
+                  {
+                    relativePath: itemName,
+                    srcPath: src,
+                    destPath: dest,
+                    srcType: fallbackIsDir ? 'directory' : 'file',
+                    destType: fallbackIsDir ? 'directory' : 'file'
+                  }
+                ],
+                mergedFolder: false,
+                allowOverwrite: !isProjectPathMatch(src, dest)
+              })
+              if (choice === 'cancel') return
+              resolution = choice
+            }
+          }
+
+          const result = await pasteWithMerge({ type: pasteType, src, dest, resolution })
+          const transferredCount = result.movedItems.length + result.copiedItems.length
+          if (result.skippedCount > 0 && transferredCount === 0) {
+            clipboard.value = null
+            showSidebarToast('info', t('sideBar.paste.skippedAll', { name: itemName }))
+            return
+          }
+
+          if (isMoveAction) {
+            for (const item of result.movedItems) {
+              syncPathReferencesAfterMove(item.src, item.dest)
+            }
+          }
+
+          clipboard.value = null
+          if (projectTree.value?.pathname) {
+            window.electron.ipcRenderer.send('mt::reload-workspace', projectTree.value.pathname)
+          }
+
+          const successKey = result.merged
+            ? result.skippedCount > 0
+              ? 'sideBar.paste.mergeWithSkippedSuccess'
+              : 'sideBar.paste.mergeSuccess'
+            : isMoveAction
+              ? 'sideBar.paste.moveSuccess'
+              : 'sideBar.paste.copySuccess'
+          showSidebarToast(
+            'success',
+            t(successKey, { name: itemName, skipped: result.skippedCount })
+          )
+        } catch (err) {
+          showSidebarToast('error', formatPasteError(err))
+        }
+      })()
     })
     bus.on('SIDEBAR::move-to', () => {
       openMoveDialog()

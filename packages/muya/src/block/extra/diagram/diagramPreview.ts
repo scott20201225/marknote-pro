@@ -14,12 +14,17 @@ const MAX_CONCURRENT_DIAGRAM_RENDERS = 2;
 const MAX_DIAGRAM_CACHE_ENTRIES = 100;
 const MAX_DIAGRAM_CACHE_BYTES = 5 * 1024 * 1024;
 const MAX_DIAGRAM_HEIGHT_ENTRIES = 400;
+const MAX_DIAGRAM_HEIGHT_BYTES = 256 * 1024;
 const MAX_DIAGRAM_PREWARM_FAILED_ENTRIES = 200;
+const MAX_DIAGRAM_PREWARM_FAILED_BYTES = 128 * 1024;
+const MAX_DIAGRAM_META_KEY_RAW_CHARS = 512;
 const MIN_DIAGRAM_PLACEHOLDER_HEIGHT_PX = 140;
 const MAX_DIAGRAM_PLACEHOLDER_HEIGHT_PX = 360;
 const IDLE_PREWARM_SCAN_FORWARD = 60;
 const IDLE_PREWARM_SCAN_BACKWARD = 10;
 const IDLE_PREWARM_BURST_LIMIT = 6;
+const IDLE_PREWARM_RIC_TIMEOUT_MS = 2000;
+const IDLE_PREWARM_FALLBACK_DELAY_MS = 250;
 
 interface DiagramRenderCacheEntry {
     html: string;
@@ -94,53 +99,86 @@ function clearDiagramRenderCache(muya: Muya): void {
     diagramPrewarmFailedByMuya.delete(muya);
 }
 
+function compactDiagramMetaKey(key: string): string {
+    if (key.length <= MAX_DIAGRAM_META_KEY_RAW_CHARS)
+        return key;
+    // Hash oversized source keys so height / failure metadata caches stay tiny
+    // even when large diagrams are edited or evicted.
+    let h1 = 0x811c9dc5;
+    let h2 = 0x9e3779b9;
+    for (let i = 0; i < key.length; i++) {
+        const ch = key.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 0x01000193) >>> 0;
+        h2 = Math.imul(h2 ^ (ch + i), 0x85ebca6b) >>> 0;
+    }
+    return `meta:${key.length}:${h1.toString(36)}:${h2.toString(36)}`;
+}
+
+function pruneKeyedCollectionByLimits<T>(
+    collection: Map<string, T> | Set<string>,
+    maxEntries: number,
+    maxBytes: number,
+): void {
+    while (collection.size > maxEntries) {
+        const oldestKey = collection.keys().next().value;
+        if (oldestKey == null)
+            break;
+        collection.delete(oldestKey);
+    }
+    let totalBytes = 0;
+    for (const k of collection.keys())
+        totalBytes += k.length * 2;
+    while (totalBytes > maxBytes && collection.size > 1) {
+        const oldestKey = collection.keys().next().value;
+        if (oldestKey == null)
+            break;
+        totalBytes -= oldestKey.length * 2;
+        collection.delete(oldestKey);
+    }
+}
+
 function isDiagramPrewarmFailed(muya: Muya, key: string): boolean {
-    return diagramPrewarmFailedByMuya.get(muya)?.has(key) ?? false;
+    const metaKey = compactDiagramMetaKey(key);
+    return diagramPrewarmFailedByMuya.get(muya)?.has(metaKey) ?? false;
 }
 
 function markDiagramPrewarmFailed(muya: Muya, key: string): void {
+    const metaKey = compactDiagramMetaKey(key);
     let failed = diagramPrewarmFailedByMuya.get(muya);
     if (!failed) {
         failed = new Set();
         diagramPrewarmFailedByMuya.set(muya, failed);
     }
-    failed.add(key);
-    while (failed.size > MAX_DIAGRAM_PREWARM_FAILED_ENTRIES) {
-        const oldestKey = failed.values().next().value;
-        if (oldestKey == null)
-            break;
-        failed.delete(oldestKey);
-    }
+    failed.delete(metaKey);
+    failed.add(metaKey);
+    pruneKeyedCollectionByLimits(failed, MAX_DIAGRAM_PREWARM_FAILED_ENTRIES, MAX_DIAGRAM_PREWARM_FAILED_BYTES);
 }
 
 function getCachedDiagramHeight(muya: Muya, key: string): number | null {
+    const metaKey = compactDiagramMetaKey(key);
     const cache = diagramHeightCacheByMuya.get(muya);
     if (!cache)
         return null;
-    const height = cache.get(key);
+    const height = cache.get(metaKey);
     if (height == null || height <= 0)
         return null;
-    cache.delete(key);
-    cache.set(key, height);
+    cache.delete(metaKey);
+    cache.set(metaKey, height);
     return height;
 }
 
 function setCachedDiagramHeight(muya: Muya, key: string, height: number): void {
     if (!Number.isFinite(height) || height <= 0)
         return;
+    const metaKey = compactDiagramMetaKey(key);
     let cache = diagramHeightCacheByMuya.get(muya);
     if (!cache) {
         cache = new Map();
         diagramHeightCacheByMuya.set(muya, cache);
     }
-    cache.delete(key);
-    cache.set(key, Math.round(height));
-    while (cache.size > MAX_DIAGRAM_HEIGHT_ENTRIES) {
-        const oldestKey = cache.keys().next().value;
-        if (oldestKey == null)
-            break;
-        cache.delete(oldestKey);
-    }
+    cache.delete(metaKey);
+    cache.set(metaKey, Math.round(height));
+    pruneKeyedCollectionByLimits(cache, MAX_DIAGRAM_HEIGHT_ENTRIES, MAX_DIAGRAM_HEIGHT_BYTES);
 }
 
 function estimateDiagramPlaceholderHeight(code: string): number {
@@ -270,12 +308,12 @@ function getViewportDistancePx(rect: DOMRect, viewHeight: number): number {
     return 0;
 }
 
-function isDiagramRenderBusy(muya: Muya, state: DiagramRenderQueueState): boolean {
+function isDiagramRenderBusy(muya: Muya, state: DiagramRenderQueueState, includeIdle = true): boolean {
     if (muya.isDestroyed)
         return true;
     if (muya.editor?.scrollPage?.isActivelyScrolling?.())
         return true;
-    return state.activeCount > 0 || state.queue.length > 0;
+    return state.activeCount > 0 || state.queue.length > 0 || (includeIdle && state.idlePrewarmRunning);
 }
 
 function cancelIdleDiagramPrewarm(state: DiagramRenderQueueState): void {
@@ -336,6 +374,10 @@ async function runIdleDiagramPrewarmStep(muya: Muya, state: DiagramRenderQueueSt
 
     state.idlePrewarmRunning = true;
     state.idlePrewarmBurstCount++;
+    // Reserve one active concurrency slot so foreground renders triggered
+    // during an idle step stay within MAX_CONCURRENT_DIAGRAM_RENDERS and
+    // drain any queued visible items as soon as the idle step settles.
+    state.activeCount++;
 
     const host = document.createElement('div');
     host.className = 'mu-diagram-preview';
@@ -345,6 +387,11 @@ async function runIdleDiagramPrewarmStep(muya: Muya, state: DiagramRenderQueueSt
     document.body.appendChild(host);
 
     const { mermaidTheme, vegaTheme, plantumlServer, sequenceTheme } = muya.options;
+    const isIdleInterrupted = () =>
+        Boolean(muya.isDestroyed)
+        || Boolean(muya.editor?.scrollPage?.isActivelyScrolling?.())
+        || state.activeCount > 1
+        || state.queue.length > 0;
     try {
         await renderDiagram({
             target: host,
@@ -354,9 +401,9 @@ async function runIdleDiagramPrewarmStep(muya: Muya, state: DiagramRenderQueueSt
             vegaTheme,
             plantumlServer,
             sequenceTheme,
-            isStale: () => isDiagramRenderBusy(muya, state),
+            isStale: isIdleInterrupted,
         });
-        if (!isDiagramRenderBusy(muya, state)) {
+        if (!isIdleInterrupted()) {
             if (host.querySelector('svg')) {
                 const renderedHtml = host.innerHTML;
                 const renderedHeight = Math.max(host.offsetHeight || 0, host.scrollHeight || 0);
@@ -382,10 +429,7 @@ async function runIdleDiagramPrewarmStep(muya: Muya, state: DiagramRenderQueueSt
     finally {
         host.remove();
         state.idlePrewarmRunning = false;
-    }
-
-    if (!isDiagramRenderBusy(muya, state) && state.idlePrewarmBurstCount < IDLE_PREWARM_BURST_LIMIT) {
-        scheduleIdleDiagramPrewarm(muya, state, false);
+        drainDiagramQueue(muya, state, false);
     }
 }
 
@@ -405,14 +449,14 @@ function scheduleIdleDiagramPrewarm(muya: Muya, state: DiagramRenderQueueState, 
             state.idlePrewarmHandle = null;
             state.idlePrewarmIsRic = false;
             void runIdleDiagramPrewarmStep(muya, state);
-        }, { timeout: 600 });
+        }, { timeout: IDLE_PREWARM_RIC_TIMEOUT_MS });
     }
     else {
         state.idlePrewarmIsRic = false;
         state.idlePrewarmHandle = setTimeout(() => {
             state.idlePrewarmHandle = null;
             void runIdleDiagramPrewarmStep(muya, state);
-        }, 150) as unknown as number;
+        }, IDLE_PREWARM_FALLBACK_DELAY_MS) as unknown as number;
     }
 }
 
@@ -550,6 +594,21 @@ function pickNextDiagramEntry(muya: Muya, state: DiagramRenderQueueState): Diagr
     return chosen ?? null;
 }
 
+function drainDiagramQueue(
+    muya: Muya,
+    state: DiagramRenderQueueState,
+    resetBurstOnIdle = true,
+): void {
+    state.activeCount = Math.max(0, state.activeCount - 1);
+    const next = pickNextDiagramEntry(muya, state);
+    if (next) {
+        startDiagramRender(muya, state, next);
+    }
+    else if (!isDiagramRenderBusy(muya, state)) {
+        scheduleIdleDiagramPrewarm(muya, state, resetBurstOnIdle);
+    }
+}
+
 function startDiagramRender(
     muya: Muya,
     state: DiagramRenderQueueState,
@@ -560,14 +619,7 @@ function startDiagramRender(
     Promise.resolve()
         .then(entry.task)
         .finally(() => {
-            state.activeCount = Math.max(0, state.activeCount - 1);
-            const next = pickNextDiagramEntry(muya, state);
-            if (next) {
-                startDiagramRender(muya, state, next);
-            }
-            else if (state.activeCount === 0 && state.queue.length === 0) {
-                scheduleIdleDiagramPrewarm(muya, state);
-            }
+            drainDiagramQueue(muya, state, true);
         });
 }
 

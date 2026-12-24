@@ -313,6 +313,8 @@ export const MUYA_DEFAULT_OPTIONS = {
     fontSize: 16,
     lineHeight: 1.6,
     focusMode: false,
+    viewportWindowHalfScreens: 10,
+    viewportWindowShiftScreens: 5,
     markdown: '',
     // Whether to trim the beginning and ending empty line in code block when open markdown.
     trimUnnecessaryCodeBlockEmptyLines: false,

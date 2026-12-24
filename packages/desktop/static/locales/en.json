@@ -208,7 +208,8 @@
       "tokyoNightLight": "Tokyo Night Light",
       "tokyoNightStorm": "Tokyo Night Storm",
       "ulyssesLight": "Ulysses Light"
-    }
+    },
+    "marktextpro": {}
   },
   "contextMenu": {
     "cut": "Cut",
@@ -367,7 +368,47 @@
       "mergeWorkspace": "Merge Workspace Into Current",
       "markShare": "MarkShare (Direct Share)"
     },
-    "lanShare": "LAN Share"
+    "lanShare": "LAN Share",
+    "paste": {
+      "forbiddenTitle": "Paste Forbidden",
+      "conflictTitle": "File Conflict",
+      "errorTitle": "Error while pasting",
+      "successTitle": "Paste Successful",
+      "skipTitle": "Paste Skipped",
+      "samePath": "Source and destination must not be the same.",
+      "intoDescendant": "Cannot paste a folder into itself or a subfolder.",
+      "sourceNotFound": "The source file or folder \"{name}\" no longer exists.",
+      "conflictMergedIntro": "Merging folders found {count} conflicting item(s) with the same name in the same directory:",
+      "conflictSingleIntro": "An item named \"{name}\" already exists in the target directory:",
+      "conflictSameDirIntro": "An item named \"{name}\" already exists in this directory:",
+      "conflictMoreItems": "... and {count} more conflict(s)",
+      "conflictStrategyLabel": "Conflict Action",
+      "actionRename": "Rename",
+      "actionOverwrite": "Overwrite",
+      "actionSkip": "Skip",
+      "conflictTipRename": "Conflicting items will be renamed automatically (e.g. \"name (1)\"), keeping existing files untouched.",
+      "conflictTipSkip": "All conflicting items will be skipped, leaving existing files untouched.",
+      "conflictTipOverwrite": "Warning: confirming will permanently overwrite {count} existing item(s) in the target directory.",
+      "copySuccess": "Copied and pasted \"{name}\".",
+      "moveSuccess": "Moved \"{name}\" to the target folder.",
+      "mergeSuccess": "Merged \"{name}\" into the target folder.",
+      "mergeWithSkippedSuccess": "Merged \"{name}\" ({skipped} conflicting item(s) skipped).",
+      "skippedAll": "Skipped conflicting item \"{name}\". Existing files were left unchanged."
+    },
+    "moveTo": {
+      "title": "Move To",
+      "titleWithName": "Move \"{name}\" To",
+      "rootTag": "Workspace Root",
+      "currentTag": "Current",
+      "searchPlaceholder": "Filter folder name or path...",
+      "emptySearch": "No matching folders",
+      "noAvailableFolders": "No other target folders are available in this project.",
+      "confirm": "Move Here",
+      "cannotMoveRoot": "Cannot move the workspace root directory.",
+      "successTitle": "Move Successful",
+      "errorTitle": "Error while moving",
+      "skipTitle": "Move Skipped"
+    }
   },
   "lanShare": {
     "panelTitle": "LAN File Sharing",
@@ -1444,7 +1485,23 @@
     "kdbxeClickRequireVaultTitle": "Key Vault Required",
     "kdbxeClickRequireVaultDesc": "Please create or open and unlock a key vault (.kdbx) first in order to import this KDBXE key file.",
     "kdbxeFileDeletedTitle": "File Deleted",
-    "kdbxeFileDeletedDesc": "This KDBXE key package has been deleted or no longer exists and cannot be imported."
+    "kdbxeFileDeletedDesc": "This KDBXE key package has been deleted or no longer exists and cannot be imported.",
+    "isBastion": "Bastion host (monitor via current terminal)",
+    "noKeyAttachment": "No private key attachment",
+    "chooseSshKey": "Choose key file",
+    "jumpHostSection": "Jump Host / Bastion",
+    "sshLegacyKeyHint": "Legacy key field will be converted to an attachment on save",
+    "bastionAutoHint": "Jump host configured: bastion monitoring mode is enabled automatically",
+    "readyTimeout": "Connection timeout (ms)",
+    "jumpTotpSecret": "Jump host TOTP / 2FA secret",
+    "targetConfigSection": "Target host configuration",
+    "isJumpHost": "This host is a jump/bastion host",
+    "useJumpHost": "Connect through a jump host (ProxyJump)",
+    "jumpConfigHint": "Unchecking clears jump host settings on save; values stay while editing in case of a misclick",
+    "bastionConfigSection": "Current jump/bastion host configuration",
+    "jumpConfigSection": "Jump host configuration (ProxyJump to target)",
+    "keyFromFile": "Key file attachment",
+    "keyFromPaste": "Paste key text"
   },
   "dialog": {
     "cancel": "Cancel",
@@ -1705,7 +1762,43 @@
       "memory": "Memory: {used} / {total} ({percent}%)",
       "load": "Load Avg: {load}",
       "netSpeed": "Network: ↑ {tx} / ↓ {rx}",
-      "uptime": "Uptime: {uptime}"
+      "uptime": "Uptime: {uptime}",
+      "button": "Stats",
+      "tooltip": "Show or hide server monitor",
+      "collecting": "Collecting server stats...",
+      "connecting": "Server stats will start after connecting...",
+      "disconnected": "Disconnected; server stats unavailable",
+      "unsupported": "This server does not support stats collection (Linux only)",
+      "error": "Failed to collect server stats",
+      "retry": "Retry",
+      "panelTitle": "Server Monitor",
+      "close": "Close",
+      "cpuUsage": "CPU Usage",
+      "memoryUsage": "Memory Usage",
+      "swapUsage": "Swap",
+      "network": "Network",
+      "download": "Download",
+      "upload": "Upload",
+      "diskUsage": "Disk Usage",
+      "hostname": "Hostname",
+      "uptimeLabel": "Uptime",
+      "cores": "{count} cores",
+      "loadShort": "Load {one} / {five} / {fifteen}",
+      "waiting": "Terminal is not at a shell prompt (busy or typing). Return to the prompt and retry.",
+      "modeLabel": "Monitor Mode",
+      "modeDefault": "Default",
+      "modeBastion": "Bastion",
+      "modeDefaultHint": "Uses an independent SSH exec channel; stable and does not touch the terminal",
+      "modeBastionHint": "Uses the current terminal channel and follows the server after a manual jump",
+      "ipAddress": "IP Address",
+      "osVersion": "OS Version",
+      "kernelVersion": "Kernel",
+      "processes": "Processes",
+      "loggedInUsers": "Logged-in Users",
+      "onJumpHost": "On jump host",
+      "onTargetHost": "On target host",
+      "unknown": "Unknown",
+      "bastionNoData": "Currently on the bastion host; monitoring data is unavailable. Enter the target server and try again."
     },
     "dialog": {
       "editTitle": "Edit Connection",
@@ -1761,8 +1854,10 @@
       "enterHostFirst": "Please enter host address first",
       "testSuccess": "Connected successfully, latency: {ms} ms",
       "testFailed": "Connection test failed: {error}",
-      "saveSuccess": "Connection config saved"
-    }
+      "saveSuccess": "Connection config saved",
+      "isBastion": "Bastion host (monitor via current terminal)"
+    },
+    "jumpForwardDisabled": "The jump host has port forwarding disabled (ProxyJump is unavailable). Switch to \"This host is a jump/bastion host\" mode instead."
   },
   "workspaceMigration": {
     "switchGitTitle": "Switch Workspace",
@@ -1968,5 +2063,6 @@
   },
   "statusBar": {
     "wordsReadTime": "{words} words · ~{mins} min"
-  }
+  },
+  "pdf": {}
 }

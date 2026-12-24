@@ -43,7 +43,11 @@ export class Ui {
 
         if (
             event.shiftKey
-            && (event.key === EVENT_KEYS.ArrowUp || event.key === EVENT_KEYS.ArrowDown)
+            && (
+                event.key === EVENT_KEYS.Enter
+                || event.key === EVENT_KEYS.ArrowUp
+                || event.key === EVENT_KEYS.ArrowDown
+            )
         ) {
             return false;
         }
