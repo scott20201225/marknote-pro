@@ -333,6 +333,7 @@
       "collapseWorkspace": "Arbeitsbereich einklappen",
       "screenCapture": "Bildschirmaufnahme",
       "clipboardHistory": "Zwischenablage-Verlauf",
+      "fastNote": "Schnellnotiz",
       "lanShare": "LAN-Freigabe",
       "switchGitWorkspace": "Arbeitsbereich wechseln",
       "mergeWorkspace": "Arbeitsbereich hierher zusammenführen",
@@ -857,6 +858,7 @@
     "file": {
       "newWindow": "Neues Fenster",
       "newTab": "Neuer Tab",
+      "fastNote": "Schnellnotiz",
       "openFile": "Datei öffnen",
       "openFolder": "Ordner öffnen",
       "save": "Speichern",

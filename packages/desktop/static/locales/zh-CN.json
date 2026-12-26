@@ -363,6 +363,7 @@
       "collapseWorkspace": "折叠工作区",
       "screenCapture": "屏幕截图",
       "clipboardHistory": "剪贴板历史",
+      "fastNote": "快速笔记",
       "lanShare": "局域网分享",
       "switchGitWorkspace": "切换工作区",
       "mergeWorkspace": "合并其他工作区至此工作区",
@@ -1128,6 +1129,7 @@
     "file": {
       "newWindow": "新建窗口",
       "newTab": "新建标签页",
+      "fastNote": "快速笔记",
       "openFile": "打开文件",
       "openFolder": "打开文件夹",
       "save": "保存",

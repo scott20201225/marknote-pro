@@ -83,6 +83,12 @@ const commands: CommandDescriptor[] = [
     }
   },
   {
+    id: 'file.fast-note',
+    execute: async () => {
+      window.electron.ipcRenderer.send('mt::trigger-fast-note')
+    }
+  },
+  {
     id: 'file.new-window',
     execute: async () => {
       window.electron.ipcRenderer.send('mt::cmd-new-editor-window')

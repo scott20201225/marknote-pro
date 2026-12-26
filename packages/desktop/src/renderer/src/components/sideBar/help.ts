@@ -57,6 +57,31 @@ export const sideBarIcons: SideBarIconEntry[] = [
     icon: DocumentCopyIcon
   },
   {
+    id: 'fastNote',
+    name: () => {
+      const isMac = navigator.userAgent.includes('Mac') || navigator.platform.includes('Mac')
+      const shortcut = isMac ? 'Control+Shift+2' : 'Ctrl+Shift+2'
+      return `${t('sideBar.icons.fastNote')} (${shortcut})`
+    },
+    icon: {
+      render: () =>
+        h(
+          'svg',
+          {
+            viewBox: '0 0 24 24',
+            fill: 'none',
+            stroke: 'currentColor',
+            'stroke-width': '1.8',
+            'stroke-linecap': 'round',
+            'stroke-linejoin': 'round'
+          },
+          [
+            h('path', { d: 'M13 2L4 14h7l-1 8 9-12h-7l1-8z' })
+          ]
+        )
+    }
+  },
+  {
     id: 'lanShare',
     name: () => t('sideBar.icons.lanShare'),
     icon: ShareIcon

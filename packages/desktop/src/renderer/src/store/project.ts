@@ -1030,6 +1030,58 @@ export const useProjectStore = defineStore('project', () => {
       }
       _processTreeEvent(type, change)
     })
+    window.electron.ipcRenderer.on('mt::fast-note-created', (_e, payload) => {
+      const { filePath, targetDir, workspaceRoot, birthTime, mtimeMs } =
+        (payload as {
+          filePath?: string
+          targetDir?: string
+          workspaceRoot?: string
+          birthTime?: number
+          mtimeMs?: number
+        }) ?? {}
+      if (!projectTree.value || !filePath || !targetDir || !workspaceRoot) return
+      const rootPath = projectTree.value.pathname
+      if (!isProjectPathMatch(rootPath, workspaceRoot)) return
+      if (!isValidNoteDirectoryPath(targetDir, rootPath) || !isValidNoteFilePath(filePath, rootPath)) return
+
+      const sortBy = String(preferencesStore.fileSortBy)
+      const sortOrder = String(preferencesStore.fileSortOrder)
+      addDirectory(
+        projectTree.value,
+        { pathname: targetDir, birthTime, mtimeMs },
+        sortBy,
+        sortOrder
+      )
+      const filename = window.path.basename(filePath)
+      addFile(
+        projectTree.value,
+        {
+          pathname: filePath,
+          name: filename,
+          birthTime,
+          mtimeMs,
+          size: 0,
+          isDirectory: false,
+          isFile: true,
+          isMarkdown: true
+        },
+        sortBy,
+        sortOrder
+      )
+
+      let cursor = targetDir
+      while (cursor && !isProjectPathMatch(cursor, rootPath)) {
+        const folder = findFolderNodeByPath(projectTree.value, cursor)
+        if (folder) {
+          folder.isCollapsed = false
+        }
+        const parent = window.path.dirname(cursor)
+        if (!parent || isProjectPathMatch(parent, cursor)) break
+        cursor = parent
+      }
+
+      selectedNotePath.value = targetDir
+    })
   }
 
   function _processTreeEvent(type: string, change: TreeChange): void {

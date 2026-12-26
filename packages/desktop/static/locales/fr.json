@@ -333,6 +333,7 @@
       "collapseWorkspace": "Réduire l'espace de travail",
       "screenCapture": "Capture d'écran",
       "clipboardHistory": "Historique du presse-papiers",
+      "fastNote": "Note rapide",
       "lanShare": "Partage LAN",
       "switchGitWorkspace": "Changer d'espace de travail",
       "mergeWorkspace": "Fusionner un autre espace ici",
@@ -857,6 +858,7 @@
     "file": {
       "newWindow": "Nouvelle fenêtre",
       "newTab": "Nouvel onglet",
+      "fastNote": "Note rapide",
       "openFile": "Ouvrir un fichier",
       "openFolder": "Ouvrir un dossier",
       "save": "Enregistrer",

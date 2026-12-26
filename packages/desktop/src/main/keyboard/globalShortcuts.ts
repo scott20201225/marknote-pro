@@ -159,13 +159,16 @@ const screenshotShortcuts = [
 ]
 
 // 2. Clipboard History / Pin Shortcuts: 2 & 3 (Ctrl+Shift+2 / Cmd+Shift+2 / F2 / Ctrl+Shift+3 / Cmd+Shift+3 / F3)
+const fastNoteShortcuts = isOsx
+  ? [
+      'Control+Shift+2',
+      'Command+Shift+2',
+      'Control+Shift+F2',
+      'Command+Shift+F2'
+    ]
+  : ['Control+Shift+2', 'Control+Shift+F2']
+
 const clipboardShortcuts = [
-  'Control+Shift+2',
-  'Command+Shift+2',
-  'Control+Shift+F2',
-  'Command+Shift+F2',
-  'CommandOrControl+Shift+2',
-  'CommandOrControl+Shift+F2',
   'Control+Shift+3',
   'Command+Shift+3',
   'Control+Shift+F3',
@@ -174,7 +177,14 @@ const clipboardShortcuts = [
   'CommandOrControl+Shift+F3'
 ]
 
-export const registerGlobalShortcuts = (): void => {
+export interface GlobalShortcutsOptions {
+  onFastNote?: () => void
+}
+
+let fastNoteHandler: (() => void) | null = null
+
+export const registerGlobalShortcuts = (options: GlobalShortcutsOptions = {}): void => {
+  fastNoteHandler = options.onFastNote ?? null
   writePidFile()
 
   if (isOsx) {
@@ -213,15 +223,29 @@ export const registerGlobalShortcuts = (): void => {
       }
     }
 
-    // 2. Clipboard History / Pin shortcuts: 2 & 3 (Ctrl+Shift+2 / Cmd+Shift+2 / F2 / Ctrl+Shift+3)
+    // 2. Fast Note shortcuts: 2 ONLY (Ctrl+Shift+2 / Cmd+Shift+2 / F2)
+    for (const shortcut of fastNoteShortcuts) {
+      try {
+        if (!globalShortcut.isRegistered(shortcut)) {
+          globalShortcut.register(shortcut, () => {
+            log.info(`[GlobalShortcut] 🔥 MarkNotePro triggered fast note via: ${shortcut} (isOsx=${isOsx})`)
+            fastNoteHandler?.()
+          })
+        }
+      } catch (e) {
+        log.warn(`[GlobalShortcut] Error registering ${shortcut}:`, e)
+      }
+    }
+
+    // 3. Clipboard History shortcuts: 3 ONLY (Ctrl+Shift+3 / Cmd+Shift+3 / F3)
     // On macOS: use native Cocoa mode; On non-macOS: use Electron mode
-    // Conflict avoidance rule: If MarkShotHis is running, MarkNotePro yields shortcut 2.
+    // Conflict avoidance rule: If MarkShotHis is running, MarkNotePro yields shortcut 3.
     for (const shortcut of clipboardShortcuts) {
       try {
         if (!globalShortcut.isRegistered(shortcut)) {
           globalShortcut.register(shortcut, () => {
             if (isMarkShotHisRunning()) {
-              log.info(`[GlobalShortcut] MarkShotHis is currently active. MarkNotePro yields shortcut 2 (${shortcut}).`)
+              log.info(`[GlobalShortcut] MarkShotHis is currently active. MarkNotePro yields shortcut 3 (${shortcut}).`)
               return
             }
             log.info(`[GlobalShortcut] 🔥 MarkNotePro triggered clipboard modal via: ${shortcut} (isOsx=${isOsx})`)
@@ -249,6 +273,7 @@ export const registerGlobalShortcuts = (): void => {
     tryRegister()
     const allRegistered =
       screenshotShortcuts.every((s) => globalShortcut.isRegistered(s)) &&
+      fastNoteShortcuts.every((s) => globalShortcut.isRegistered(s)) &&
       clipboardShortcuts.every((s) => globalShortcut.isRegistered(s))
     if (allRegistered || registrationAttempts >= 5) {
       clearInterval(retryTimer)

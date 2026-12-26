@@ -14,6 +14,7 @@ import { isLinux, isOsx, isWindows } from '../config'
 import { getCaptureWindowManager } from '../windows/captureWindow'
 import parseArgs from '../cli/parser'
 import { normalizeAndResolvePath } from '../filesystem'
+import { createFastNoteFile } from '../filesystem/fastNote'
 import { normalizeIpcPath } from '../ipc/fs'
 import { normalizeMarkdownPath } from '../filesystem/markdown'
 import { registerKeyboardListeners } from '../keyboard'
@@ -23,7 +24,7 @@ import { dockMenu } from '../menu/templates'
 import registerSpellcheckerListeners from '../spellchecker'
 import { watchers } from '../utils/imagePathAutoComplement'
 import { onInternalChannel } from '../utils/internalIpc'
-import { WindowType } from '../windows/base'
+import { WindowLifecycle, WindowType } from '../windows/base'
 import EditorWindow from '../windows/editor'
 import SettingWindow from '../windows/setting'
 import { isDrawioFile, openDrawioFile } from '../drawio'
@@ -460,7 +461,11 @@ class App {
     }
 
     try {
-      registerGlobalShortcuts()
+      registerGlobalShortcuts({
+        onFastNote: () => {
+          void this._triggerFastNote()
+        }
+      })
     } catch (err) {
       log.error('[App] Failed to register global shortcuts:', err)
     }
@@ -529,6 +534,58 @@ class App {
       this._accessor.menu.setActiveWindow(editor.id!)
     }
     return editor
+  }
+
+  /**
+   * Create a date-sequenced FastNote markdown file and open it in the editor window.
+   */
+  private async _triggerFastNote(targetEditor?: EditorWindow | null): Promise<void> {
+    const existingEditor =
+      targetEditor ??
+      (this._windowManager.getActiveEditor() as EditorWindow | undefined) ??
+      (this._windowManager.getWindowsByType(WindowType.EDITOR)[0]?.win as
+        | EditorWindow
+        | undefined)
+
+    const defaultRoot = existingEditor ? null : this._getDefaultRootDirectory()
+    const editor = existingEditor ?? this._createEditorWindow(defaultRoot)
+    const workspaceRoot = existingEditor ? existingEditor.openedRootDirectory : defaultRoot
+
+    try {
+      const created = await createFastNoteFile({
+        workspaceRoot,
+        fallbackDocumentsDir: app.getPath('documents')
+      })
+
+      editor.bringToFront()
+      editor.openTab(created.filePath, {}, true)
+
+      const notifyCreated = (): void => {
+        if (editor.browserWindow && !editor.browserWindow.isDestroyed()) {
+          editor.browserWindow.webContents.send('mt::fast-note-created', {
+            filePath: created.filePath,
+            targetDir: created.targetDir,
+            workspaceRoot: created.usedWorkspace && workspaceRoot ? workspaceRoot : '',
+            birthTime: created.birthTime,
+            mtimeMs: created.mtimeMs
+          })
+        }
+      }
+      if (editor.lifecycle === WindowLifecycle.READY) {
+        notifyCreated()
+      } else {
+        editor.once('window-ready', notifyCreated)
+      }
+    } catch (err) {
+      log.error('[FastNote] Failed to create fast note:', err)
+      if (editor.browserWindow && !editor.browserWindow.isDestroyed()) {
+        editor.browserWindow.webContents.send('mt::show-notification', {
+          title: t('sideBar.icons.fastNote'),
+          type: 'error',
+          message: err instanceof Error ? err.message : String(err)
+        })
+      }
+    }
   }
 
   /**
@@ -965,6 +1022,12 @@ class App {
     ipcMain.on('mt::make-screenshot', (e) => {
       const win = BrowserWindow.fromWebContents(e.sender)
       ipcMain.emit('screen-capture', win)
+    })
+
+    ipcMain.on('mt::trigger-fast-note', (e) => {
+      const win = BrowserWindow.fromWebContents(e.sender)
+      const editor = win ? (this._windowManager.get(win.id) as EditorWindow | undefined) : undefined
+      void this._triggerFastNote(editor?.type === WindowType.EDITOR ? editor : undefined)
     })
 
     ipcMain.on('mt::request-keybindings', (e) => {

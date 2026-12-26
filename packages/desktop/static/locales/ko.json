@@ -333,6 +333,7 @@
       "collapseWorkspace": "작업 영역 축소",
       "screenCapture": "화면 캡처",
       "clipboardHistory": "클립보드 기록",
+      "fastNote": "빠른 메모",
       "lanShare": "LAN 공유",
       "switchGitWorkspace": "작업 공간 전환",
       "mergeWorkspace": "다른 작업 영역 병합",
@@ -857,6 +858,7 @@
     "file": {
       "newWindow": "새 창",
       "newTab": "새 탭",
+      "fastNote": "빠른 메모",
       "openFile": "파일 열기",
       "openFolder": "폴더 열기",
       "save": "저장",

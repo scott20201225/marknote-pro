@@ -574,6 +574,7 @@ export interface IpcSendChannels {
   'mt::mindmap::state': [payload: { modified?: boolean; data?: unknown }]
   'mt::drawio::set-bounds': [bounds: DrawioBounds]
   'mt::trigger-screen-capture': []
+  'mt::trigger-fast-note': []
   'mt::trigger-clipboard-history': []
   'mt::clipboard-hide-modal': []
   'mt::capture-close': []
@@ -776,6 +777,15 @@ export interface IpcMainEventChannels {
   'mt::editor-rename-file': []
   'mt::execute-command-by-id': [commandId: string]
   'mt::export-success': [payload: { type: string; filePath: string }]
+  'mt::fast-note-created': [
+    payload: {
+      filePath: string
+      targetDir: string
+      workspaceRoot: string
+      birthTime: number
+      mtimeMs: number
+    }
+  ]
   'mt::file-saved': [tabId: string]
   'mt::force-close-tabs-by-id': [tabIds: string[]]
   'mt::github-desktop::switch-to-note': []
