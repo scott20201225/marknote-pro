@@ -1924,6 +1924,11 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 - (BOOL)canBecomeKeyWindow { return YES; }
 - (BOOL)canBecomeMainWindow { return NO; }
 
+- (NSRect)constrainFrameRect:(NSRect)frameRect toScreen:(NSScreen *)screen {
+    // Allow pin windows to exceed screen work area and span across displays
+    return frameRect;
+}
+
 - (void)setFrame:(NSRect)frameRect display:(BOOL)flag {
     [super setFrame:frameRect display:flag];
     if (self.pinView) {
@@ -2660,11 +2665,76 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     [self addSubview:_toolbarView];
 }
 
+- (void)computeMinW:(CGFloat *)outMinW
+               minH:(CGFloat *)outMinH
+               maxW:(CGFloat *)outMaxW
+               maxH:(CGFloat *)outMaxH
+          forAspect:(CGFloat)aspect
+         minWFloor:(CGFloat)minWFloor
+         minHFloor:(CGFloat)minHFloor {
+    CGFloat safeAspect = (aspect > 0.0001) ? aspect : 1.0;
+    CGFloat minW = MAX(minWFloor, minHFloor * safeAspect);
+    CGFloat minH = minW / safeAspect;
+    if (minH < minHFloor) {
+        minH = minHFloor;
+        minW = minH * safeAspect;
+    }
+
+    CGFloat baseMax = MAX(16000.0, MAX(_originalImageSize.width, _originalImageSize.height) * 4.0);
+    baseMax = MIN(baseMax, 32000.0);
+    CGFloat maxW = baseMax;
+    CGFloat maxH = baseMax;
+    if (maxW / safeAspect > maxH) {
+        maxW = maxH * safeAspect;
+    } else {
+        maxH = maxW / safeAspect;
+    }
+    maxW = MAX(maxW, minW);
+    maxH = MAX(maxH, minH);
+
+    if (outMinW) *outMinW = minW;
+    if (outMinH) *outMinH = minH;
+    if (outMaxW) *outMaxW = maxW;
+    if (outMaxH) *outMaxH = maxH;
+}
+
+- (NSScreen *)activeScreenForWindowFrame:(NSRect)winF {
+    NSPoint mouseLoc = [NSEvent mouseLocation];
+    for (NSScreen *s in [NSScreen screens]) {
+        if (NSPointInRect(mouseLoc, s.frame) && !NSIsEmptyRect(NSIntersectionRect(winF, s.visibleFrame))) {
+            return s;
+        }
+    }
+    return self.window.screen ?: [NSScreen mainScreen];
+}
+
 - (void)updateToolbarPosition {
     NSRect bounds = self.bounds;
     NSRect tbFrame = _toolbarView.frame;
-    tbFrame.origin.x = bounds.size.width - tbFrame.size.width - 10.0;
-    tbFrame.origin.y = bounds.size.height - tbFrame.size.height - 10.0;
+    CGFloat maxLocalX = MAX(10.0, bounds.size.width - tbFrame.size.width - 10.0);
+    CGFloat maxLocalY = MAX(10.0, bounds.size.height - tbFrame.size.height - 10.0);
+    CGFloat x = maxLocalX;
+    CGFloat y = maxLocalY;
+
+    if (self.window) {
+        NSRect winF = self.window.frame;
+        NSScreen *screen = [self activeScreenForWindowFrame:winF];
+        NSRect visibleInScreen = NSIntersectionRect(winF, screen.visibleFrame);
+        if (!NSIsEmptyRect(visibleInScreen) &&
+            visibleInScreen.size.width >= tbFrame.size.width + 20.0 &&
+            visibleInScreen.size.height >= tbFrame.size.height + 20.0) {
+            CGFloat localMinX = NSMinX(visibleInScreen) - winF.origin.x + 10.0;
+            CGFloat localMaxX = NSMaxX(visibleInScreen) - winF.origin.x - tbFrame.size.width - 10.0;
+            CGFloat localMinY = NSMinY(visibleInScreen) - winF.origin.y + 10.0;
+            CGFloat localMaxY = NSMaxY(visibleInScreen) - winF.origin.y - tbFrame.size.height - 10.0;
+
+            x = MIN(MAX(localMaxX, MAX(10.0, localMinX)), maxLocalX);
+            y = MIN(MAX(localMaxY, MAX(10.0, localMinY)), maxLocalY);
+        }
+    }
+
+    tbFrame.origin.x = round(x);
+    tbFrame.origin.y = round(y);
     _toolbarView.frame = tbFrame;
 }
 
@@ -2962,6 +3032,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
         f.origin.x += dx;
         f.origin.y += dy;
         [win setFrameOrigin:f.origin];
+        [self updateToolbarPosition];
+        if (_isEditing) [self updateEditToolbarPosition];
         return;
     }
 
@@ -2970,15 +3042,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
         CGFloat aspect = (_originalImageSize.width > 0 && _originalImageSize.height > 0) ? (_originalImageSize.width / _originalImageSize.height) : (self.bounds.size.width / MAX(1.0, self.bounds.size.height));
         CGFloat minToolbarW = _toolbarView.frame.size.width + 24.0;
         CGFloat minToolbarH = _toolbarView.frame.size.height + 24.0;
-        CGFloat minW = MAX(minToolbarW, 80.0);
-        CGFloat minH = minW / aspect;
-        if (minH < MAX(minToolbarH, 60.0)) { minH = MAX(minToolbarH, 60.0); minW = minH * aspect; }
-
-        NSScreen *screen = self.window.screen ?: [NSScreen mainScreen];
-        NSRect screenF = screen.visibleFrame;
-        CGFloat maxW = screenF.size.width;
-        CGFloat maxH = screenF.size.height;
-        if (maxW / aspect > maxH) { maxW = maxH * aspect; } else { maxH = maxW / aspect; }
+        CGFloat minW = 0, minH = 0, maxW = 0, maxH = 0;
+        [self computeMinW:&minW minH:&minH maxW:&maxW maxH:&maxH forAspect:aspect minWFloor:MAX(minToolbarW, 80.0) minHFloor:MAX(minToolbarH, 60.0)];
 
         NSRect r = _initialWindowFrame;
         CGFloat newW = r.size.width;
@@ -3099,15 +3164,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     CGFloat aspect = (_originalImageSize.width > 0 && _originalImageSize.height > 0) ? (_originalImageSize.width / _originalImageSize.height) : (self.bounds.size.width / MAX(1.0, self.bounds.size.height));
     CGFloat minToolbarW = _toolbarView.frame.size.width + 24.0;
     CGFloat minToolbarH = _toolbarView.frame.size.height + 24.0;
-    CGFloat minW = MAX(minToolbarW, 80.0);
-    CGFloat minH = minW / aspect;
-    if (minH < MAX(minToolbarH, 60.0)) { minH = MAX(minToolbarH, 60.0); minW = minH * aspect; }
-
-    NSScreen *screen = self.window.screen ?: [NSScreen mainScreen];
-    NSRect screenF = screen.visibleFrame;
-    CGFloat maxW = screenF.size.width;
-    CGFloat maxH = screenF.size.height;
-    if (maxW / aspect > maxH) { maxW = maxH * aspect; } else { maxH = maxW / aspect; }
+    CGFloat minW = 0, maxW = 0;
+    [self computeMinW:&minW minH:NULL maxW:&maxW maxH:NULL forAspect:aspect minWFloor:MAX(minToolbarW, 80.0) minHFloor:MAX(minToolbarH, 60.0)];
 
     NSRect oldF = self.window.frame;
     CGFloat targetW = oldF.size.width * factor;
@@ -3148,15 +3206,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     CGFloat aspect = (_originalImageSize.width > 0 && _originalImageSize.height > 0) ? (_originalImageSize.width / _originalImageSize.height) : (self.bounds.size.width / MAX(1.0, self.bounds.size.height));
     CGFloat minToolbarW = _toolbarView.frame.size.width + 24.0;
     CGFloat minToolbarH = _toolbarView.frame.size.height + 24.0;
-    CGFloat minW = MAX(minToolbarW, 80.0);
-    CGFloat minH = minW / aspect;
-    if (minH < MAX(minToolbarH, 60.0)) { minH = MAX(minToolbarH, 60.0); minW = minH * aspect; }
-
-    NSScreen *screen = self.window.screen ?: [NSScreen mainScreen];
-    NSRect screenF = screen.visibleFrame;
-    CGFloat maxW = screenF.size.width;
-    CGFloat maxH = screenF.size.height;
-    if (maxW / aspect > maxH) { maxW = maxH * aspect; } else { maxH = maxW / aspect; }
+    CGFloat minW = 0, maxW = 0;
+    [self computeMinW:&minW minH:NULL maxW:&maxW maxH:NULL forAspect:aspect minWFloor:MAX(minToolbarW, 80.0) minHFloor:MAX(minToolbarH, 60.0)];
 
     NSRect oldF = self.window.frame;
     CGFloat targetW = oldF.size.width * factor;
@@ -3192,15 +3243,8 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
 - (void)resetZoomAction {
     _zoomLevel = 1.0;
     CGFloat aspect = (_originalImageSize.width > 0 && _originalImageSize.height > 0) ? (_originalImageSize.width / _originalImageSize.height) : (self.bounds.size.width / MAX(1.0, self.bounds.size.height));
-    CGFloat minW = MAX(240.0, 44.0 * aspect);
-    CGFloat minH = minW / aspect;
-    if (minH < 44.0) { minH = 44.0; minW = minH * aspect; }
-
-    NSScreen *screen = self.window.screen ?: [NSScreen mainScreen];
-    NSRect screenF = screen.visibleFrame;
-    CGFloat maxW = screenF.size.width;
-    CGFloat maxH = screenF.size.height;
-    if (maxW / aspect > maxH) { maxW = maxH * aspect; } else { maxH = maxW / aspect; }
+    CGFloat minW = 0, maxW = 0;
+    [self computeMinW:&minW minH:NULL maxW:&maxW maxH:NULL forAspect:aspect minWFloor:240.0 minHFloor:44.0];
 
     CGFloat targetW = _originalImageSize.width;
     targetW = MAX(minW, MIN(maxW, targetW));
@@ -3294,20 +3338,29 @@ static NSMutableDictionary<NSString *, PinPanel *> *gPanels = nil;
     if (!panel || !panel.editToolbarPanel || !_editToolbarView) return;
 
     NSRect winF = self.window.frame;
-    NSScreen *screen = self.window.screen ?: [NSScreen mainScreen];
+    NSScreen *screen = [self activeScreenForWindowFrame:winF];
     NSRect screenF = screen.visibleFrame;
 
     CGFloat tbW = _editToolbarView.bounds.size.width;
     CGFloat tbH = _editToolbarView.totalHeight;
     CGFloat x = winF.origin.x + (winF.size.width - tbW) / 2.0;
+    CGFloat minY = screenF.origin.y + 10.0;
+    CGFloat maxY = MAX(minY, NSMaxY(screenF) - tbH - 10.0);
     CGFloat y = winF.origin.y - tbH - 8.0;
     BOOL isBelow = YES;
-    if (y < screenF.origin.y + 10.0) {
-        y = winF.origin.y + winF.size.height + 8.0;
-        isBelow = NO;
+    if (y < minY) {
+        CGFloat aboveY = winF.origin.y + winF.size.height + 8.0;
+        if (aboveY <= maxY) {
+            y = aboveY;
+            isBelow = NO;
+        } else {
+            y = minY;
+            isBelow = YES;
+        }
     }
+    if (y > maxY) y = maxY;
     if (x < screenF.origin.x + 8.0) x = screenF.origin.x + 8.0;
-    if (x + tbW > screenF.origin.x + screenF.size.width - 8.0) x = screenF.origin.x + screenF.size.width - tbW - 8.0;
+    if (x + tbW > screenF.origin.x + screenF.size.width - 8.0) x = MAX(screenF.origin.x + 8.0, screenF.origin.x + screenF.size.width - tbW - 8.0);
 
     [_editToolbarView layoutBarsWithPositionIsBelow:isBelow];
     [panel.editToolbarPanel setFrame:NSMakeRect(x, y, tbW, tbH) display:YES];

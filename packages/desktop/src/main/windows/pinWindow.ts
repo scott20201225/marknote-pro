@@ -423,9 +423,12 @@ export class PinWindowManager {
     const aspectRatio = naturalWidth / naturalHeight
 
     const baseW = isLogicalSize ? naturalWidth : naturalWidth / scaleFactor
+    const baseH = isLogicalSize ? naturalHeight : naturalHeight / scaleFactor
+    const maxExtent = Math.min(32000, Math.max(16000, Math.round(Math.max(baseW, baseH) * 4)))
+    const maxW = aspectRatio > 1 ? maxExtent : Math.round(maxExtent * aspectRatio)
     let targetW = Math.round(baseW * zoom)
-    // Keep minimum 20px and maximum 10000px
-    targetW = Math.max(Math.min(targetW, 10000), 20)
+    // Keep minimum 20px and allow zooming beyond screen bounds up to safe extent
+    targetW = Math.max(Math.min(targetW, Math.max(20, maxW)), 20)
     let targetH = Math.max(20, Math.round(targetW / aspectRatio))
 
     const centerX = winX + winW / 2
@@ -556,6 +559,35 @@ export class PinWindowManager {
     }
   }
 
+  private computeToolbarPosition(
+    pinBounds: { x: number; y: number; width: number; height: number },
+    tbWidth: number,
+    tbHeight: number
+  ): { posX: number; posY: number; isTop: boolean } {
+    const currentDisplay = screen.getDisplayMatching(pinBounds)
+    const workArea = currentDisplay.workArea
+
+    let posX = Math.round(pinBounds.x + (pinBounds.width - tbWidth) / 2)
+    posX = Math.max(workArea.x + 10, Math.min(posX, workArea.x + workArea.width - tbWidth - 10))
+
+    const minY = workArea.y + 8
+    const maxY = Math.max(minY, workArea.y + workArea.height - tbHeight - 8)
+    let posY = Math.round(pinBounds.y + pinBounds.height + 2)
+    let isTop = false
+    if (posY > maxY) {
+      const aboveY = Math.round(pinBounds.y - tbHeight - 2)
+      if (aboveY >= minY) {
+        posY = aboveY
+        isTop = true
+      } else {
+        posY = maxY
+        isTop = false
+      }
+    }
+    posY = Math.max(minY, Math.min(posY, maxY))
+    return { posX, posY, isTop }
+  }
+
   public repositionToolbar(
     pinId: string,
     bounds?: { x: number; y: number; width: number; height: number }
@@ -570,17 +602,7 @@ export class PinWindowManager {
     if (!pinBounds) return
 
     const [tbWidth, tbHeight] = tbWin.getSize()
-    const currentDisplay = screen.getDisplayMatching(pinBounds)
-    const workArea = currentDisplay.workArea
-
-    let posX = Math.round(pinBounds.x + (pinBounds.width - tbWidth) / 2)
-    posX = Math.max(workArea.x + 10, Math.min(posX, workArea.x + workArea.width - tbWidth - 10))
-
-    let posY = Math.round(pinBounds.y + pinBounds.height + 2)
-    const isTop = posY + tbHeight > workArea.y + workArea.height
-    if (isTop) {
-      posY = Math.round(pinBounds.y - tbHeight - 2)
-    }
+    const { posX, posY, isTop } = this.computeToolbarPosition(pinBounds, tbWidth, tbHeight)
 
     tbWin.setPosition(posX, posY)
     try {
@@ -607,18 +629,7 @@ export class PinWindowManager {
 
     const tbWidth = 780
     const tbHeight = 140
-
-    const currentDisplay = screen.getDisplayMatching(pinBounds)
-    const workArea = currentDisplay.workArea
-
-    let posX = Math.round(pinBounds.x + (pinBounds.width - tbWidth) / 2)
-    posX = Math.max(workArea.x + 10, Math.min(posX, workArea.x + workArea.width - tbWidth - 10))
-
-    let posY = Math.round(pinBounds.y + pinBounds.height + 2)
-    const isTop = posY + tbHeight > workArea.y + workArea.height
-    if (isTop) {
-      posY = Math.round(pinBounds.y - tbHeight - 2)
-    }
+    const { posX, posY, isTop } = this.computeToolbarPosition(pinBounds, tbWidth, tbHeight)
 
     const tbWin = new BrowserWindow({
       width: tbWidth,
