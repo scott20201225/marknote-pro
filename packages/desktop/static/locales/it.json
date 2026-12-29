@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "Scegli modalità di caricamento",
       "chooseUploadModeMessage": "Connesso a un host di destinazione tramite shell bastion indiretta. Scegli come caricare in \"{dir}\": ZMODEM esegue `rz` nel terminale principale (più veloce, occupa il terminale); SFTP trasferisce in background (più compatibile).",
       "zmodemUploadMode": "Modalità ZMODEM (rz)",
-      "zmodemUploadStarted": "Caricamento ZMODEM (rz) avviato nel terminale verso: {dir}"
+      "zmodemUploadStarted": "Caricamento ZMODEM (rz) avviato nel terminale verso: {dir}",
+      "zmodemBusy": "È già in corso un trasferimento o avvio ZMODEM. Attendere.",
+      "zmodemWaitMonitorTimeout": "Timeout durante l'attesa del completamento della sonda di monitoraggio del terminale. Riprovare.",
+      "zmodemTerminalBusy": "Il terminale sta eseguendo un comando o ha input non inviato. Tornare a un prompt inattivo prima di avviare ZMODEM."
     },
     "zmodem": {},
     "stats": {

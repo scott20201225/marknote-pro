@@ -1781,7 +1781,10 @@
       "chooseUploadModeTitle": "Choose Upload Mode",
       "chooseUploadModeMessage": "Connected to a target host through an indirect bastion shell. Choose how to upload to \"{dir}\": ZMODEM runs `rz` directly in the main terminal (faster, uses the terminal), while SFTP transfers in the background (more compatible, keeps terminal free).",
       "zmodemUploadMode": "ZMODEM Mode (rz)",
-      "zmodemUploadStarted": "Triggered ZMODEM (rz) upload in terminal to: {dir}"
+      "zmodemUploadStarted": "Triggered ZMODEM (rz) upload in terminal to: {dir}",
+      "zmodemBusy": "A ZMODEM transfer or launch is already in progress. Please wait.",
+      "zmodemWaitMonitorTimeout": "Timed out waiting for the active terminal monitor probe to finish. Please try again.",
+      "zmodemTerminalBusy": "Terminal is currently running a command or has unsubmitted input. Return to an idle shell prompt before starting ZMODEM."
     },
     "zmodem": {
       "downloadTitle": "ZMODEM Download: {name}",

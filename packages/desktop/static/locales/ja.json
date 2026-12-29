@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "アップロード方式を選択",
       "chooseUploadModeMessage": "踏み台経由の間接シェルで接続されたターゲットホストです。「{dir}」へのアップロード方式を選択してください：ZMODEM モードはメイン端末で `rz` を直接実行（高速・端末を占有）、SFTP モードはバックグラウンド転送（端末を占有しません）。",
       "zmodemUploadMode": "ZMODEM モード (rz)",
-      "zmodemUploadStarted": "メイン端末で ZMODEM (rz) アップロードを開始しました: {dir}"
+      "zmodemUploadStarted": "メイン端末で ZMODEM (rz) アップロードを開始しました: {dir}",
+      "zmodemBusy": "ZMODEM 転送または起動処理がすでに実行中です。しばらくお待ちください。",
+      "zmodemWaitMonitorTimeout": "実行中のターミナル監視プローブの完了待ちがタイムアウトしました。もう一度お試しください。",
+      "zmodemTerminalBusy": "ターミナルでコマンド実行中または未送信の入力があります。ZMODEM を開始する前にプロンプトが待機状態に戻るまでお待ちください。"
     },
     "zmodem": {},
     "stats": {

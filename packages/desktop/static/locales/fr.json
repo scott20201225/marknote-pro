@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "Choisir le mode d’envoi",
       "chooseUploadModeMessage": "Connecté à un hôte cible via un shell rebond indirect. Choisissez comment envoyer vers « {dir} » : ZMODEM lance `rz` directement dans le terminal principal (plus rapide, occupe le terminal) ; SFTP transfère en arrière-plan (plus compatible).",
       "zmodemUploadMode": "Mode ZMODEM (rz)",
-      "zmodemUploadStarted": "Envoi ZMODEM (rz) lancé dans le terminal vers : {dir}"
+      "zmodemUploadStarted": "Envoi ZMODEM (rz) lancé dans le terminal vers : {dir}",
+      "zmodemBusy": "Un transfert ou lancement ZMODEM est déjà en cours. Veuillez patienter.",
+      "zmodemWaitMonitorTimeout": "Délai dépassé en attendant la fin de la sonde de surveillance du terminal. Veuillez réessayer.",
+      "zmodemTerminalBusy": "Le terminal exécute une commande ou contient une saisie non envoyée. Revenez à une invite inactive avant de lancer ZMODEM."
     },
     "zmodem": {},
     "stats": {

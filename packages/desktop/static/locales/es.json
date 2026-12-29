@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "Elegir modo de subida",
       "chooseUploadModeMessage": "Conectado a un host destino mediante shell indirecta de bastión. Elija cómo subir a \"{dir}\": ZMODEM ejecuta `rz` en el terminal principal (más rápido, ocupa el terminal); SFTP transfiere en segundo plano (más compatible).",
       "zmodemUploadMode": "Modo ZMODEM (rz)",
-      "zmodemUploadStarted": "Subida ZMODEM (rz) iniciada en el terminal a: {dir}"
+      "zmodemUploadStarted": "Subida ZMODEM (rz) iniciada en el terminal a: {dir}",
+      "zmodemBusy": "Ya hay una transferencia o inicio de ZMODEM en curso. Espere un momento.",
+      "zmodemWaitMonitorTimeout": "Se agotó el tiempo de espera a que finalizara la sonda de monitoreo del terminal. Inténtelo de nuevo.",
+      "zmodemTerminalBusy": "El terminal está ejecutando un comando o tiene entrada pendiente. Vuelva a un prompt inactivo antes de iniciar ZMODEM."
     },
     "zmodem": {},
     "stats": {

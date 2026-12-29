@@ -6,8 +6,13 @@ import * as path from 'path'
 import { promisify } from 'util'
 import { describe, expect, it, vi } from 'vitest'
 
+const { mockShowOpenDialog } = vi.hoisted(() => ({
+  mockShowOpenDialog: vi.fn(async () => ({ canceled: true, filePaths: [] as string[] }))
+}))
+
 vi.mock('electron', () => ({
   app: { getPath: () => os.tmpdir() },
+  dialog: { showOpenDialog: mockShowOpenDialog },
   BrowserWindow: {
     getFocusedWindow: vi.fn(() => null),
     getAllWindows: vi.fn(() => [])
@@ -21,6 +26,7 @@ vi.mock('../../../src/main/i18n', () => ({
 import { BastionSftpClient, ShellSftpClient, buildAtomicReplaceCommand } from '../../../src/main/terminal/shellSftpClient'
 import { SftpManager } from '../../../src/main/terminal/sftpEngine'
 import { SshEngineSession } from '../../../src/main/terminal/sshEngine'
+import { TerminalProbeChannel } from '../../../src/main/terminal/terminalProbeChannel'
 import { ZModemSessionHandler } from '../../../src/main/terminal/zmodemEngine'
 
 const execFileAsync = promisify(execFile)
@@ -319,7 +325,7 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
     }
   })
 
-  it('detects nested bastion shell state and writes sz command to main shell on triggerZmodemDownload', () => {
+  it('detects nested bastion shell state and writes sz command to main shell on triggerZmodemDownload', async () => {
     const callbacks = {
       onData: () => {},
       onStatus: () => {},
@@ -366,24 +372,28 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
     }
     ;(bastionSession as any).probeChannel = {
       isAtBastionMenu: () => false,
+      isIdleAtPrompt: () => true,
+      hasActiveOperation: () => false,
       getShellDialect: () => 'posix',
+      handleUserInput: (data: string) => writes.push(data),
       cancelActiveProbe
     }
     ;(bastionSession as any).zmodemHandler = {
       isSessionActive: () => false
     }
 
-    bastionSession.triggerZmodemDownload("/var/log/app's file.log")
-    expect(cancelActiveProbe).toHaveBeenCalledTimes(1)
+    await bastionSession.triggerZmodemDownload("/var/log/app's file.log")
+    expect(cancelActiveProbe).not.toHaveBeenCalled()
     expect(writes).toEqual(["sz '/var/log/app'\\''s file.log'\r"])
+    ;(bastionSession as any).clearPendingZmodemState()
 
-    expect(() => bastionSession.triggerZmodemDownload('/tmp/bad\nfile')).toThrow(
+    await expect(bastionSession.triggerZmodemDownload('/tmp/bad\nfile')).rejects.toThrow(
       'Invalid remote path: control characters are not allowed'
     )
 
     ;(bastionSession as any).zmodemHandler = { isSessionActive: () => true }
-    expect(() => bastionSession.triggerZmodemDownload('/tmp/ok.log')).toThrow(
-      'Terminal is busy with a file transfer'
+    await expect(bastionSession.triggerZmodemDownload('/tmp/ok.log')).rejects.toThrow(
+      'terminal.sftp.zmodemBusy'
     )
   })
 
@@ -405,6 +415,7 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
     const writes: string[] = []
     const cancelActiveProbe = vi.fn()
     const setQueuedSendFilePaths = vi.fn()
+    const clearQueuedSendFilePaths = vi.fn()
     ;(session as any).status = 'connected'
     ;(session as any).shellStream = {
       writable: true,
@@ -412,21 +423,26 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
     }
     ;(session as any).probeChannel = {
       isAtBastionMenu: () => false,
+      isIdleAtPrompt: () => true,
+      hasActiveOperation: () => false,
       getShellDialect: () => 'posix',
+      handleUserInput: (data: string) => writes.push(data),
       cancelActiveProbe
     }
     ;(session as any).zmodemHandler = {
       isSessionActive: () => false,
-      setQueuedSendFilePaths
+      setQueuedSendFilePaths,
+      clearQueuedSendFilePaths
     }
 
-    session.triggerZmodemUpload("/var/tmp/my'dir", ['/local/a.bin', '/local/b.bin'])
-    expect(cancelActiveProbe).toHaveBeenCalledTimes(1)
+    await session.triggerZmodemUpload("/var/tmp/my'dir", ['/local/a.bin', '/local/b.bin'])
+    expect(cancelActiveProbe).not.toHaveBeenCalled()
     expect(setQueuedSendFilePaths).toHaveBeenCalledWith(['/local/a.bin', '/local/b.bin'])
     expect(writes).toEqual(["(cd -- '/var/tmp/my'\\''dir' && rz)\r"])
+    ;(session as any).clearPendingZmodemState()
 
     // Without preset paths, queuedSendFilePaths is cleared so interactive open dialog is shown
-    session.triggerZmodemUpload('/var/tmp/plain')
+    await session.triggerZmodemUpload('/var/tmp/plain')
     expect(setQueuedSendFilePaths).toHaveBeenLastCalledWith(null)
     expect(writes[1]).toBe("(cd -- '/var/tmp/plain' && rz)\r")
 
@@ -460,6 +476,314 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
       expect((handler as any).queuedSendFilePaths).toBeNull()
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('waits for an in-flight monitor probe instead of cancelling it, blocks new probes, and writes via probeChannel', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      const writes: string[] = []
+      const forwarded: string[] = []
+      const stream = {
+        writable: true,
+        write: (data: string) => {
+          writes.push(data)
+          return true
+        }
+      }
+      const channel = new TerminalProbeChannel(stream as any, {
+        onTerminalData: (text) => forwarded.push(text)
+      })
+      channel.handleTerminalData('root@target:~# ')
+      await vi.advanceTimersByTimeAsync(800)
+
+      const session = new SshEngineSession(
+        'race-1',
+        { id: 'c5', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+        {
+          onData: () => {},
+          onStatus: () => {},
+          onStats: () => {},
+          onStatsStatus: () => {},
+          on2faPrompt: async () => '',
+          onTransferProgress: () => {}
+        }
+      )
+      ;(session as any).status = 'connected'
+      ;(session as any).shellStream = stream
+      ;(session as any).probeChannel = channel
+      ;(session as any).zmodemHandler = { isSessionActive: () => false }
+
+      const cancelSpy = vi.spyOn(channel, 'cancelActiveProbe')
+
+      // Start an active monitor probe on the shared probeChannel
+      const monitorPromise = (session as any).runBastionMonitorProbe('echo ok', 5000)
+      expect(writes).toHaveLength(1)
+      const wrapped = writes[0]
+      const begin = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+      const end = begin.replace('_BEGIN__', '_END__')
+
+      // Trigger ZMODEM download while monitor probe is in flight
+      const dlPromise = session.triggerZmodemDownload('/tmp/probe-safe.log')
+
+      // Must NOT cancel the in-flight probe or inject `sz` while probe is active
+      expect(cancelSpy).not.toHaveBeenCalled()
+      expect(writes).toHaveLength(1)
+
+      // Any new monitor probe scheduled during ZMODEM launch is rejected as BUSY
+      await expect((session as any).runBastionMonitorProbe('echo race', 5000)).rejects.toMatchObject({
+        code: 'BUSY'
+      })
+
+      // Complete the in-flight monitor probe cleanly
+      channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+      channel.handleTerminalData(`${begin}\r\nok\r\n${end}\r\nroot@target:~# `)
+      await expect(monitorPromise).resolves.toContain('ok')
+
+      // Advance timer so triggerZmodemDownload finishes polling & sends `sz`
+      await vi.advanceTimersByTimeAsync(100)
+      await dlPromise
+
+      expect(cancelSpy).not.toHaveBeenCalled()
+      expect(writes[1]).toBe("sz '/tmp/probe-safe.log'\r")
+      expect(forwarded.join('')).not.toContain(begin)
+      expect(forwarded.join('')).not.toContain(end)
+      // probeChannel recorded the submitted command so another probe sees busy terminal
+      expect(channel.isIdleAtPrompt(Date.now(), true)).toBe(false)
+      ;(session as any).clearPendingZmodemState()
+
+      // Also verify stuck monitor probe times out and releases lock cleanly
+      channel.handleTerminalData('\r\nroot@target:~# ')
+      await vi.advanceTimersByTimeAsync(800)
+      ;(session as any).monitorProbeCount = 1
+      const stuckPromise = session.triggerZmodemUpload('/tmp', ['/tmp/file.bin'])
+      const stuckCatch = stuckPromise.catch((e) => e)
+      await vi.advanceTimersByTimeAsync(5100)
+      const stuckErr = await stuckCatch
+      expect(stuckErr).toBeInstanceOf(Error)
+      expect(stuckErr.message).toBe('terminal.sftp.zmodemWaitMonitorTimeout')
+      expect((session as any).interactiveZmodemPending).toBe(false)
+      channel.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('rejects ZMODEM launch when terminal has unsubmitted input or running command and clears queued paths', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      const writes: string[] = []
+      const stream = {
+        writable: true,
+        write: (data: string) => {
+          writes.push(data)
+          return true
+        }
+      }
+      const channel = new TerminalProbeChannel(stream as any, { onTerminalData: () => {} })
+      channel.handleTerminalData('root@target:~# ')
+      await vi.advanceTimersByTimeAsync(800)
+
+      const session = new SshEngineSession(
+        'race-busy',
+        { id: 'c6', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+        {
+          onData: () => {},
+          onStatus: () => {},
+          onStats: () => {},
+          onStatsStatus: () => {},
+          on2faPrompt: async () => '',
+          onTransferProgress: () => {}
+        }
+      )
+      const handler = new ZModemSessionHandler({
+        onTerminalData: () => {},
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+      ;(session as any).status = 'connected'
+      ;(session as any).shellStream = stream
+      ;(session as any).probeChannel = channel
+      ;(session as any).zmodemHandler = handler
+
+      // 1) Partial user input in terminal
+      channel.handleUserInput('rm -rf ')
+      await vi.advanceTimersByTimeAsync(800)
+      await expect(session.triggerZmodemUpload('/tmp', ['/local/secret.txt'])).rejects.toThrow(
+        'terminal.sftp.zmodemTerminalBusy'
+      )
+      expect(writes).toEqual(['rm -rf '])
+      expect(handler.hasQueuedSendFilePaths()).toBe(false)
+      expect((session as any).interactiveZmodemPending).toBe(false)
+
+      // 2) Active running command (submitted Enter, no prompt returned yet)
+      channel.handleUserInput('\r')
+      await expect(session.triggerZmodemDownload('/tmp/out.txt')).rejects.toThrow(
+        'terminal.sftp.zmodemTerminalBusy'
+      )
+      expect(writes).toEqual(['rm -rf ', '\r'])
+      expect((session as any).interactiveZmodemPending).toBe(false)
+      channel.dispose()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('expires or clears queuedSendFilePaths after missing rz so manual rz opens dialog instead of resending old files', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    mockShowOpenDialog.mockClear()
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-zmodem-ttl-'))
+    const localSrc = path.join(dir, 'stale.bin')
+    await fs.promises.writeFile(localSrc, 'stale-data')
+    try {
+      // 1) TTL expiration causes manual handleSend to prompt dialog instead of using stale path
+      const handler = new ZModemSessionHandler({
+        onTerminalData: () => {},
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+      handler.setQueuedSendFilePaths([localSrc], 12000)
+      expect(handler.hasQueuedSendFilePaths()).toBe(true)
+
+      await vi.advanceTimersByTimeAsync(12001)
+      expect(handler.hasQueuedSendFilePaths()).toBe(false)
+
+      const fakeSession = {
+        _aborted: false,
+        send_offer: vi.fn(),
+        close: vi.fn()
+      }
+      await (handler as any).handleSend(fakeSession, (handler as any).sessionGeneration)
+      expect(mockShowOpenDialog).toHaveBeenCalledTimes(1)
+      expect(fakeSession.send_offer).not.toHaveBeenCalled()
+
+      // 2) Prompt return after failed `rz` (e.g. command not found) and manual `rz\r` both clear preset queue
+      const writes: string[] = []
+      const stream = {
+        writable: true,
+        write: (data: string) => {
+          writes.push(data)
+          return true
+        }
+      }
+      const channel = new TerminalProbeChannel(stream as any, { onTerminalData: () => {} })
+      channel.handleTerminalData('root@target:~# ')
+      await vi.advanceTimersByTimeAsync(800)
+
+      const sessionHandler = new ZModemSessionHandler({
+        onTerminalData: (text) => channel.handleTerminalData(text),
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+
+      const session = new SshEngineSession(
+        'race-rz-missing',
+        { id: 'c7', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+        {
+          onData: () => {},
+          onStatus: () => {},
+          onStats: () => {},
+          onStatsStatus: () => {},
+          on2faPrompt: async () => '',
+          onTransferProgress: () => {}
+        }
+      )
+      ;(session as any).status = 'connected'
+      ;(session as any).shellStream = stream
+      ;(session as any).probeChannel = channel
+      ;(session as any).zmodemHandler = sessionHandler
+
+      await session.triggerZmodemUpload('/tmp/up', [localSrc])
+      expect(sessionHandler.hasQueuedSendFilePaths()).toBe(true)
+
+      // 1) Simulate remote returning `rz: command not found` and prompt via real shell chunk handler
+      const chunk = Buffer.from("(cd -- '/tmp/up' && rz)\r\n-bash: rz: command not found\r\nroot@target:~# ")
+      ;(session as any).handleShellDataChunk(chunk)
+      expect(sessionHandler.hasQueuedSendFilePaths()).toBe(false)
+      expect((session as any).interactiveZmodemPending).toBe(false)
+
+      // And subsequent manual handleSend without preset opens dialog instead of reusing stale path
+      mockShowOpenDialog.mockClear()
+      await (sessionHandler as any).handleSend(fakeSession, (sessionHandler as any).sessionGeneration)
+      expect(mockShowOpenDialog).toHaveBeenCalledTimes(1)
+
+      // 2) Verify manual command submission via session.write also clears any pending queue
+      sessionHandler.setQueuedSendFilePaths([localSrc], 12000)
+      ;(session as any).interactiveZmodemPending = true
+      session.write('rz\r')
+      expect(sessionHandler.hasQueuedSendFilePaths()).toBe(false)
+      expect((session as any).interactiveZmodemPending).toBe(false)
+      channel.dispose()
+    } finally {
+      vi.useRealTimers()
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('resolves nested bastion target immediately when lastHardwareStats is missing, stale, or prompt-detected', async () => {
+    vi.useFakeTimers()
+    vi.setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      const callbacks = {
+        onData: () => {},
+        onStatus: () => {},
+        onStats: () => {},
+        onStatsStatus: () => {},
+        on2faPrompt: async () => '',
+        onTransferProgress: () => {}
+      }
+
+      const writes: string[] = []
+      const stream = {
+        writable: true,
+        write: (data: string) => {
+          writes.push(data)
+          return true
+        }
+      }
+      const channel = new TerminalProbeChannel(stream as any, { onTerminalData: () => {} })
+      channel.handleTerminalData('[root@target-db ~]$ ')
+      await vi.advanceTimersByTimeAsync(800)
+
+      const session = new SshEngineSession(
+        'bastion-fresh-target',
+        { id: 'c8', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+        callbacks
+      )
+      ;(session as any).status = 'connected'
+      ;(session as any).shellStream = stream
+      ;(session as any).probeChannel = channel
+      ;(session as any).probeMode = 'bastion'
+      ;(session as any).lastHardwareStats = null
+
+      // 1) Even with lastHardwareStats === null, quick identity probe identifies target host
+      const resolvePromise = session.resolveNestedBastionShellActive()
+      expect(writes).toHaveLength(1)
+      const wrapped = writes[0]
+      const begin = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+      const end = begin.replace('_BEGIN__', '_END__')
+      channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+      channel.handleTerminalData(`${begin}\r\ntarget-db\r\n192.168.50.10\r\n${end}\r\n[root@target-db ~]$ `)
+
+      await expect(resolvePromise).resolves.toBe(true)
+      expect(session.isNestedBastionShellActive()).toBe(true)
+
+      // 2) If quick probe fails while at a shell prompt (e.g. non-Linux or monitor error), falls back to prompt state
+      ;(session as any).lastHardwareStats = null
+      ;(session as any).lastBastionHostVerdict = null
+      vi.spyOn(channel, 'runCommand').mockRejectedValueOnce(new Error('probe unavailable'))
+      await expect(session.resolveNestedBastionShellActive()).resolves.toBe(true)
+
+      // 3) On bastion menu prompt (`Opt> `), resolves to false
+      channel.handleTerminalData('\r\nOpt> ')
+      await expect(session.resolveNestedBastionShellActive()).resolves.toBe(false)
+
+      channel.dispose()
+    } finally {
+      vi.useRealTimers()
     }
   })
 })

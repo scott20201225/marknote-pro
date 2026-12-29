@@ -18,6 +18,7 @@ const TERMINAL_RESET_SEQUENCE = '\x1b\\\x0f\x1b[0m'
 const DRAIN_MIN_MS = 250
 const DRAIN_QUIET_MS = 320
 const DRAIN_MAX_MS = 2500
+const DEFAULT_QUEUED_SEND_TTL_MS = 12000
 
 function buildTempDownloadPath(targetPath: string): string {
   return `${targetPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
@@ -90,6 +91,8 @@ export class ZModemSessionHandler {
   private abortWaiters = new Set<() => void>()
   private utf8Decoder = new StringDecoder('utf8')
   private queuedSendFilePaths: string[] | null = null
+  private queuedSendExpireAt = 0
+  private queuedSendTimer: NodeJS.Timeout | null = null
 
   private isDraining = false
   private drainSilent = false
@@ -287,7 +290,8 @@ export class ZModemSessionHandler {
 
     try {
       if (zsession.type === 'receive') {
-        // Remote initiated send to us (sz)
+        // Remote initiated send to us (sz); discard any leftover queued upload paths
+        this.clearQueuedSendFilePaths()
         await this.handleReceive(zsession, gen)
       } else if (zsession.type === 'send') {
         // Remote is waiting for our file upload (rz)
@@ -474,13 +478,51 @@ export class ZModemSessionHandler {
     }
   }
 
-  public setQueuedSendFilePaths(filePaths: string[] | null): void {
-    this.queuedSendFilePaths = filePaths && filePaths.length > 0 ? [...filePaths] : null
+  public clearQueuedSendFilePaths(): void {
+    this.queuedSendFilePaths = null
+    this.queuedSendExpireAt = 0
+    if (this.queuedSendTimer) {
+      clearTimeout(this.queuedSendTimer)
+      this.queuedSendTimer = null
+    }
+  }
+
+  public hasQueuedSendFilePaths(): boolean {
+    if (!this.queuedSendFilePaths || this.queuedSendFilePaths.length === 0) {
+      return false
+    }
+    if (Date.now() > this.queuedSendExpireAt) {
+      this.clearQueuedSendFilePaths()
+      return false
+    }
+    return true
+  }
+
+  public setQueuedSendFilePaths(filePaths: string[] | null, ttlMs = DEFAULT_QUEUED_SEND_TTL_MS): void {
+    this.clearQueuedSendFilePaths()
+    if (!filePaths || filePaths.length === 0) {
+      return
+    }
+    const safeTtlMs = Number.isFinite(ttlMs) && ttlMs > 0 ? ttlMs : DEFAULT_QUEUED_SEND_TTL_MS
+    this.queuedSendFilePaths = [...filePaths]
+    this.queuedSendExpireAt = Date.now() + safeTtlMs
+    this.queuedSendTimer = setTimeout(() => {
+      this.clearQueuedSendFilePaths()
+    }, safeTtlMs)
+    this.queuedSendTimer.unref?.()
+  }
+
+  private consumeQueuedSendFilePaths(): string[] | null {
+    if (!this.hasQueuedSendFilePaths()) {
+      return null
+    }
+    const paths = this.queuedSendFilePaths
+    this.clearQueuedSendFilePaths()
+    return paths
   }
 
   private async handleSend(zsession: any, gen: number): Promise<void> {
-    const presetPaths = this.queuedSendFilePaths
-    this.queuedSendFilePaths = null
+    const presetPaths = this.consumeQueuedSendFilePaths()
 
     let canceled = false
     let filePaths: string[] = []
@@ -609,7 +651,7 @@ export class ZModemSessionHandler {
     sendCancelSequence?: boolean
     skipDrain?: boolean
   }): boolean {
-    this.queuedSendFilePaths = null
+    this.clearQueuedSendFilePaths()
     const hadActiveSession = this.isActive || this.activeSession !== null
     if (!hadActiveSession) {
       if (options?.skipDrain && this.isDraining) {

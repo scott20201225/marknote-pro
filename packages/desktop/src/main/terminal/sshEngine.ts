@@ -150,6 +150,12 @@ export class SshEngineSession {
   private probeMode: HardwareProbeMode = 'default'
   private monitorProbeCount = 0
   private activeSftpTransfers = 0
+  private interactiveZmodemPending = false
+  private interactiveZmodemTimer: NodeJS.Timeout | null = null
+  private zmodemLaunchAwaitingHandshake = false
+  private zmodemLaunchSawOutput = false
+  private zmodemWasActive = false
+  private lastBastionHostVerdict: { onBastionHost: boolean; checkedAt: number } | null = null
   private get monitorProbePending(): boolean {
     return this.monitorProbeCount > 0
   }
@@ -292,6 +298,9 @@ export class SshEngineSession {
       }
       this.sftpClient = null
     }
+    this.clearPendingZmodemState()
+    this.zmodemWasActive = false
+    this.lastBastionHostVerdict = null
     this.closeNativeSftpClient()
     if (this.shellStream) {
       this.shellStream.removeAllListeners()
@@ -506,27 +515,9 @@ export class SshEngineSession {
             }
           })
 
-          let zmodemWasActive = false
+          this.zmodemWasActive = false
           stream.on('data', (chunk: Buffer) => {
-            if (this.zmodemHandler) {
-              this.zmodemHandler.consume(chunk)
-              const zmodemActive = this.zmodemHandler.isSessionActive()
-              if (zmodemActive) {
-                this.probeChannel?.cancelActiveProbe()
-              } else if (zmodemWasActive) {
-                this.probeChannel?.resumeAfterTransfer()
-              }
-              zmodemWasActive = zmodemActive
-            } else {
-              const text = this.utf8Decoder.write(chunk)
-              if (text) {
-                if (this.probeChannel) {
-                  this.probeChannel.handleTerminalData(text)
-                } else {
-                  this.onDataCallback(text)
-                }
-              }
-            }
+            this.handleShellDataChunk(chunk)
           })
 
           stream.on('close', () => {
@@ -549,6 +540,8 @@ export class SshEngineSession {
             this.probeChannel = null
             this.monitorProbeCount = 0
             this.activeSftpTransfers = 0
+            this.clearPendingZmodemState()
+            this.lastBastionHostVerdict = null
             this.status = 'disconnected'
             this.onStatusCallback(this.getSessionInfo())
           })
@@ -830,12 +823,13 @@ export class SshEngineSession {
               err.code = 'BUSY'
               return Promise.reject(err)
             }
-            if (this.zmodemHandler?.isSessionActive()) {
+            if (this.zmodemHandler?.isSessionActive() || this.interactiveZmodemPending) {
               const err: any = new Error('Terminal is busy with a file transfer')
               err.code = 'BUSY'
               return Promise.reject(err)
             }
             if (this.probeChannel.isAtBastionMenu()) {
+              this.lastBastionHostVerdict = null
               const err: any = new Error('Current terminal is on the bastion host menu')
               err.code = 'BASTION'
               return Promise.reject(err)
@@ -854,6 +848,9 @@ export class SshEngineSession {
       (status) => {
         if (status === 'bastion' || status === 'error' || status === 'unsupported') {
           this.lastHardwareStats = null
+          if (status === 'bastion') {
+            this.lastBastionHostVerdict = null
+          }
         }
         this.onStatsStatusCallback(status)
       }
@@ -890,8 +887,44 @@ export class SshEngineSession {
     }
   }
 
-  private annotateBastionStats(stats: IHardwareStats): IHardwareStats {
-    if (!this.config.isBastion) return stats
+  private handleShellDataChunk(chunk: Buffer): void {
+    if (this.zmodemHandler) {
+      this.zmodemHandler.consume(chunk)
+      const zmodemActive = this.zmodemHandler.isSessionActive()
+      if (zmodemActive) {
+        this.setInteractiveZmodemPending(false)
+        this.probeChannel?.cancelActiveProbe()
+      } else if (this.zmodemWasActive) {
+        this.probeChannel?.resumeAfterTransfer()
+      } else if (this.interactiveZmodemPending && this.zmodemLaunchAwaitingHandshake) {
+        const sawNewline = chunk.includes(0x0a)
+        const atPrompt = this.probeChannel?.isIdleAtPrompt?.(Date.now(), true) ?? false
+        if (sawNewline || !atPrompt) {
+          this.zmodemLaunchSawOutput = true
+        }
+        if (this.zmodemLaunchSawOutput && atPrompt) {
+          // Command returned to a shell prompt without initiating ZMODEM
+          // (e.g. missing `rz`/`sz` or invalid file); release lock and
+          // clear any preset upload queue so later manual `rz` won't reuse it.
+          this.clearPendingZmodemState()
+        }
+      }
+      this.zmodemWasActive = zmodemActive
+      return
+    }
+
+    const text = this.utf8Decoder.write(chunk)
+    if (text) {
+      if (this.probeChannel) {
+        this.probeChannel.handleTerminalData(text)
+      } else {
+        this.onDataCallback(text)
+      }
+    }
+  }
+
+  private isMatchingBastionHost(hostname?: string, ipAddresses?: string[]): boolean {
+    if (!this.config.isBastion) return false
     const isProxyJump = Boolean((this.config.jumpHost || '').trim())
     const candidates = [
       ...(isProxyJump ? [this.config.jumpHost] : [this.config.host, this.config.jumpHost]),
@@ -900,12 +933,18 @@ export class SshEngineSession {
     ]
       .map((value) => (value || '').trim().toLowerCase())
       .filter(Boolean)
-    if (candidates.length === 0) return { ...stats, onBastionHost: false }
-    const ips = (stats.ipAddresses || []).map((value) => value.toLowerCase())
-    const hostname = (stats.hostname || '').toLowerCase()
-    const onBastionHost = candidates.some(
-      (candidate) => ips.includes(candidate) || hostname === candidate
-    )
+    if (candidates.length === 0) return false
+    const ips = (ipAddresses || []).map((value) => value.toLowerCase())
+    const host = (hostname || '').toLowerCase()
+    return candidates.some((candidate) => ips.includes(candidate) || (Boolean(host) && host === candidate))
+  }
+
+  private annotateBastionStats(stats: IHardwareStats): IHardwareStats {
+    if (!this.config.isBastion) return stats
+    const onBastionHost = this.isMatchingBastionHost(stats.hostname, stats.ipAddresses)
+    if (!(this.config.jumpHost || '').trim()) {
+      this.lastBastionHostVerdict = { onBastionHost, checkedAt: Date.now() }
+    }
     return { ...stats, onBastionHost }
   }
 
@@ -978,6 +1017,9 @@ export class SshEngineSession {
 
   public write(data: string): void {
     if (data === '\x03') {
+      if (this.interactiveZmodemPending && !this.zmodemHandler?.isSessionActive()) {
+        this.clearPendingZmodemState()
+      }
       const abortedZmodem = this.zmodemHandler?.abort() ?? false
       if (!abortedZmodem && this.shellStream && this.shellStream.writable) {
         if (this.probeChannel) {
@@ -990,6 +1032,12 @@ export class SshEngineSession {
     }
     if (this.zmodemHandler?.isSessionActive()) {
       return
+    }
+    if (this.interactiveZmodemPending && /[\r\n]/.test(data)) {
+      // User manually submitted a terminal command while no ZMODEM session is
+      // active; clear any leftover launch lock and queued upload paths so a
+      // manual `rz` never reuses stale files from an unsuccessful UI trigger.
+      this.clearPendingZmodemState()
     }
     if (this.shellStream && this.shellStream.writable) {
       if (this.probeChannel) {
@@ -1034,8 +1082,8 @@ export class SshEngineSession {
     }
     // Pause periodic monitor probes while an SFTP shell transfer is active so
     // probes never preempt or interrupt long uploads/downloads.
-    if (this.activeSftpTransfers > 0) {
-      const err: any = new Error('Skipped monitor probe during active SFTP transfer')
+    if (this.activeSftpTransfers > 0 || this.interactiveZmodemPending || this.zmodemHandler?.isSessionActive()) {
+      const err: any = new Error('Skipped monitor probe during active file transfer')
       err.code = 'BUSY'
       throw err
     }
@@ -1043,8 +1091,8 @@ export class SshEngineSession {
     const deadline = Date.now() + Math.min(Math.max(timeoutMs, 1500), 5000)
     try {
       for (;;) {
-        if (this.activeSftpTransfers > 0) {
-          const err: any = new Error('Skipped monitor probe during active SFTP transfer')
+        if (this.activeSftpTransfers > 0 || this.interactiveZmodemPending || this.zmodemHandler?.isSessionActive()) {
+          const err: any = new Error('Skipped monitor probe during active file transfer')
           err.code = 'BUSY'
           throw err
         }
@@ -1093,7 +1141,7 @@ export class SshEngineSession {
       err.code = 'BUSY'
       return Promise.reject(err)
     }
-    if (this.zmodemHandler?.isSessionActive()) {
+    if (this.zmodemHandler?.isSessionActive() || this.interactiveZmodemPending) {
       const err: any = new Error('Terminal is busy with a file transfer')
       err.code = 'BUSY'
       return Promise.reject(err)
@@ -1106,8 +1154,138 @@ export class SshEngineSession {
     return this.probeChannel.runCommand(command, timeoutMs, options)
   }
 
+  private setInteractiveZmodemPending(pending: boolean, ttlMs = 12000): void {
+    if (this.interactiveZmodemTimer) {
+      clearTimeout(this.interactiveZmodemTimer)
+      this.interactiveZmodemTimer = null
+    }
+    this.interactiveZmodemPending = pending
+    if (!pending) {
+      this.zmodemLaunchAwaitingHandshake = false
+      this.zmodemLaunchSawOutput = false
+      return
+    }
+    this.interactiveZmodemTimer = setTimeout(() => {
+      this.clearPendingZmodemState()
+    }, ttlMs)
+    this.interactiveZmodemTimer.unref?.()
+  }
+
+  private clearPendingZmodemState(): void {
+    this.setInteractiveZmodemPending(false)
+    this.zmodemHandler?.clearQueuedSendFilePaths?.()
+  }
+
   public isNestedBastionShellActive(): boolean {
     return Boolean(this.config.isBastion && !(this.config.jumpHost || '').trim() && !this.shouldUseNativeBastionSftp())
+  }
+
+  private async runQuickBastionHostCheck(): Promise<boolean | null> {
+    if (
+      this.status !== 'connected' ||
+      !this.probeChannel ||
+      this.probeChannel.isAtBastionMenu() ||
+      this.probeChannel.hasActiveOperation?.() ||
+      this.monitorProbePending ||
+      this.activeSftpTransfers > 0 ||
+      this.interactiveZmodemPending ||
+      this.zmodemHandler?.isSessionActive()
+    ) {
+      return null
+    }
+    if (!this.probeChannel.isIdleAtPrompt(Date.now(), true)) {
+      return null
+    }
+
+    this.monitorProbeCount++
+    try {
+      const output = await this.probeChannel.runCommand(
+        '(cat /proc/sys/kernel/hostname 2>/dev/null || hostname 2>/dev/null); echo; (hostname -I 2>/dev/null || true)',
+        1500,
+        { fast: true }
+      )
+      const lines = output
+        .replace(/\r\n/g, '\n')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter(Boolean)
+      const hostname = lines[0] && /^[A-Za-z0-9._-]{1,255}$/.test(lines[0]) ? lines[0] : undefined
+      const ips = lines
+        .slice(1)
+        .join(' ')
+        .split(/\s+/)
+        .map((value) => value.trim())
+        .filter((value) => /^[0-9a-fA-F:.]+$/.test(value))
+      if (!hostname && ips.length === 0) {
+        return null
+      }
+      const onBastionHost = this.isMatchingBastionHost(hostname, ips)
+      this.lastBastionHostVerdict = { onBastionHost, checkedAt: Date.now() }
+      if (!onBastionHost && this.lastHardwareStats?.onBastionHost === true) {
+        this.lastHardwareStats = null
+      }
+      return onBastionHost
+    } catch {
+      return null
+    } finally {
+      this.monitorProbeCount = Math.max(0, this.monitorProbeCount - 1)
+    }
+  }
+
+  public async resolveNestedBastionShellActive(): Promise<boolean> {
+    if (!this.config.isBastion || Boolean((this.config.jumpHost || '').trim())) {
+      return false
+    }
+    if (this.status !== 'connected' || !this.probeChannel) {
+      return this.isNestedBastionShellActive()
+    }
+    if (this.probeChannel.isAtBastionMenu()) {
+      this.lastBastionHostVerdict = null
+      return false
+    }
+
+    // If a monitor probe is already running, let it finish so we reuse its verdict.
+    const waitDeadline = Date.now() + 2000
+    while (this.monitorProbePending && this.status === 'connected' && Date.now() < waitDeadline) {
+      await new Promise((resolve) => setTimeout(resolve, 40))
+    }
+
+    if (this.probeChannel.isAtBastionMenu()) {
+      this.lastBastionHostVerdict = null
+      return false
+    }
+    if (this.probeMode === 'bastion' && this.lastHardwareStats?.onBastionHost === false) {
+      return true
+    }
+    if (
+      this.lastBastionHostVerdict &&
+      !this.lastBastionHostVerdict.onBastionHost &&
+      Date.now() - this.lastBastionHostVerdict.checkedAt < 5000
+    ) {
+      return true
+    }
+
+    // When monitor stats are missing/stale (e.g. just entered target host, monitor
+    // paused, or monitor errored) or previously showed bastion shell, trigger a quick
+    // host identity probe while respecting active shell/transfer locks.
+    const quickOnBastion = await this.runQuickBastionHostCheck()
+    if (quickOnBastion !== null) {
+      return !quickOnBastion
+    }
+
+    // If no stats verdict exists yet (or monitor errored and cleared stats), combine
+    // with the live interactive prompt state so newly entered target shells still
+    // offer mode selection instead of silently pinning to bastion native SFTP.
+    if (
+      !this.probeChannel.isAtBastionMenu() &&
+      this.probeChannel.isIdleAtPrompt(Date.now(), true) &&
+      this.lastHardwareStats?.onBastionHost !== true &&
+      this.lastBastionHostVerdict?.onBastionHost !== true
+    ) {
+      return true
+    }
+
+    return this.isNestedBastionShellActive()
   }
 
   private ensureMainShellZmodemReady(): void {
@@ -1117,8 +1295,8 @@ export class SshEngineSession {
     if (this.probeChannel?.isAtBastionMenu()) {
       throw new Error(t('terminal.sftp.bastionMenuHint'))
     }
-    if (this.zmodemHandler?.isSessionActive()) {
-      throw new Error('Terminal is busy with a file transfer')
+    if (this.zmodemHandler?.isSessionActive() || this.interactiveZmodemPending) {
+      throw new Error(t('terminal.sftp.zmodemBusy'))
     }
   }
 
@@ -1134,27 +1312,94 @@ export class SshEngineSession {
     return { posixQuoted, dialectQuoted, dialect }
   }
 
-  public triggerZmodemDownload(remotePath: string): void {
+  private async runInteractiveZmodemCommand(command: string, queuedLocalPaths?: string[]): Promise<void> {
     this.ensureMainShellZmodemReady()
-    const { dialectQuoted } = this.quoteForActiveDialect(remotePath)
-    this.probeChannel?.cancelActiveProbe()
-    this.shellStream!.write(`sz ${dialectQuoted}\r`)
+    this.setInteractiveZmodemPending(true)
+    let keepPending = false
+
+    try {
+      // Wait for any in-flight monitor probe or probeChannel operation to finish
+      // cleanly instead of cancelling it mid-flight and leaking markers/output.
+      const monitorDeadline = Date.now() + 5000
+      while (this.monitorProbePending || this.probeChannel?.hasActiveOperation?.()) {
+        if (this.status !== 'connected' || !this.shellStream || !this.shellStream.writable) {
+          throw new Error('SSH 连接未就绪或已断开')
+        }
+        if (this.probeChannel?.isAtBastionMenu()) {
+          throw new Error(t('terminal.sftp.bastionMenuHint'))
+        }
+        if (this.zmodemHandler?.isSessionActive()) {
+          throw new Error(t('terminal.sftp.zmodemBusy'))
+        }
+        if (Date.now() >= monitorDeadline) {
+          throw new Error(t('terminal.sftp.zmodemWaitMonitorTimeout'))
+        }
+        await new Promise((resolve) => setTimeout(resolve, 40))
+      }
+
+      if (this.status !== 'connected' || !this.shellStream || !this.shellStream.writable) {
+        throw new Error('SSH 连接未就绪或已断开')
+      }
+      if (this.probeChannel?.isAtBastionMenu()) {
+        throw new Error(t('terminal.sftp.bastionMenuHint'))
+      }
+      if (this.zmodemHandler?.isSessionActive()) {
+        throw new Error(t('terminal.sftp.zmodemBusy'))
+      }
+
+      if (this.probeChannel) {
+        // If we are already at a recognized prompt with no pending input, allow
+        // the short foreground output/input quiet window to settle before giving up.
+        const settleDeadline = Date.now() + 800
+        while (!this.probeChannel.isIdleAtPrompt(Date.now(), false)) {
+          if (!this.probeChannel.isIdleAtPrompt(Date.now(), true) || Date.now() >= settleDeadline) {
+            throw new Error(t('terminal.sftp.zmodemTerminalBusy'))
+          }
+          await new Promise((resolve) => setTimeout(resolve, 40))
+          if (this.monitorProbePending || this.probeChannel.hasActiveOperation?.() || this.zmodemHandler?.isSessionActive()) {
+            throw new Error(t('terminal.sftp.zmodemTerminalBusy'))
+          }
+        }
+      }
+
+      if (queuedLocalPaths !== undefined) {
+        this.zmodemHandler?.setQueuedSendFilePaths(queuedLocalPaths.length > 0 ? queuedLocalPaths : null)
+      }
+
+      this.zmodemLaunchAwaitingHandshake = true
+      this.zmodemLaunchSawOutput = false
+      keepPending = true
+
+      if (this.probeChannel) {
+        this.probeChannel.handleUserInput(`${command}\r`)
+      } else {
+        this.shellStream!.write(`${command}\r`)
+      }
+    } finally {
+      if (!keepPending) {
+        this.clearPendingZmodemState()
+      }
+    }
   }
 
-  public triggerZmodemUpload(remoteDir: string, localPaths?: string[]): void {
+  public async triggerZmodemDownload(remotePath: string): Promise<void> {
+    this.ensureMainShellZmodemReady()
+    const { dialectQuoted } = this.quoteForActiveDialect(remotePath)
+    await this.runInteractiveZmodemCommand(`sz ${dialectQuoted}`)
+  }
+
+  public async triggerZmodemUpload(remoteDir: string, localPaths?: string[]): Promise<void> {
     this.ensureMainShellZmodemReady()
     const targetDir = (remoteDir || '').trim() || '.'
     const { posixQuoted, dialect } = this.quoteForActiveDialect(targetDir)
     const validLocalPaths = (localPaths || []).filter(Boolean)
-    this.zmodemHandler?.setQueuedSendFilePaths(validLocalPaths.length > 0 ? validLocalPaths : null)
-    this.probeChannel?.cancelActiveProbe()
     const subshellCmd = `cd -- ${posixQuoted} && rz`
     const command = dialect === 'fish'
       ? `sh -c ${quoteForFish(subshellCmd)}`
       : dialect === 'csh'
         ? `sh -c ${quoteForCsh(subshellCmd)}`
         : `(${subshellCmd})`
-    this.shellStream!.write(`${command}\r`)
+    await this.runInteractiveZmodemCommand(command, validLocalPaths)
   }
 
   public async getSftpClient(): Promise<any> {
@@ -1221,6 +1466,9 @@ export class SshEngineSession {
     }
     // Unknown state (no probe verdict yet): conservatively stay on native SFTP
     // so we never inject shell commands into an unrecognized bastion menu.
+    if (this.lastBastionHostVerdict) {
+      return this.lastBastionHostVerdict.onBastionHost
+    }
     return true
   }
 
@@ -1319,6 +1567,9 @@ export class SshEngineSession {
       }
       this.sftpClient = null
     }
+    this.clearPendingZmodemState()
+    this.zmodemWasActive = false
+    this.lastBastionHostVerdict = null
     this.closeNativeSftpClient()
     if (this.probeChannel) {
       this.probeChannel.dispose()
@@ -1326,8 +1577,10 @@ export class SshEngineSession {
     }
     this.bastionIdentity = null
     this.lastHardwareStats = null
+    this.lastBastionHostVerdict = null
     this.monitorProbeCount = 0
     this.activeSftpTransfers = 0
+    this.clearPendingZmodemState()
     if (this.shellStream) {
       this.shellStream.removeAllListeners()
       try {

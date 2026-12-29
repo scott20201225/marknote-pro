@@ -1995,7 +1995,10 @@
       "chooseUploadModeTitle": "Upload-Modus wählen",
       "chooseUploadModeMessage": "Mit Zielhost über eine indirekte Bastion-Shell verbunden. Modus für Upload nach \"{dir}\" wählen: ZMODEM führt `rz` direkt im Hauptterminal aus (schneller, belegt das Terminal); SFTP überträgt im Hintergrund (kompatibler).",
       "zmodemUploadMode": "ZMODEM-Modus (rz)",
-      "zmodemUploadStarted": "ZMODEM-Upload (rz) im Terminal gestartet nach: {dir}"
+      "zmodemUploadStarted": "ZMODEM-Upload (rz) im Terminal gestartet nach: {dir}",
+      "zmodemBusy": "Eine ZMODEM-Übertragung oder ein Startvorgang läuft bereits. Bitte warten.",
+      "zmodemWaitMonitorTimeout": "Zeitüberschreitung beim Warten auf die laufende Terminal-Überwachungsabfrage. Bitte erneut versuchen.",
+      "zmodemTerminalBusy": "Das Terminal führt gerade einen Befehl aus oder enthält nicht gesendete Eingaben. Kehren Sie vor dem Start von ZMODEM zu einer freien Eingabeaufforderung zurück."
     },
     "zmodem": {},
     "stats": {

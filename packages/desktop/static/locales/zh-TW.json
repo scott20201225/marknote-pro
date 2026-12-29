@@ -2031,7 +2031,10 @@
       "chooseUploadModeTitle": "選擇上傳方式",
       "chooseUploadModeMessage": "目前處於跳板機間接登入的目標主機，請選擇上傳到「{dir}」的方式：ZMODEM 模式直接在主終端執行 rz（較快，會佔用主終端）；SFTP 模式背景分片傳輸（較穩定，不佔用主終端）。",
       "zmodemUploadMode": "ZMODEM 模式 (rz)",
-      "zmodemUploadStarted": "已在主終端執行 rz 上傳到: {dir}"
+      "zmodemUploadStarted": "已在主終端執行 rz 上傳到: {dir}",
+      "zmodemBusy": "目前已有 ZMODEM 傳輸或啟動流程正在進行，請稍候。",
+      "zmodemWaitMonitorTimeout": "等待終端機監控探針完成逾時，請稍後重試。",
+      "zmodemTerminalBusy": "目前終端機正在執行指令或存在未送出的輸入，請等待回到空提示字元後再發起 ZMODEM 傳輸。"
     },
     "zmodem": {},
     "stats": {

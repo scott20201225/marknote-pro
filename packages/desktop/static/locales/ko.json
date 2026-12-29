@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "업로드 방식 선택",
       "chooseUploadModeMessage": "배스천 간접 셸을 통해 대상 호스트에 연결되었습니다. \"{dir}\"에 업로드할 방식을 선택하세요: ZMODEM 모드는 메인 터미널에서 `rz`를 직접 실행하며(빠름, 터미널 사용), SFTP 모드는 백그라운드에서 전송합니다(호환성 우수).",
       "zmodemUploadMode": "ZMODEM 모드 (rz)",
-      "zmodemUploadStarted": "메인 터미널에서 ZMODEM (rz) 업로드를 시작했습니다: {dir}"
+      "zmodemUploadStarted": "메인 터미널에서 ZMODEM (rz) 업로드를 시작했습니다: {dir}",
+      "zmodemBusy": "ZMODEM 전송 또는 시작 작업이 이미 진행 중입니다. 잠시 기다려 주세요.",
+      "zmodemWaitMonitorTimeout": "활성 터미널 모니터 프로브 완료 대기 시간이 초과되었습니다. 다시 시도해 주세요.",
+      "zmodemTerminalBusy": "터미널에서 명령이 실행 중이거나 전송되지 않은 입력이 있습니다. ZMODEM을 시작하기 전에 유휴 셸 프롬프트로 돌아간 후 다시 시도하세요."
     },
     "zmodem": {},
     "stats": {

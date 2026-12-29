@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "Yükleme Modunu Seç",
       "chooseUploadModeMessage": "Dolaylı bastion kabuğu üzerinden hedef ana bilgisayara bağlısınız. \"{dir}\" konumuna yükleme yöntemini seçin: ZMODEM modu ana terminalde doğrudan `rz` çalıştırır (daha hızlı, terminali kullanır); SFTP modu arka planda aktarır.",
       "zmodemUploadMode": "ZMODEM Modu (rz)",
-      "zmodemUploadStarted": "Terminalde ZMODEM (rz) yüklemesi başlatıldı: {dir}"
+      "zmodemUploadStarted": "Terminalde ZMODEM (rz) yüklemesi başlatıldı: {dir}",
+      "zmodemBusy": "Bir ZMODEM aktarımı veya başlatma işlemi zaten devam ediyor. Lütfen bekleyin.",
+      "zmodemWaitMonitorTimeout": "Etkin terminal izleme yoklamasının tamamlanması beklenirken zaman aşımı oluştu. Lütfen tekrar deneyin.",
+      "zmodemTerminalBusy": "Terminal şu anda bir komut çalıştırıyor veya gönderilmemiş girdi içeriyor. ZMODEM başlatmadan önce boşta bir kabuk istemine dönün."
     },
     "zmodem": {},
     "stats": {

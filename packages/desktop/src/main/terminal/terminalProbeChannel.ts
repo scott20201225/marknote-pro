@@ -142,7 +142,6 @@ export class TerminalProbeChannel {
 
   public handleTerminalData(text: string): void {
     if (this.disposed || !text) return
-    this.lastOutputTime = Date.now()
     this.updateTerminalState(text)
 
     if (this.discardingUntilPrompt) {
@@ -166,6 +165,7 @@ export class TerminalProbeChannel {
       return
     }
 
+    this.lastOutputTime = Date.now()
     this.awaitingCommandOutput = false
     this.forwardToTerminal(text)
   }
@@ -355,6 +355,10 @@ export class TerminalProbeChannel {
     if (/^no assets$/i.test(last)) return true
     if (/^(?:请选择|输入.*搜索|搜索|主机列表)\s*[:：]?\s*$/.test(last)) return true
     return /^(?:opt|search|host|select|choice|menu|option|\[\s*(?:host|opt|search|select|menu|choice|asset|target)[^\]]*\])\s*[:：>＞]?\s*$/i.test(last)
+  }
+
+  public hasActiveOperation(): boolean {
+    return Boolean(this.capture || this.discardingUntilPrompt)
   }
 
   public cancelActiveProbe(): void {
@@ -577,6 +581,10 @@ export class TerminalProbeChannel {
         this.capture = null
         clearTimeout(capture.timer)
         if (visibleText.length > 0) {
+          const trimmedVisible = stripAnsi(visibleText).trim()
+          if (trimmedVisible && !this.isRecognizedShellPrompt(trimmedVisible)) {
+            this.lastOutputTime = Date.now()
+          }
           this.pendingClearLine = false
           this.onTerminalData('\r\x1b[K' + visibleText)
         } else {

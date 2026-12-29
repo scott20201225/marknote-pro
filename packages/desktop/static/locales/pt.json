@@ -1994,7 +1994,10 @@
       "chooseUploadModeTitle": "Escolher modo de envio",
       "chooseUploadModeMessage": "Conectado a um host de destino por shell indireto de bastion. Escolha como enviar para \"{dir}\": o modo ZMODEM executa `rz` no terminal principal (mais rápido, ocupa o terminal); o modo SFTP transfere em segundo plano (mais compatível).",
       "zmodemUploadMode": "Modo ZMODEM (rz)",
-      "zmodemUploadStarted": "Envio ZMODEM (rz) iniciado no terminal para: {dir}"
+      "zmodemUploadStarted": "Envio ZMODEM (rz) iniciado no terminal para: {dir}",
+      "zmodemBusy": "Já existe uma transferência ou inicialização ZMODEM em andamento. Aguarde.",
+      "zmodemWaitMonitorTimeout": "Tempo esgotado ao aguardar a conclusão da sonda de monitoramento do terminal. Tente novamente.",
+      "zmodemTerminalBusy": "O terminal está executando um comando ou possui entrada pendente. Retorne a um prompt ocioso antes de iniciar o ZMODEM."
     },
     "zmodem": {},
     "stats": {
