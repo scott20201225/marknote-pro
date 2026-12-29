@@ -1,4 +1,4 @@
-import { ipcMain, BrowserWindow, dialog, Menu, MenuItem, clipboard } from 'electron'
+import { app, ipcMain, BrowserWindow, dialog, Menu, MenuItem, clipboard } from 'electron'
 import * as path from 'path'
 import * as fs from 'fs'
 import { SshEngineSession, triggerLocalNetworkPrompt } from './sshEngine'
@@ -30,7 +30,46 @@ export class TerminalManager {
   private static instance: TerminalManager | null = null
   private sessions = new Map<string, AnySession>()
   private serverStore = new TerminalServerStore()
-  private pending2faResolvers = new Map<string, (val: string) => void>()
+  private pending2faResolvers = new Map<
+    string,
+    { resolve: (val: string) => void; sessionId: string; senderId: number }
+  >()
+  private watchedSenderIds = new Set<number>()
+
+  private clearPending2faForSession(sessionId: string): void {
+    for (const [promptId, entry] of this.pending2faResolvers.entries()) {
+      if (entry.sessionId === sessionId) {
+        this.pending2faResolvers.delete(promptId)
+        try {
+          entry.resolve('')
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  private clearPending2faForSender(senderId: number): void {
+    for (const [promptId, entry] of this.pending2faResolvers.entries()) {
+      if (entry.senderId === senderId) {
+        this.pending2faResolvers.delete(promptId)
+        try {
+          entry.resolve('')
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  private getSshSessionOrThrow(sessionId: string): SshEngineSession {
+    const s = this.sessions.get(sessionId)
+    if (!s) throw new Error(t('terminal.sessionNotFound'))
+    if (!(s instanceof SshEngineSession)) {
+      throw new Error('SFTP is only supported for SSH sessions')
+    }
+    return s
+  }
 
   public static getInstance(): TerminalManager {
     if (!TerminalManager.instance) {
@@ -58,6 +97,7 @@ export class TerminalManager {
         })
 
         // Cleanup old engine session if reconnecting an existing session
+        this.clearPending2faForSession(sessionId)
         const oldSession = this.sessions.get(sessionId)
         if (oldSession) {
           try {
@@ -66,6 +106,15 @@ export class TerminalManager {
             // ignore
           }
           this.sessions.delete(sessionId)
+        }
+
+        if (sender && !sender.isDestroyed() && !this.watchedSenderIds.has(sender.id)) {
+          const senderId = sender.id
+          this.watchedSenderIds.add(senderId)
+          sender.once('destroyed', () => {
+            this.watchedSenderIds.delete(senderId)
+            this.clearPending2faForSender(senderId)
+          })
         }
 
         const callbacks = {
@@ -91,16 +140,18 @@ export class TerminalManager {
           },
           on2faPrompt: async (prompt: string, instruction?: string) => {
             return new Promise<string>((resolve) => {
-              const promptId = `2fa_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
-              this.pending2faResolvers.set(promptId, resolve)
-              if (sender && !sender.isDestroyed()) {
-                sender.send('mt::terminal:2fa-prompt', {
-                  sessionId,
-                  promptId,
-                  prompt,
-                  instruction
-                })
+              if (!sender || sender.isDestroyed()) {
+                resolve('')
+                return
               }
+              const promptId = `2fa_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+              this.pending2faResolvers.set(promptId, { resolve, sessionId, senderId: sender.id })
+              sender.send('mt::terminal:2fa-prompt', {
+                sessionId,
+                promptId,
+                prompt,
+                instruction
+              })
             })
           },
           onTransferProgress: (progress: ISftpTransferProgress) => {
@@ -135,6 +186,7 @@ export class TerminalManager {
             return session.connect()
           }
         }).catch((err) => {
+          this.clearPending2faForSession(sessionId)
           callbacks.onData(`\r\n\x1b[31;1m${t('terminal.connectionFailed', { error: err?.message || err })}\x1b[0m\r\n`)
           callbacks.onStatus({ ...session.getSessionInfo(), status: 'error', error: err?.message || String(err) })
         })
@@ -156,6 +208,7 @@ export class TerminalManager {
 
     // 3. Disconnect
     ipcMain.handle('mt::terminal:disconnect', async (_event, sessionId: string) => {
+      this.clearPending2faForSession(sessionId)
       const s = this.sessions.get(sessionId)
       if (s) {
         s.cleanup()
@@ -187,17 +240,16 @@ export class TerminalManager {
 
     // 4. 2FA Answer
     ipcMain.on('mt::terminal:2fa-answer', (_event, { promptId, code }: { promptId: string; code: string }) => {
-      const resolve = this.pending2faResolvers.get(promptId)
-      if (resolve) {
-        resolve(code)
+      const entry = this.pending2faResolvers.get(promptId)
+      if (entry) {
         this.pending2faResolvers.delete(promptId)
+        entry.resolve(code)
       }
     })
 
     // 5. SFTP Operations
     ipcMain.handle('mt::terminal:sftp-list', async (_event, sessionId: string, dirPath: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       const items = await SftpManager.listDir(sftp, dirPath)
       return {
@@ -207,8 +259,7 @@ export class TerminalManager {
     })
 
     ipcMain.handle('mt::terminal:sftp-upload', async (_event, sessionId: string, localPath: string, remotePath: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       const sender = _event.sender
       return SftpManager.uploadFile(sftp, localPath, remotePath, (progress) => {
@@ -219,18 +270,23 @@ export class TerminalManager {
     })
 
     ipcMain.handle('mt::terminal:sftp-download', async (_event, sessionId: string, remotePath: string, targetLocalPath?: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
 
       let localPath = targetLocalPath
       if (!localPath) {
         const defaultFileName = path.posix.basename(remotePath)
         let defaultPath: string | undefined
-        if (process.env.HOME) {
-          const downloadDir = path.join(process.env.HOME, 'Downloads')
-          if (fs.existsSync(downloadDir)) {
-            defaultPath = path.join(downloadDir, defaultFileName)
+        let downloadDir: string | undefined
+        try {
+          downloadDir = app.getPath('downloads')
+        } catch {
+          const home = process.env.HOME || process.env.USERPROFILE
+          if (home) {
+            downloadDir = path.join(home, 'Downloads')
           }
+        }
+        if (downloadDir && fs.existsSync(downloadDir)) {
+          defaultPath = path.join(downloadDir, defaultFileName)
         }
 
         const win = BrowserWindow.fromWebContents(_event.sender) || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
@@ -269,36 +325,31 @@ export class TerminalManager {
     })
 
     ipcMain.handle('mt::terminal:sftp-mkdir', async (_event, sessionId: string, remotePath: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.mkdir(sftp, remotePath)
     })
 
     ipcMain.handle('mt::terminal:sftp-delete', async (_event, sessionId: string, remotePath: string, isDirectory: boolean) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.deleteItem(sftp, remotePath, isDirectory)
     })
 
     ipcMain.handle('mt::terminal:sftp-rename', async (_event, sessionId: string, oldPath: string, newPath: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.rename(sftp, oldPath, newPath)
     })
 
     ipcMain.handle('mt::terminal:sftp-read', async (_event, sessionId: string, remotePath: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.readFile(sftp, remotePath)
     })
 
     ipcMain.handle('mt::terminal:sftp-write', async (_event, sessionId: string, remotePath: string, content: string) => {
-      const s = this.sessions.get(sessionId) as SshEngineSession | undefined
-      if (!s) throw new Error(t('terminal.sessionNotFound'))
+      const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.writeFile(sftp, remotePath, content)
     })

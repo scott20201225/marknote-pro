@@ -174,7 +174,7 @@ describe('ShellSftpClient abort semantics', () => {
         }
       )
       ;(session as any).status = 'connected'
-      ;(session as any).monitorProbePending = true
+      ;(session as any).monitorProbeCount = 1
       const spy = vi.spyOn(session as any, 'runShellSftpCommand')
       const client = new ShellSftpClient((command, timeoutMs, options) =>
         (session as any).runShellSftpCommand(command, timeoutMs, options)

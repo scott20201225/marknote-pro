@@ -203,6 +203,81 @@ describe('TerminalProbeChannel', () => {
     expect(channel.isIdleAtPrompt()).toBe(true)
   })
 
+  it('carries split SS3 and CSI input escape sequences across chunks', () => {
+    advanceIdle()
+    channel.handleUserInput('\x1b')
+    channel.handleUserInput('[')
+    channel.handleUserInput('A')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+
+    channel.handleUserInput('\x7f')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+
+    channel.handleUserInput('\x1b')
+    channel.handleUserInput('O')
+    channel.handleUserInput('B')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+
+    channel.handleUserInput('\x7f')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+  })
+
+  it('rejects progress percentages as prompts while keeping valid zsh % prompts', () => {
+    advanceIdle()
+    for (const line of ['\r\nprogress: 100%', '\r\nbuild: 98%', '\r\ndownload 42.5%', '\r\n100%']) {
+      channel.handleTerminalData(line)
+      vi.advanceTimersByTime(800)
+      expect(channel.isIdleAtPrompt()).toBe(false)
+    }
+    for (const prompt of ['\r\nuser@host ~ % ', '\r\n[user@host ~]% ', '\r\nhost:~% ']) {
+      channel.handleTerminalData(prompt)
+      vi.advanceTimersByTime(800)
+      expect(channel.isIdleAtPrompt()).toBe(true)
+    }
+  })
+
+  it('captures large multi-chunk base64 payloads incrementally without data loss', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('cat big')
+    const wrapped = stream.writes[0]
+    const begin = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    const payload = Buffer.alloc(128 * 1024, 0x41).toString('base64')
+    channel.handleTerminalData(wrapped.slice(0, -1) + '\r\n')
+    channel.handleTerminalData(`${begin}\r\n`)
+    for (let i = 0; i < payload.length; i += 4096) {
+      channel.handleTerminalData(payload.slice(i, i + 4096))
+    }
+    channel.handleTerminalData(`\r\n${end}\r\nroot@host:~# `)
+
+    const output = await promise
+    expect(output.replace(/\s+/g, '')).toBe(payload)
+  })
+
+  it('detects discardEndMarker split across chunks after timeout', async () => {
+    advanceIdle()
+    const promise = channel.runCommand('slow cmd')
+    const pending = promise.catch((err) => err)
+    const wrapped = stream.writes[0]
+    const begin = wrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+    const end = begin.replace('_BEGIN__', '_END__')
+
+    vi.advanceTimersByTime(5000)
+    await expect(pending).resolves.toMatchObject({ code: 'BUSY' })
+
+    const splitAt = Math.floor(end.length / 2)
+    channel.handleTerminalData('late-junk\r\n' + end.slice(0, splitAt))
+    channel.handleTerminalData(end.slice(splitAt) + '\r\n')
+    forwarded = []
+    channel.handleTerminalData('after-resume\r\n')
+    expect(forwarded.join('')).toContain('after-resume')
+  })
+
   it('does not treat REPL or bastion menu prompts as shell prompts', () => {
     advanceIdle()
     for (const prompt of ['\r\n>>> ', '\r\nmysql> ', '\r\nOpt> ', '\r\n[Host]> ', '\r\nSearch: ']) {

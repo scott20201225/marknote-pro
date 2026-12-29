@@ -7,9 +7,36 @@ import type { ITerminalConnectionConfig } from '../../shared/types/terminal'
 export class TerminalServerStore {
   private filePath: string
 
-  constructor() {
-    const userDataPath = app.getPath('userData')
-    this.filePath = path.join(userDataPath, 'terminal_servers.json')
+  constructor(filePath?: string) {
+    if (filePath) {
+      this.filePath = filePath
+    } else {
+      const userDataPath = app.getPath('userData')
+      this.filePath = path.join(userDataPath, 'terminal_servers.json')
+    }
+  }
+
+  private writeAtomic(list: ITerminalConnectionConfig[]): void {
+    const dir = path.dirname(this.filePath)
+    fs.mkdirSync(dir, { recursive: true })
+    const tempPath = `${this.filePath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+    try {
+      fs.writeFileSync(tempPath, JSON.stringify(list, null, 2), { encoding: 'utf-8', mode: 0o600 })
+      fs.chmodSync(tempPath, 0o600)
+      fs.renameSync(tempPath, this.filePath)
+      try {
+        fs.chmodSync(this.filePath, 0o600)
+      } catch {
+        // ignore chmod fallback errors on filesystems without POSIX permissions
+      }
+    } catch (err) {
+      try {
+        if (fs.existsSync(tempPath)) fs.unlinkSync(tempPath)
+      } catch {
+        // ignore temp cleanup failure
+      }
+      throw err
+    }
   }
 
   public getAll(): ITerminalConnectionConfig[] {
@@ -37,7 +64,7 @@ export class TerminalServerStore {
     }
 
     try {
-      fs.writeFileSync(this.filePath, JSON.stringify(list, null, 2), 'utf-8')
+      this.writeAtomic(list)
     } catch (e) {
       console.error('Failed to write terminal_servers.json', e)
     }
@@ -48,7 +75,7 @@ export class TerminalServerStore {
     let list = this.getAll()
     list = list.filter((s) => s.id !== id)
     try {
-      fs.writeFileSync(this.filePath, JSON.stringify(list, null, 2), 'utf-8')
+      this.writeAtomic(list)
     } catch (e) {
       console.error('Failed to update terminal_servers.json', e)
     }

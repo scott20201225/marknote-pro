@@ -362,13 +362,13 @@ export interface IpcInvokeChannels {
   'mt::terminal:stats-refresh': { args: [sessionId: string, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:stats-set-active': { args: [sessionId: string, active: boolean, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:sftp-list': { args: [sessionId: string, dirPath: string]; ret: { items: ISftpItem[]; currentPath: string } }
-  'mt::terminal:sftp-upload': { args: [sessionId: string, localPath: string, remotePath: string]; ret: boolean }
-  'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath?: string]; ret: boolean }
+  'mt::terminal:sftp-upload': { args: [sessionId: string, localPath: string, remotePath: string]; ret: void }
+  'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath?: string]; ret: { canceled: boolean; localPath?: string } }
   'mt::terminal:sftp-read': { args: [sessionId: string, remotePath: string]; ret: string }
-  'mt::terminal:sftp-write': { args: [sessionId: string, remotePath: string, content: string]; ret: boolean }
-  'mt::terminal:sftp-mkdir': { args: [sessionId: string, remotePath: string]; ret: boolean }
-  'mt::terminal:sftp-delete': { args: [sessionId: string, remotePath: string, isDirectory: boolean]; ret: boolean }
-  'mt::terminal:sftp-rename': { args: [sessionId: string, oldPath: string, newPath: string]; ret: boolean }
+  'mt::terminal:sftp-write': { args: [sessionId: string, remotePath: string, content: string]; ret: void }
+  'mt::terminal:sftp-mkdir': { args: [sessionId: string, remotePath: string]; ret: void }
+  'mt::terminal:sftp-delete': { args: [sessionId: string, remotePath: string, isDirectory: boolean]; ret: void }
+  'mt::terminal:sftp-rename': { args: [sessionId: string, oldPath: string, newPath: string]; ret: void }
   'mt::terminal:show-context-menu': { args: [payload: { hasSelection: boolean; hasClipboard?: boolean }]; ret: string | null }
   'mt::terminal:list-serial-ports': { args: []; ret: Array<{ path: string; manufacturer?: string }> }
   'mt::terminal:get-stored-servers': { args: []; ret: ITerminalConnectionConfig[] }

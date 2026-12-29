@@ -34,9 +34,10 @@ export const useTerminalStore = defineStore('terminal', () => {
   const selectedThemeName = ref(localStorage.getItem('mt::term:theme') || 'auto')
 
   // SFTP Drawer state: session-isolated map (sessionId -> boolean)
+  type ITrackedSftpTransfer = ISftpTransferProgress & { sessionId?: string }
   const sftpDrawerOpenMap = ref<Record<string, boolean>>({})
   const sftpEverOpenedMap = ref<Record<string, boolean>>({})
-  const sftpTransfers = ref<ISftpTransferProgress[]>([])
+  const sftpTransfers = ref<ITrackedSftpTransfer[]>([])
 
   function isSftpOpen(sessionId: string): boolean {
     if (!sessionId) return false
@@ -117,7 +118,9 @@ export const useTerminalStore = defineStore('terminal', () => {
       'mt::terminal:stats-status',
       (_event, { sessionId, status }: { sessionId: string; status: HardwareStatsStatus }) => {
         sessionStatsStatus.value[sessionId] = status
-        if (status === 'bastion' || status === 'collecting' || status === 'error' || status === 'unsupported' || status === 'waiting') {
+        // Only clear cached host stats when returning to the bastion menu; keep
+        // them across transient collecting/waiting/error polls to avoid UI flicker.
+        if (status === 'bastion') {
           delete sessionStats.value[sessionId]
         }
       }
@@ -130,12 +133,13 @@ export const useTerminalStore = defineStore('terminal', () => {
     })
 
     // Listen for SFTP progress
-    window.electron.ipcRenderer.on('mt::terminal:sftp-progress', (_event, { progress }: { sessionId: string; progress: ISftpTransferProgress }) => {
+    window.electron.ipcRenderer.on('mt::terminal:sftp-progress', (_event, { sessionId, progress }: { sessionId: string; progress: ISftpTransferProgress }) => {
+      const tracked: ITrackedSftpTransfer = { ...progress, sessionId }
       const existingIdx = sftpTransfers.value.findIndex((t) => t.id === progress.id)
       if (existingIdx >= 0) {
-        sftpTransfers.value[existingIdx] = progress
+        sftpTransfers.value[existingIdx] = tracked
       } else {
-        sftpTransfers.value.push(progress)
+        sftpTransfers.value.push(tracked)
       }
     })
   }
@@ -241,6 +245,8 @@ export const useTerminalStore = defineStore('terminal', () => {
       delete sessionStatsStatus.value[sessionId]
       sessionDimensions.delete(sessionId)
       dataListeners.delete(sessionId)
+      sessionDataBuffers.delete(sessionId)
+      sftpTransfers.value = sftpTransfers.value.filter((item) => item.sessionId !== sessionId)
 
       if (activeSessionId.value === sessionId) {
         activeSessionId.value = sessions.value.length > 0 ? sessions.value[sessions.value.length - 1].id : ''

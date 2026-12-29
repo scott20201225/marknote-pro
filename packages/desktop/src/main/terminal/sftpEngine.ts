@@ -1,50 +1,82 @@
+import { createHash } from 'crypto'
 import * as path from 'path'
 import * as fs from 'fs'
 import type { ISftpItem, ISftpTransferProgress } from '../../shared/types/terminal'
 
+const MAX_FILENAME_BYTES = 255
+
+/**
+ * Generates a sibling `.tmp` download path in the same directory as `localPath`
+ * while guaranteeing the temp basename stays within 255 UTF-8 bytes.
+ */
+export function buildTempDownloadPath(localPath: string): string {
+  const dir = path.dirname(localPath)
+  const base = path.basename(localPath)
+  const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+  const candidate = `${base}${suffix}`
+  if (Buffer.byteLength(candidate, 'utf8') <= MAX_FILENAME_BYTES) {
+    return path.join(dir, candidate)
+  }
+  const hash = createHash('sha256').update(base).digest('hex').slice(0, 16)
+  const safeSuffix = `-${hash}${suffix}`
+  const maxPrefixBytes = Math.max(8, MAX_FILENAME_BYTES - Buffer.byteLength(safeSuffix, 'utf8'))
+  let prefix = base
+  while (prefix.length > 0 && Buffer.byteLength(prefix, 'utf8') > maxPrefixBytes) {
+    prefix = prefix.slice(0, -1)
+  }
+  return path.join(dir, `${prefix}${safeSuffix}`)
+}
+
 export class SftpManager {
   public static async listDir(sftp: any, dirPath: string): Promise<ISftpItem[]> {
-    const rawPath = (!dirPath || dirPath === '.') ? '.' : dirPath
-    const resolvedPath = await new Promise<string>((resolve) => {
-      sftp.realpath(rawPath, (err: any, target: string) => {
-        if (err || !target) resolve(rawPath === '.' ? '/' : rawPath)
-        else resolve(target)
-      })
-    })
-
-    return new Promise((resolve, reject) => {
-      sftp.readdir(resolvedPath, (err: any, list: any[]) => {
-        if (err) return reject(err)
-
-        const items: ISftpItem[] = (list || []).map((file) => {
-          const isDir = file.longname ? file.longname.startsWith('d') : false
-          const isSymlink = file.longname ? file.longname.startsWith('l') : false
-          const size = file.attrs?.size || 0
-          const modifyTime = (file.attrs?.mtime || 0) * 1000
-
-          return {
-            name: file.filename,
-            path: path.posix.join(resolvedPath, file.filename),
-            isDirectory: isDir,
-            isSymlink,
-            size,
-            sizeFormatted: SftpManager.formatBytes(size),
-            modifyTime,
-            permissions: file.longname ? file.longname.split(' ')[0] : ''
-          }
+    const run = async (client: any): Promise<ISftpItem[]> => {
+      const rawPath = (!dirPath || dirPath === '.') ? '.' : dirPath
+      const resolvedPath = await new Promise<string>((resolve) => {
+        client.realpath(rawPath, (err: any, target: string) => {
+          if (err || !target) resolve(rawPath === '.' ? '/' : rawPath)
+          else resolve(target)
         })
-
-        // Sort folders first, then alphabetically
-        items.sort((a, b) => {
-          if (a.isDirectory && !b.isDirectory) return -1
-          if (!a.isDirectory && b.isDirectory) return 1
-          return a.name.localeCompare(b.name)
-        })
-
-        ;(items as any).currentPath = resolvedPath
-        resolve(items)
       })
-    })
+
+      return new Promise((resolve, reject) => {
+        client.readdir(resolvedPath, (err: any, list: any[]) => {
+          if (err) return reject(err)
+
+          const items: ISftpItem[] = (list || []).map((file) => {
+            const isDir = file.longname ? file.longname.startsWith('d') : false
+            const isSymlink = file.longname ? file.longname.startsWith('l') : false
+            const size = file.attrs?.size || 0
+            const modifyTime = (file.attrs?.mtime || 0) * 1000
+
+            return {
+              name: file.filename,
+              path: path.posix.join(resolvedPath, file.filename),
+              isDirectory: isDir,
+              isSymlink,
+              size,
+              sizeFormatted: SftpManager.formatBytes(size),
+              modifyTime,
+              permissions: file.longname ? file.longname.split(' ')[0] : ''
+            }
+          })
+
+          // Sort folders first, then alphabetically
+          items.sort((a, b) => {
+            if (a.isDirectory && !b.isDirectory) return -1
+            if (!a.isDirectory && b.isDirectory) return 1
+            return a.name.localeCompare(b.name)
+          })
+
+          ;(items as any).currentPath = resolvedPath
+          resolve(items)
+        })
+      })
+    }
+
+    if (typeof sftp?.withPinnedRoute === 'function') {
+      return sftp.withPinnedRoute(run)
+    }
+    return run(sftp)
   }
 
   public static async uploadFile(
@@ -54,6 +86,9 @@ export class SftpManager {
     onProgress: (progress: ISftpTransferProgress) => void
   ): Promise<void> {
     const stats = await fs.promises.stat(localPath)
+    if (!stats.isFile()) {
+      throw new Error('Only regular files can be uploaded')
+    }
     const totalBytes = stats.size
     const fileName = path.basename(localPath)
     const transferId = `up_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`
@@ -142,7 +177,7 @@ export class SftpManager {
     const fileName = path.posix.basename(remotePath)
     const transferId = `down_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`
     // Download into a sibling .tmp file first so failed/aborted transfers never overwrite existing files
-    const tempPath = `${localPath}.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
+    const tempPath = buildTempDownloadPath(localPath)
 
     return new Promise((resolve, reject) => {
       let lastTime = Date.now()

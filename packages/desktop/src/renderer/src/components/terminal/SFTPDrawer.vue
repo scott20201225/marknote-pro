@@ -251,7 +251,11 @@ const commonFileTemplates = [
   { label: 'Log', ext: 'log', defaultName: 'app.log' },
   { label: 'Python', ext: 'py', defaultName: 'main.py' }
 ]
-const transfers = computed(() => terminalStore.sftpTransfers)
+const transfers = computed(() => {
+  const sid = props.sessionId
+  if (!sid) return []
+  return terminalStore.sftpTransfers.filter((item) => item.sessionId === sid)
+})
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const targetUploadDir = ref<string>('')
 
@@ -280,6 +284,7 @@ const editorDialog = ref<{
   name: string
   content: string
   originalContent: string
+  lineEnding: '\r\n' | '\n'
 }>({
   visible: false,
   loading: false,
@@ -287,7 +292,8 @@ const editorDialog = ref<{
   path: '',
   name: '',
   content: '',
-  originalContent: ''
+  originalContent: '',
+  lineEnding: '\n'
 })
 
 function onPathEnter(): void {
@@ -347,19 +353,24 @@ function navigateParent(): void {
   goToPath(parent || '/')
 }
 
-function navigateBack(): void {
-  if (pathHistory.value.length > 1) {
+async function navigateBack(): Promise<void> {
+  if (pathHistory.value.length <= 1) return
+  const prev = pathHistory.value[pathHistory.value.length - 2]
+  try {
+    await loadDir(prev)
     pathHistory.value.pop()
-    const prev = pathHistory.value[pathHistory.value.length - 1]
-    currentPath.value = prev
-    void loadDir(prev).catch(() => {})
+  } catch {
+    // Keep current path and history intact when navigation fails.
   }
 }
 
-function goToPath(path: string): void {
-  currentPath.value = path
-  pathHistory.value.push(path)
-  void loadDir(path).catch(() => {})
+async function goToPath(targetPath: string): Promise<void> {
+  try {
+    await loadDir(targetPath)
+    pathHistory.value.push(currentPath.value || targetPath)
+  } catch {
+    // Keep current path and history intact when navigation fails.
+  }
 }
 
 function handleItemDblClick(item: ISftpFileItem): void {
@@ -430,6 +441,10 @@ async function onFilesSelected(event: Event): Promise<void> {
   for (let i = 0; i < target.files.length; i++) {
     const file = target.files[i]
     const localPath = window.electron.webUtils.getPathForFile(file)
+    if (!localPath) {
+      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: 'Unable to resolve local file path' }))
+      continue
+    }
     const remotePath = `${baseDir.replace(/\/$/, '')}/${file.name}`
     try {
       await window.electron.ipcRenderer.invoke(
@@ -454,6 +469,10 @@ async function handleDrop(e: DragEvent): Promise<void> {
   for (let i = 0; i < files.length; i++) {
     const file = files[i]
     const localPath = window.electron.webUtils.getPathForFile(file)
+    if (!localPath) {
+      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: 'Unable to resolve local file path' }))
+      continue
+    }
     const remotePath = `${currentPath.value.replace(/\/$/, '')}/${file.name}`
     try {
       await window.electron.ipcRenderer.invoke(
@@ -736,7 +755,8 @@ async function handleContextEdit(item: ISftpFileItem): Promise<void> {
     path: item.path,
     name: item.name,
     content: '',
-    originalContent: ''
+    originalContent: '',
+    lineEnding: '\n'
   }
 
   try {
@@ -745,9 +765,12 @@ async function handleContextEdit(item: ISftpFileItem): Promise<void> {
       props.sessionId,
       item.path
     )
-    const normalized = (content || '').replace(/\r\n/g, '\n')
+    const raw = content || ''
+    const lineEnding: '\r\n' | '\n' = raw.includes('\r\n') ? '\r\n' : '\n'
+    const normalized = raw.replace(/\r\n/g, '\n')
     editorDialog.value.content = normalized
     editorDialog.value.originalContent = normalized
+    editorDialog.value.lineEnding = lineEnding
   } catch (err: any) {
     ElMessage.error(t('terminal.sftp.loadFailed', { error: getSftpErrorMessage(err) }))
     editorDialog.value.visible = false
@@ -769,11 +792,15 @@ async function handleSaveEditor(closeAfterSave = true): Promise<void> {
 
   editorDialog.value.saving = true
   try {
+    const payload =
+      editorDialog.value.lineEnding === '\r\n'
+        ? editorDialog.value.content.replace(/\r?\n/g, '\r\n')
+        : editorDialog.value.content
     await window.electron.ipcRenderer.invoke(
       'mt::terminal:sftp-write',
       props.sessionId,
       editorDialog.value.path,
-      editorDialog.value.content
+      payload
     )
     editorDialog.value.originalContent = editorDialog.value.content
     ElMessage.success(t('terminal.sftp.saveSuccess'))

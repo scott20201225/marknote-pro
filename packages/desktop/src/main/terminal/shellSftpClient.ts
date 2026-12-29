@@ -52,8 +52,12 @@ export function buildAtomicReplaceCommand(tempPath: string, remotePath: string):
 export class ShellSftpClient {
   private queue: Promise<void> = Promise.resolve()
   private aborted = false
+  private ddFullblockSupport: boolean | null = null
 
-  constructor(private readonly runner: ShellFileCommandRunner) {}
+  constructor(
+    private readonly runner: ShellFileCommandRunner,
+    private readonly onTransferActivity?: (delta: 1 | -1) => void
+  ) {}
 
   public end(): void {
     this.aborted = true
@@ -76,15 +80,18 @@ export class ShellSftpClient {
   public readdir(resolvedPath: string, callback: (err: any, list?: any[]) => void): void {
     try {
       const dir = resolvedPath || '.'
+      // Avoid piping through `tr`, which would mask upstream `find`/`base64` exit codes.
       const command =
-        `if [ ! -e ${this.quote(dir)} ]; then printf '%s' 'No such file or directory'; false; ` +
-        `elif [ ! -d ${this.quote(dir)} ]; then printf '%s' 'Not a directory'; false; ` +
-        `elif [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
-        `printf '%s' 'Permission denied'; false; ` +
-        `elif ! find -- ${this.quote(dir)} -maxdepth 0 -printf '' >/dev/null 2>&1; then ` +
-        `printf '%s' 'Remote find does not support -printf'; false; ` +
-        `else LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
-        `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; fi`
+        `( set -- ${this.quote(dir)}; ` +
+        `if [ ! -e "$1" ]; then printf '%s' 'No such file or directory'; exit 1; ` +
+        `elif [ ! -d "$1" ]; then printf '%s' 'Not a directory'; exit 1; ` +
+        `elif [ ! -r "$1" ] || [ ! -x "$1" ]; then printf '%s' 'Permission denied'; exit 1; ` +
+        `elif ! command -v base64 >/dev/null 2>&1; then printf '%s' 'Remote base64 command not found'; exit 1; ` +
+        `elif ! find -- "$1" -maxdepth 0 -printf '' >/dev/null 2>&1; then printf '%s' 'Remote find does not support -printf'; exit 1; ` +
+        `else _t=$(mktemp 2>/dev/null || mktemp -t mtrc 2>/dev/null) || { printf '%s' 'Failed to create temp file for directory listing'; exit 1; }; ` +
+        `trap 'rm -f -- "$_t"' EXIT; ` +
+        `LC_ALL=C find -- "$1" -mindepth 1 -maxdepth 1 -printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' > "$_t" 2>/dev/null || { printf '%s' 'Failed to list directory'; exit 1; }; ` +
+        `base64 < "$_t" 2>/dev/null || { printf '%s' 'Remote base64 command failed'; exit 1; }; fi )`
       this.execOk(command, 60000).then(
       (output) => {
         const decoded = Buffer.from(output.replace(/\s+/g, ''), 'base64').toString('utf8')
@@ -200,6 +207,7 @@ export class ShellSftpClient {
   public createReadStream(remotePath: string): PassThrough {
     const stream = new PassThrough()
     void (async () => {
+      this.onTransferActivity?.(1)
       try {
         if (this.aborted) {
           if (!stream.destroyed) stream.destroy(new Error('SFTP session ended'))
@@ -232,6 +240,8 @@ export class ShellSftpClient {
         if (!stream.destroyed) stream.end()
       } catch (err) {
         if (!stream.destroyed) stream.destroy(err as Error)
+      } finally {
+        this.onTransferActivity?.(-1)
       }
     })()
     return stream
@@ -307,9 +317,36 @@ export class ShellSftpClient {
     return size
   }
 
+  private async supportsDdFullblock(): Promise<boolean> {
+    if (this.ddFullblockSupport !== null) return this.ddFullblockSupport
+    try {
+      await this.execOk('dd if=/dev/null bs=1 count=1 iflag=fullblock >/dev/null 2>&1', 5000)
+      this.ddFullblockSupport = true
+    } catch (err: any) {
+      const message = err?.message || String(err)
+      const transient =
+        err?.code === 'BUSY' ||
+        err?.code === 'MONITOR_BUSY' ||
+        err?.code === 'BASTION' ||
+        /timed out|interrupted|cancelled|disposed|ended|busy/i.test(message)
+      if (!transient) {
+        this.ddFullblockSupport = false
+      }
+      return false
+    }
+    return this.ddFullblockSupport
+  }
+
   private async readChunk(remotePath: string, chunkIndex: number, expectedSize?: number): Promise<Buffer> {
+    const useFullblock = await this.supportsDdFullblock()
+    const fullblockArg = useFullblock ? ' iflag=fullblock' : ''
     const output = await this.execOk(
-      `dd if=${this.quote(remotePath)} bs=${READ_CHUNK_SIZE} skip=${chunkIndex} count=1 2>/dev/null | base64 | tr -d '\\r\\n'`,
+      `( set -- ${this.quote(remotePath)}; ` +
+        `command -v base64 >/dev/null 2>&1 || { printf '%s' 'Remote base64 command not found'; exit 1; }; ` +
+        `_t=$(mktemp 2>/dev/null || mktemp -t mtrc 2>/dev/null) || { printf '%s' 'Failed to create temp file for read'; exit 1; }; ` +
+        `trap 'rm -f -- "$_t"' EXIT; ` +
+        `dd if="$1" bs=${READ_CHUNK_SIZE} skip=${chunkIndex} count=1${fullblockArg} > "$_t" 2>/dev/null || { printf '%s' 'Failed to read remote file'; exit 1; }; ` +
+        `base64 < "$_t" 2>/dev/null || { printf '%s' 'Remote base64 command failed'; exit 1; } )`,
       60000,
       20000,
       chunkIndex > 0
@@ -331,6 +368,7 @@ export class ShellSftpClient {
     const total = stats.size
     const tempPath = `${remotePath}.mt-upload-${randomBytes(4).toString('hex')}.tmp`
     const fd = await fs.promises.open(localPath, 'r')
+    this.onTransferActivity?.(1)
     try {
       await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
       if (total === 0) {
@@ -365,6 +403,7 @@ export class ShellSftpClient {
       }
       throw err
     } finally {
+      this.onTransferActivity?.(-1)
       await fd.close().catch(() => {})
     }
   }
@@ -375,6 +414,7 @@ export class ShellSftpClient {
     step?: (transferred: number, chunk: number, total: number) => void
   ): Promise<void> {
     const tempPath = `${remotePath}.mt-upload-${randomBytes(4).toString('hex')}.tmp`
+    this.onTransferActivity?.(1)
     try {
       await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
       if (data.length === 0) {
@@ -407,6 +447,8 @@ export class ShellSftpClient {
         }
       }
       throw err
+    } finally {
+      this.onTransferActivity?.(-1)
     }
   }
 
@@ -415,23 +457,26 @@ export class ShellSftpClient {
     localPath: string,
     step?: (transferred: number, chunk: number, total: number) => void
   ): Promise<void> {
-    const total = await this.fileSize(remotePath)
-    if (this.aborted) throw new Error('SFTP session ended')
-    const stream = fs.createWriteStream(localPath)
-    let streamError: Error | null = null
-    stream.on('error', (err) => {
-      streamError = err
-    })
-    const writeChunk = (chunk: Buffer): Promise<void> =>
-      new Promise((resolve, reject) => {
-        if (streamError) return reject(streamError)
-        stream.write(chunk, (err) => (err || streamError ? reject(err || streamError) : resolve()))
-      })
-    const finish = (): Promise<void> =>
-      new Promise((resolve, reject) => {
-        stream.end((err?: Error | null) => (err ? reject(err) : resolve()))
-      })
+    this.onTransferActivity?.(1)
+    let stream: fs.WriteStream | null = null
     try {
+      const total = await this.fileSize(remotePath)
+      if (this.aborted) throw new Error('SFTP session ended')
+      stream = fs.createWriteStream(localPath)
+      const activeStream = stream
+      let streamError: Error | null = null
+      activeStream.on('error', (err) => {
+        streamError = err
+      })
+      const writeChunk = (chunk: Buffer): Promise<void> =>
+        new Promise((resolve, reject) => {
+          if (streamError) return reject(streamError)
+          activeStream.write(chunk, (err) => (err || streamError ? reject(err || streamError) : resolve()))
+        })
+      const finish = (): Promise<void> =>
+        new Promise((resolve, reject) => {
+          activeStream.end((err?: Error | null) => (err ? reject(err) : resolve()))
+        })
       if (total === 0) {
         step?.(0, 0, 0)
         await finish()
@@ -452,8 +497,10 @@ export class ShellSftpClient {
       }
       await finish()
     } catch (err) {
-      stream.destroy()
+      stream?.destroy()
       throw err
+    } finally {
+      this.onTransferActivity?.(-1)
     }
   }
 }
@@ -476,14 +523,64 @@ export class BastionSftpClient {
     runner: ShellFileCommandRunner,
     private readonly getNativeSftp: () => Promise<any>,
     private readonly shouldUseNative: () => boolean,
-    private readonly closeNativeSftp: () => void
+    private readonly closeNativeSftp: () => void,
+    onTransferActivity?: (delta: 1 | -1) => void
   ) {
-    this.shell = new ShellSftpClient(runner)
+    this.shell = new ShellSftpClient(runner, onTransferActivity)
   }
 
   public end(): void {
     this.shell.end()
     this.closeNativeSftp()
+  }
+
+  /**
+   * Pins the backend route (`native` vs `shell`) for a compound operation such
+   * as `realpath` -> `readdir` so mid-operation host state changes cannot split
+   * steps across different hosts.
+   */
+  public withPinnedRoute<T>(fn: (pinnedSftp: any) => Promise<T>): Promise<T> {
+    const state = { useNative: this.shouldUseNative() }
+    const dispatchPinned = (method: string, args: any[], callback: SftpCallback): void => {
+      const routeNative = state.useNative
+      const clientPromise: Promise<any> = routeNative ? this.getNativeSftp() : Promise.resolve(this.shell)
+      const readOnlyFallback = method === 'realpath' || method === 'readdir'
+      clientPromise.then(
+        (client) => {
+          try {
+            client[method](...args, (err: any, ...results: any[]) => {
+              if (!routeNative && err?.code === 'BASTION' && readOnlyFallback) {
+                state.useNative = true
+                dispatchPinned(method, args, callback)
+                return
+              }
+              callback(err, ...results)
+            })
+          } catch (err) {
+            callback(err)
+          }
+        },
+        (err) => callback(err)
+      )
+    }
+
+    const pinned = {
+      realpath: (rawPath: string, callback: SftpCallback) => dispatchPinned('realpath', [rawPath], callback),
+      readdir: (resolvedPath: string, callback: SftpCallback) => dispatchPinned('readdir', [resolvedPath], callback),
+      fastPut: (localPath: string, remotePath: string, options: any, callback: SftpCallback) =>
+        dispatchPinned('fastPut', [localPath, remotePath, options], callback),
+      fastGet: (remotePath: string, localPath: string, options: any, callback: SftpCallback) =>
+        dispatchPinned('fastGet', [remotePath, localPath, options], callback),
+      mkdir: (remotePath: string, callback: SftpCallback) => dispatchPinned('mkdir', [remotePath], callback),
+      rmdir: (remotePath: string, callback: SftpCallback) => dispatchPinned('rmdir', [remotePath], callback),
+      unlink: (remotePath: string, callback: SftpCallback) => dispatchPinned('unlink', [remotePath], callback),
+      rename: (oldPath: string, newPath: string, callback: SftpCallback) =>
+        dispatchPinned('rename', [oldPath, newPath], callback),
+      writeFile: (remotePath: string, content: string, encoding: string, callback: SftpCallback) =>
+        dispatchPinned('writeFile', [remotePath, content, encoding], callback),
+      createReadStream: (remotePath: string) => this.createReadStreamWithRoute(remotePath, () => state.useNative)
+    }
+    return fn(pinned)
   }
 
   private dispatch(method: string, args: any[], callback: SftpCallback, forceNative = false): void {
@@ -545,10 +642,14 @@ export class BastionSftpClient {
   }
 
   public createReadStream(remotePath: string): PassThrough {
+    return this.createReadStreamWithRoute(remotePath, () => this.shouldUseNative())
+  }
+
+  private createReadStreamWithRoute(remotePath: string, resolveUseNative: () => boolean): PassThrough {
     const stream = new PassThrough()
-    const start = (forceNative: boolean): void => {
+    const start = (): void => {
       if (stream.destroyed) return
-      const useNative = forceNative || this.shouldUseNative()
+      const useNative = resolveUseNative()
       const clientPromise: Promise<any> = useNative ? this.getNativeSftp() : Promise.resolve(this.shell)
       clientPromise.then(
         (client) => {
@@ -582,7 +683,7 @@ export class BastionSftpClient {
         }
       )
     }
-    start(false)
+    start()
     return stream
   }
 }

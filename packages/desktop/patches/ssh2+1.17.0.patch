@@ -2,7 +2,7 @@ diff --git a/node_modules/ssh2/lib/protocol/chacha20.js b/node_modules/ssh2/lib/
 new file mode 100644
 --- /dev/null
 +++ b/node_modules/ssh2/lib/protocol/chacha20.js
-@@ -0,0 +1,123 @@
+@@ -0,0 +1,131 @@
 +'use strict';
 +
 +// Pure-JS ChaCha20 stream cipher fallback.
@@ -114,12 +114,20 @@ new file mode 100644
 +  setAutoPadding() {}
 +}
 +
-+function createChaCha20Cipher(key, iv) {
++const nativeChaCha20Supported = (() => {
 +  try {
-+    return crypto.createCipheriv('chacha20', key, iv);
++    crypto.createCipheriv('chacha20', Buffer.alloc(32), Buffer.alloc(16));
++    return true;
 +  } catch {
-+    return new ChaCha20Cipher(key, iv);
++    return false;
 +  }
++})();
++
++function createChaCha20Cipher(key, iv) {
++  if (nativeChaCha20Supported) {
++    return crypto.createCipheriv('chacha20', key, iv);
++  }
++  return new ChaCha20Cipher(key, iv);
 +}
 +
 +module.exports = {

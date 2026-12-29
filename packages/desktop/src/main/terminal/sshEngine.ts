@@ -144,7 +144,11 @@ export class SshEngineSession {
   public probe: LinuxHardwareProbe | null = null
   private probeChannel: TerminalProbeChannel | null = null
   private probeMode: HardwareProbeMode = 'default'
-  private monitorProbePending = false
+  private monitorProbeCount = 0
+  private activeSftpTransfers = 0
+  private get monitorProbePending(): boolean {
+    return this.monitorProbeCount > 0
+  }
   private bastionIdentity: { hostname?: string; ips: string[] } | null = null
   public status: ITerminalSessionInfo['status'] = 'connecting'
   public has2fa = false
@@ -407,7 +411,8 @@ export class SshEngineSession {
             this.closeNativeSftpClient()
             this.probeChannel?.dispose()
             this.probeChannel = null
-            this.monitorProbePending = false
+            this.monitorProbeCount = 0
+            this.activeSftpTransfers = 0
             this.status = 'disconnected'
             this.onStatusCallback(this.getSessionInfo())
           })
@@ -857,10 +862,22 @@ export class SshEngineSession {
       err.code = 'BUSY'
       throw err
     }
-    this.monitorProbePending = true
+    // Pause periodic monitor probes while an SFTP shell transfer is active so
+    // probes never preempt or interrupt long uploads/downloads.
+    if (this.activeSftpTransfers > 0) {
+      const err: any = new Error('Skipped monitor probe during active SFTP transfer')
+      err.code = 'BUSY'
+      throw err
+    }
+    this.monitorProbeCount++
     const deadline = Date.now() + Math.min(Math.max(timeoutMs, 1500), 5000)
     try {
       for (;;) {
+        if (this.activeSftpTransfers > 0) {
+          const err: any = new Error('Skipped monitor probe during active SFTP transfer')
+          err.code = 'BUSY'
+          throw err
+        }
         try {
           return await this.probeChannel.runCommand(command, timeoutMs)
         } catch (err: any) {
@@ -875,7 +892,7 @@ export class SshEngineSession {
         }
       }
     } finally {
-      this.monitorProbePending = false
+      this.monitorProbeCount = Math.max(0, this.monitorProbeCount - 1)
     }
   }
 
@@ -961,7 +978,10 @@ export class SshEngineSession {
         (command, timeoutMs, options) => this.runShellSftpCommand(command, timeoutMs, options),
         () => this.getNativeSftpClient(),
         () => this.shouldUseNativeBastionSftp(),
-        () => this.closeNativeSftpClient()
+        () => this.closeNativeSftpClient(),
+        (delta) => {
+          this.activeSftpTransfers = Math.max(0, this.activeSftpTransfers + delta)
+        }
       )
       return this.sftpClient
     }
@@ -972,14 +992,15 @@ export class SshEngineSession {
   private shouldUseNativeBastionSftp(): boolean {
     // A visible bastion menu is always served by the host's native SFTP.
     if (this.probeChannel?.isAtBastionMenu()) return true
-    // Monitor's shell probe already knows whether the current foreground shell
-    // is the bastion host or a nested target. Prefer that verdict over prompt
-    // text so SFTP switches together with monitoring after entering a target.
+    // Monitor's shell probe identifies whether the current foreground shell
+    // is the bastion host or a nested target. Only route through the active
+    // shell once a probe explicitly confirms we are on a target host.
     if (this.probeMode === 'bastion' && this.lastHardwareStats) {
-      if (this.lastHardwareStats.onBastionHost === false) return false
-      if (this.lastHardwareStats.onBastionHost === true) return true
+      return this.lastHardwareStats.onBastionHost !== false
     }
-    return false
+    // Unknown state (no probe verdict yet): conservatively stay on native SFTP
+    // so we never inject shell commands into an unrecognized bastion menu.
+    return true
   }
 
   private getNativeSftpClient(): Promise<any> {
@@ -1084,7 +1105,8 @@ export class SshEngineSession {
     }
     this.bastionIdentity = null
     this.lastHardwareStats = null
-    this.monitorProbePending = false
+    this.monitorProbeCount = 0
+    this.activeSftpTransfers = 0
     if (this.shellStream) {
       this.shellStream.removeAllListeners()
       try {

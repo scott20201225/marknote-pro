@@ -24,7 +24,9 @@ interface IProbeCapture {
   begin: string
   end: string
   wrapped: string
-  buffer: string
+  pendingLine: string
+  beginFound: boolean
+  payloadLines: string[]
   timer: NodeJS.Timeout
   resolve: (output: string) => void
   reject: (err: Error) => void
@@ -48,21 +50,6 @@ function stripAnsi(text: string): string {
     .replace(/\x1b[=>]/g, '')
 }
 
-function splitLinesWithEndings(input: string): string[] {
-  const lines: string[] = []
-  let start = 0
-  for (let index = 0; index < input.length; index++) {
-    if (input[index] === '\n') {
-      lines.push(input.slice(start, index + 1))
-      start = index + 1
-    }
-  }
-  if (start < input.length) {
-    lines.push(input.slice(start))
-  }
-  return lines
-}
-
 export class TerminalProbeChannel {
   private stream: IProbeWritable
   private onTerminalData: (text: string) => void
@@ -70,6 +57,8 @@ export class TerminalProbeChannel {
   private lastOutputTime = 0
   private lastInputTime = 0
   private pendingInputLine = ''
+  private inputEscapeCarry = ''
+  private inputEscapeCarryTime = 0
   private plainTail = ''
   private escapeCarry = ''
   private altScreen = false
@@ -82,6 +71,7 @@ export class TerminalProbeChannel {
   private discardTimer: NodeJS.Timeout | null = null
   private discardIdleTimer: NodeJS.Timeout | null = null
   private discardEndMarker: string | null = null
+  private discardTail = ''
   private disposed = false
   constructor(stream: IProbeWritable, options: ITerminalProbeChannelOptions) {
     this.stream = stream
@@ -94,9 +84,12 @@ export class TerminalProbeChannel {
     this.updateTerminalState(text)
 
     if (this.discardingUntilPrompt) {
+      if (this.discardEndMarker) {
+        this.discardTail = (this.discardTail + text).slice(-(this.discardEndMarker.length + 16))
+      }
       const last = this.getLastPlainLine()
       if (
-        (this.discardEndMarker && text.includes(this.discardEndMarker)) ||
+        (this.discardEndMarker && this.discardTail.includes(this.discardEndMarker)) ||
         (last && this.isRecognizedShellPrompt(last))
       ) {
         this.finishDiscardAndResume()
@@ -107,8 +100,7 @@ export class TerminalProbeChannel {
     }
 
     if (this.capture) {
-      this.capture.buffer += text
-      this.tryFinishCapture()
+      this.appendCaptureText(text)
       return
     }
 
@@ -191,7 +183,9 @@ export class TerminalProbeChannel {
         begin,
         end,
         wrapped,
-        buffer: '',
+        pendingLine: '',
+        beginFound: false,
+        payloadLines: [],
         timer,
         resolve,
         reject
@@ -243,6 +237,8 @@ export class TerminalProbeChannel {
   private isRecognizedShellPrompt(last: string): boolean {
     if (last.length > 200) return false
     if (this.isExcludedPromptLine(last)) return false
+    // Reject progress outputs like `progress: 100%`, `build: 98%`, `50%`.
+    if (/(?:^|[:\s])\d+(?:\.\d+)?%\s*$/.test(last)) return false
 
     const promptGlyphs = /[❯➜»›▸▶➤λ→]/
     const simplePrompt = /[❯➜»›▸▶➤λ→]|[$#%]/
@@ -305,8 +301,11 @@ export class TerminalProbeChannel {
     if (this.disposed) return
     this.disposed = true
     this.queuedInput = []
+    this.inputEscapeCarry = ''
+    this.inputEscapeCarryTime = 0
     this.discardingUntilPrompt = false
     this.discardEndMarker = null
+    this.discardTail = ''
     if (this.discardTimer) {
       clearTimeout(this.discardTimer)
       this.discardTimer = null
@@ -326,6 +325,7 @@ export class TerminalProbeChannel {
   private beginDiscardUntilPrompt(endMarker?: string): void {
     this.discardingUntilPrompt = true
     this.discardEndMarker = endMarker || null
+    this.discardTail = ''
     if (this.discardTimer) clearTimeout(this.discardTimer)
     if (this.discardIdleTimer) {
       clearTimeout(this.discardIdleTimer)
@@ -360,6 +360,7 @@ export class TerminalProbeChannel {
       this.discardIdleTimer = null
     }
     this.discardEndMarker = null
+    this.discardTail = ''
     this.discardingUntilPrompt = false
     this.awaitingCommandOutput = false
     this.pendingClearLine = false
@@ -400,9 +401,18 @@ export class TerminalProbeChannel {
   }
 
   private trackPendingInput(data: string): void {
+    const now = Date.now()
+    if (this.inputEscapeCarry && now - this.inputEscapeCarryTime > 200) {
+      this.inputEscapeCarry = ''
+      this.inputEscapeCarryTime = 0
+    }
+    const combined = this.inputEscapeCarry + data
+    this.inputEscapeCarry = ''
+    this.inputEscapeCarryTime = 0
+
     // Only strip terminal query responses (OSC replies, DA, CPR, window reports)
     // so real keyboard keys (arrows/Home/End/Delete) still count as pending input.
-    const cleaned = data
+    const cleaned = combined
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
       .replace(/\x1b\[(?:[?>=][0-9;]*c|[0-9]+;[0-9]+R|[0-9;]*t)/g, '')
       .replace(/\x1b[=>]/g, '')
@@ -413,6 +423,21 @@ export class TerminalProbeChannel {
       } else if (ch === '\x7f' || ch === '\b') {
         this.pendingInputLine = this.pendingInputLine.slice(0, -1)
       } else if (ch === '\x1b') {
+        const remaining = cleaned.slice(i)
+        if (remaining.length <= 64) {
+          // Carry incomplete escape sequences split across short input chunks.
+          if (
+            remaining === '\x1b' ||
+            remaining === '\x1b[' ||
+            remaining === '\x1bO' ||
+            /^\x1b\[[0-9;?=> ]*$/.test(remaining) ||
+            /^\x1b\][^\x07\x1b]*$/.test(remaining)
+          ) {
+            this.inputEscapeCarry = remaining
+            this.inputEscapeCarryTime = now
+            return
+          }
+        }
         // Collapse a non-query escape sequence (arrows/Home/End/Delete...) to a
         // single pending marker so one Backspace clears it.
         if (cleaned[i + 1] === '[') {
@@ -437,44 +462,40 @@ export class TerminalProbeChannel {
     return stripAnsi(line).replace(/\r?\n$/, '').trim()
   }
 
-  private tryFinishCapture(): void {
-    if (!this.capture) return
+  private appendCaptureText(text: string): void {
     const capture = this.capture
-    const lines = splitLinesWithEndings(capture.buffer)
-    let beginIndex = -1
-    let endIndex = -1
-
-    for (let index = 0; index < lines.length; index++) {
-      const content = this.lineContent(lines[index])
-      if (beginIndex === -1) {
-        if (content === capture.begin) {
-          beginIndex = index
+    if (!capture) return
+    capture.pendingLine += text
+    let start = 0
+    for (;;) {
+      const nl = capture.pendingLine.indexOf('\n', start)
+      if (nl === -1) break
+      const line = capture.pendingLine.slice(start, nl + 1)
+      start = nl + 1
+      if (!capture.beginFound) {
+        if (this.lineContent(line) === capture.begin) {
+          capture.beginFound = true
         }
-      } else if (content === capture.end) {
-        endIndex = index
-        break
+      } else if (this.lineContent(line) === capture.end) {
+        const visibleText = capture.pendingLine.slice(start)
+        const output = capture.payloadLines.join('')
+        this.capture = null
+        clearTimeout(capture.timer)
+        if (visibleText.length > 0) {
+          this.pendingClearLine = false
+          this.onTerminalData('\r\x1b[K' + visibleText)
+        } else {
+          this.pendingClearLine = true
+        }
+        this.flushQueuedInput()
+        capture.resolve(output)
+        return
+      } else {
+        capture.payloadLines.push(line)
       }
     }
-
-    if (beginIndex === -1 || endIndex === -1) return
-
-    const payload = lines.slice(beginIndex + 1, endIndex)
-    // Everything before the begin marker is our echoed command (possibly wrapped
-    // or syntax-highlighted); drop it entirely so probe text can never leak.
-    // Only text after the end marker (normally the fresh prompt) is visible.
-    const visible = lines.slice(endIndex + 1)
-
-    const output = payload.join('')
-    this.capture = null
-    clearTimeout(capture.timer)
-
-    if (visible.length > 0) {
-      this.pendingClearLine = false
-      this.onTerminalData('\r\x1b[K' + visible.join(''))
-    } else {
-      this.pendingClearLine = true
+    if (start > 0) {
+      capture.pendingLine = capture.pendingLine.slice(start)
     }
-    this.flushQueuedInput()
-    capture.resolve(output)
   }
 }
