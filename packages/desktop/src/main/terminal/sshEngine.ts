@@ -15,6 +15,7 @@ import type {
 } from '../../shared/types/terminal'
 import { LinuxHardwareProbe } from './probeEngine'
 import { TerminalProbeChannel } from './terminalProbeChannel'
+import { ShellSftpClient } from './shellSftpClient'
 import { ZModemSessionHandler } from './zmodemEngine'
 
 /**
@@ -807,6 +808,28 @@ export class SshEngineSession {
     }
   }
 
+  private runShellSftpCommand(command: string, timeoutMs = 15000): Promise<string> {
+    if (this.status !== 'connected') {
+      return Promise.reject(new Error(t('terminal.sftp.waitAuth')))
+    }
+    if (!this.probeChannel) {
+      const err: any = new Error('Terminal shell channel is not ready yet')
+      err.code = 'BUSY'
+      return Promise.reject(err)
+    }
+    if (this.zmodemHandler?.isSessionActive()) {
+      const err: any = new Error('Terminal is busy with a file transfer')
+      err.code = 'BUSY'
+      return Promise.reject(err)
+    }
+    if (this.probeChannel.isAtBastionMenu()) {
+      const err: any = new Error(t('terminal.sftp.bastionMenuHint'))
+      err.code = 'BASTION'
+      return Promise.reject(err)
+    }
+    return this.probeChannel.runCommand(command, timeoutMs)
+  }
+
   public async getSftpClient(): Promise<any> {
     if (this.sftpClient) return this.sftpClient
     if (this.sftpPromise) return this.sftpPromise
@@ -837,6 +860,18 @@ export class SshEngineSession {
 
     if (!this.client || this.status !== 'connected') {
       throw new Error('SSH 连接未就绪或已断开')
+    }
+
+    // Direct bastion entries execute in the interactive shell on the current
+    // target (after menu selection / nested ssh). Their SSH transport still
+    // terminates on the bastion, so a native SFTP channel would read the
+    // bastion filesystem. Use the active shell channel instead so SFTP follows
+    // whichever host the terminal is currently logged into.
+    if (this.config.isBastion && !(this.config.jumpHost || '').trim()) {
+      this.sftpClient = new ShellSftpClient((command, timeoutMs) =>
+        this.runShellSftpCommand(command, timeoutMs)
+      )
+      return this.sftpClient
     }
 
     this.sftpPromise = new Promise((resolve, reject) => {

@@ -1956,7 +1956,9 @@
     "closeSearch": "Aramayı kapat",
     "status": {},
     "twoFactor": {},
-    "sftp": {},
+    "sftp": {
+      "bastionMenuHint": "Lütfen önce terminalde hedef ana bilgisayara girin, ardından SFTP'yi yenileyin"
+    },
     "zmodem": {},
     "stats": {
       "button": "İzleme",

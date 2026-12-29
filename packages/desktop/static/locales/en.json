@@ -1743,7 +1743,8 @@
       "deleteFileConfirmMsg": "Are you sure you want to permanently delete the file \"{name}\"? This action cannot be undone.",
       "confirmDelete": "Delete",
       "deleteSuccess": "Deleted: {name}",
-      "deleteFailed": "Failed to delete: {error}"
+      "deleteFailed": "Failed to delete: {error}",
+      "bastionMenuHint": "Please enter the target host in the terminal first, then refresh SFTP"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM Download: {name}",

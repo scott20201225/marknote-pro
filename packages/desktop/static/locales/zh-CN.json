@@ -2320,7 +2320,8 @@
       "deleteFileConfirmMsg": "确定要永久删除文件 \"{name}\" 吗？此操作不可撤销。",
       "confirmDelete": "确定删除",
       "deleteSuccess": "已删除: {name}",
-      "deleteFailed": "删除失败: {error}"
+      "deleteFailed": "删除失败: {error}",
+      "bastionMenuHint": "请先在终端中进入目标主机后再刷新 SFTP"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM 下载文件: {name}",

@@ -1956,7 +1956,9 @@
     "closeSearch": "検索を閉じる",
     "status": {},
     "twoFactor": {},
-    "sftp": {},
+    "sftp": {
+      "bastionMenuHint": "先にターミナルで対象ホストへ移動してから SFTP を更新してください"
+    },
     "zmodem": {},
     "stats": {
       "button": "モニター",

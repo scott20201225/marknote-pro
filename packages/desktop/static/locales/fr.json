@@ -1956,7 +1956,9 @@
     "closeSearch": "Fermer la recherche",
     "status": {},
     "twoFactor": {},
-    "sftp": {},
+    "sftp": {
+      "bastionMenuHint": "Veuillez d'abord accéder à l'hôte cible dans le terminal, puis actualisez SFTP"
+    },
     "zmodem": {},
     "stats": {
       "button": "Moniteur",

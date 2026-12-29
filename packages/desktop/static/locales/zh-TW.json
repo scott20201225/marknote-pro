@@ -1993,7 +1993,9 @@
     "closeSearch": "關閉搜尋",
     "status": {},
     "twoFactor": {},
-    "sftp": {},
+    "sftp": {
+      "bastionMenuHint": "請先在終端中進入目標主機後再重新整理 SFTP"
+    },
     "zmodem": {},
     "stats": {
       "button": "監控",

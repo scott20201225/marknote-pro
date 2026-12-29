@@ -1957,7 +1957,9 @@
     "closeSearch": "Suche schließen",
     "status": {},
     "twoFactor": {},
-    "sftp": {},
+    "sftp": {
+      "bastionMenuHint": "Bitte wechseln Sie zuerst im Terminal zum Zielhost und aktualisieren Sie dann SFTP"
+    },
     "zmodem": {},
     "stats": {
       "button": "Monitor",
