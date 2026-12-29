@@ -1254,7 +1254,7 @@ export class Muya {
         this._wrapSelectedBlocks(
             blocks => {
                 const start = label === 'order-list' && blocks.length > 0
-                    ? resolveAdjacentOrderListStart(blocks[0])
+                    ? resolveAdjacentOrderListStart(blocks[0], orderListDelimiter)
                     : 1;
                 const meta: Record<string, unknown> = label === 'order-list'
                     ? { loose: preferLooseListItem, delimiter: orderListDelimiter, start }
@@ -2361,7 +2361,7 @@ export class Muya {
         else if (label === 'order-list') {
             newState = {
                 name: 'order-list',
-                meta: { delimiter: orderListDelimiter, loose, start: resolveAdjacentOrderListStart(block) },
+                meta: { delimiter: orderListDelimiter, loose, start: resolveAdjacentOrderListStart(block, orderListDelimiter) },
                 children: childContents.map(children => ({ name: 'list-item', children })),
             };
         }

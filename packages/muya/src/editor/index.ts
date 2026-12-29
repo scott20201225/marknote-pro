@@ -311,7 +311,7 @@ export class Editor {
             this.activeContentBlock = anchorBlock;
             anchorBlock.syncSelectionAfterPointer(true);
         }
-        else if (selectionResult.anchor.offset === selectionResult.focus.offset) {
+        else {
             this._muya.eventCenter.emit('muya-format-picker', { reference: null });
         }
     }

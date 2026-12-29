@@ -145,7 +145,7 @@ function buildOrderListBlock(muya: Muya, text: string, anchorBlock?: Parent) {
     orderState.meta.delimiter = orderListDelimiter;
 
     if (anchorBlock) {
-        orderState.meta.start = resolveAdjacentOrderListStart(anchorBlock);
+        orderState.meta.start = resolveAdjacentOrderListStart(anchorBlock, orderListDelimiter);
     }
 
     const firstChild = orderState.children[0].children[0];

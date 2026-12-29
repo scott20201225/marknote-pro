@@ -572,6 +572,11 @@ class Format extends Content {
                     fromPointerSelection,
                 });
             }
+            else {
+                this.muya.eventCenter.emit('muya-format-picker', {
+                    reference: null,
+                });
+            }
         }
         else if (fromPointerSelection) {
             this.muya.eventCenter.emit('muya-format-picker', {
@@ -925,7 +930,7 @@ class Format extends Content {
 
         let start = Number(matches![2].slice(0, -1));
         if (isOrdered && start === 1 && parent) {
-            start = resolveAdjacentOrderListStart(parent);
+            start = resolveAdjacentOrderListStart(parent, matches![2].slice(-1));
         }
 
         const listState: IOrderListState | IBulletListState = isOrdered

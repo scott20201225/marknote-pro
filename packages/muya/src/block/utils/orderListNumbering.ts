@@ -1,6 +1,6 @@
 export interface IOrderListSiblingLike {
     blockName?: string;
-    meta?: { start?: number };
+    meta?: { start?: number; delimiter?: string };
     children?: { length: number };
     prev?: IOrderListSiblingLike | null | void;
 }
@@ -12,9 +12,13 @@ export interface IOrderListSiblingLike {
  */
 export function resolveAdjacentOrderListStart(
     anchorBlock?: IOrderListSiblingLike | null,
+    delimiter?: string,
 ): number {
     const prev = anchorBlock?.prev;
     if (prev && prev.blockName === 'order-list') {
+        if (delimiter && prev.meta?.delimiter && prev.meta.delimiter !== delimiter) {
+            return 1;
+        }
         const prevStart = prev.meta?.start || 1;
         const prevCount = prev.children?.length ?? 0;
         if (prevCount > 0) {
