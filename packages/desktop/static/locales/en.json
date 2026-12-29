@@ -1682,6 +1682,22 @@
       "readyConnecting": "[2FA Info] New OTP cycle ready, proceeding with login...",
       "expiringWait": "[2FA Info] OTP expiring ({sec}s remaining), waiting for new cycle..."
     },
+    "hostKey": {
+      "unknownTitle": "Unknown SSH Host Key",
+      "mismatchTitle": "Warning: SSH Host Key Changed",
+      "unknownNotice": "This is the first time connecting to this host. Please verify its fingerprint before trusting it.",
+      "mismatchWarning": "The host key fingerprint has changed since your last connection! This could indicate a man-in-the-middle attack or a server reinstall.",
+      "host": "Host",
+      "jumpHost": "Jump Host",
+      "keyType": "Key Type",
+      "fingerprint": "SHA256 Fingerprint",
+      "oldFingerprint": "Stored Fingerprint",
+      "newFingerprint": "Received Fingerprint",
+      "trustAndSave": "Trust & Save",
+      "allowOnce": "Allow Once",
+      "updateTrust": "Update Trust & Continue",
+      "reject": "Reject"
+    },
     "sftp": {
       "title": "SFTP File Transfer",
       "tooltip": "SFTP File Transfer",

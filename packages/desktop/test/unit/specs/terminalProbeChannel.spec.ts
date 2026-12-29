@@ -1,6 +1,14 @@
 // @vitest-environment node
+import { execFileSync } from 'child_process'
+import * as fs from 'fs'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { TerminalProbeChannel } from '../../../src/main/terminal/terminalProbeChannel'
+import {
+  detectDialectFromOutput,
+  quoteForCsh,
+  quoteForFish,
+  TerminalProbeChannel,
+  wrapCommandForDialect
+} from '../../../src/main/terminal/terminalProbeChannel'
 import { LinuxHardwareProbe } from '../../../src/main/terminal/probeEngine'
 
 class FakeStream {
@@ -292,6 +300,84 @@ describe('TerminalProbeChannel', () => {
     vi.advanceTimersByTime(800)
     expect(channel.isIdleAtPrompt()).toBe(true)
   })
+
+  it('auto-detects fish dialect from fish prompts unless explicitly overridden', () => {
+    advanceIdle()
+    channel.handleTerminalData('\r\nuser@host ~> ')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+    expect(channel.getShellDialect()).toBe('fish')
+
+    channel.setShellDialect('posix')
+    channel.handleTerminalData('\r\nuser@host ~> ')
+    expect(channel.getShellDialect()).toBe('posix')
+  })
+
+  it('auto-retries once using csh wrapping when syntax error output is detected', async () => {
+    advanceIdle()
+    const promise = channel.runCommand("echo 'hi! $HOME'")
+    const firstWrapped = stream.writes[0]
+    expect(firstWrapped).toContain('( echo ')
+    const begin1 = firstWrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+    const end1 = begin1.replace('_BEGIN__', '_END__')
+
+    channel.handleTerminalData(`${begin1}\r\nIllegal variable name.\r\n${end1}\r\n`)
+    expect(channel.getShellDialect()).toBe('csh')
+    expect(stream.writes).toHaveLength(2)
+
+    const secondWrapped = stream.writes[1]
+    expect(secondWrapped).toContain('sh -c ')
+    expect(secondWrapped).toContain('\\!')
+    const begin2 = secondWrapped.match(/__[A-Z0-9_]+_BEGIN__/)![0]
+    const end2 = begin2.replace('_BEGIN__', '_END__')
+    channel.handleTerminalData(`${begin2}\r\nhi! $HOME\r\n${end2}\r\nroot@host:~# `)
+
+    await expect(promise).resolves.toContain('hi! $HOME')
+  })
+})
+
+describe('TerminalProbeChannel shell dialects', () => {
+  it('keeps posix fast path untouched and wraps fish/csh safely via sh -c', () => {
+    const cmd = `printf '%s\\n' "a!b" 'c\\d' $HOME`
+    expect(wrapCommandForDialect(cmd, 'B', 'E', 'posix')).toBe(
+      `printf '%s\\n' B; ( ${cmd} ); printf '%s\\n' E`
+    )
+    expect(quoteForFish(`a'b\\c`)).toBe(`'a\\'b\\\\c'`)
+    expect(quoteForCsh(`a'b!c`)).toBe(`'a'\\''b\\!c'`)
+    expect(wrapCommandForDialect(cmd, 'B', 'E', 'fish')).toBe(
+      `printf '%s\\n' B; sh -c ${quoteForFish(cmd)}; printf '%s\\n' E`
+    )
+    expect(wrapCommandForDialect(cmd, 'B', 'E', 'csh')).toBe(
+      `printf '%s\\n' B; sh -c ${quoteForCsh(cmd)}; printf '%s\\n' E`
+    )
+  })
+
+  it('detects fish and csh syntax errors without false positives', () => {
+    expect(detectDialectFromOutput('fish: Unknown command')).toBe('fish')
+    expect(detectDialectFromOutput('Illegal variable name.')).toBe('csh')
+    expect(detectDialectFromOutput('Invalid null command.')).toBe('csh')
+    expect(detectDialectFromOutput('Bad : modifier in $ (/).')).toBe('csh')
+    expect(detectDialectFromOutput('0: Event not found.')).toBe('csh')
+    expect(detectDialectFromOutput('Variable name must begin with a letter.')).toBe('csh')
+    expect(detectDialectFromOutput('normal output')).toBeNull()
+    expect(detectDialectFromOutput('__MTRC_0__\nfish: literal')).toBeNull()
+    expect(detectDialectFromOutput('fish: '.repeat(100))).toBeNull()
+  })
+
+  for (const shellBin of ['/bin/csh', '/bin/tcsh']) {
+    const itIfExists = fs.existsSync(shellBin) ? it : it.skip
+    itIfExists(`executes wrapped POSIX commands cleanly inside real ${shellBin}`, () => {
+      const payload = `it's a test! \\path\\file $(echo OK)`
+      const b64 = Buffer.from(payload, 'utf8').toString('base64')
+      const cmd = `printf '%s\\n' '${payload.replace(/'/g, `'\\''`)}'; printf '%s' '${b64}' | base64 -d 2>/dev/null || printf '%s' '${b64}' | base64 -D; printf '\\nSUBST:%s\\n' "$(echo OK)"`
+      const wrapped = wrapCommandForDialect(cmd, '__B__', '__E__', 'csh')
+      const output = execFileSync(shellBin, ['-f', '-c', wrapped], { encoding: 'utf8' })
+      expect(output).toContain('__B__')
+      expect(output).toContain('__E__')
+      expect(output).toContain(payload)
+      expect(output).toContain('SUBST:OK')
+    })
+  }
 })
 
 describe('LinuxHardwareProbe parsing', () => {

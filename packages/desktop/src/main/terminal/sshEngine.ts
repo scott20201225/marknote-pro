@@ -11,12 +11,15 @@ import type {
   HardwareStatsStatus,
   HardwareProbeMode,
   ISftpItem,
-  ISftpTransferProgress
+  ISftpTransferProgress,
+  HostKeyAction,
+  ITerminalHostKeyPrompt
 } from '../../shared/types/terminal'
 import { LinuxHardwareProbe } from './probeEngine'
 import { TerminalProbeChannel } from './terminalProbeChannel'
 import { BastionSftpClient } from './shellSftpClient'
 import { ZModemSessionHandler } from './zmodemEngine'
+import { TerminalHostKeyStore } from './hostKeyStore'
 
 /**
  * Proactively triggers macOS Local Network privacy permission check on macOS Sequoia / Sonoma
@@ -162,7 +165,9 @@ export class SshEngineSession {
   private onStatsCallback: (stats: IHardwareStats) => void
   private onStatsStatusCallback: (status: HardwareStatsStatus) => void
   private on2faPromptCallback: (prompt: string, instruction?: string) => Promise<string>
+  private onHostKeyPromptCallback?: (payload: Omit<ITerminalHostKeyPrompt, 'promptId'>) => Promise<HostKeyAction>
   private onTransferProgressCallback: (progress: ISftpTransferProgress) => void
+  private hostKeyStore: TerminalHostKeyStore
 
   constructor(
     id: string,
@@ -173,8 +178,10 @@ export class SshEngineSession {
       onStats: (stats: IHardwareStats) => void
       onStatsStatus: (status: HardwareStatsStatus) => void
       on2faPrompt: (prompt: string, instruction?: string) => Promise<string>
+      onHostKeyPrompt?: (payload: Omit<ITerminalHostKeyPrompt, 'promptId'>) => Promise<HostKeyAction>
       onTransferProgress: (progress: ISftpTransferProgress) => void
-    }
+    },
+    hostKeyStore?: TerminalHostKeyStore
   ) {
     this.id = id
     this.config = config
@@ -184,7 +191,90 @@ export class SshEngineSession {
     this.onStatsCallback = callbacks.onStats
     this.onStatsStatusCallback = callbacks.onStatsStatus
     this.on2faPromptCallback = callbacks.on2faPrompt
+    this.onHostKeyPromptCallback = callbacks.onHostKeyPrompt
     this.onTransferProgressCallback = callbacks.onTransferProgress
+    this.hostKeyStore = hostKeyStore || new TerminalHostKeyStore()
+  }
+
+  private createHostVerifier(
+    host: string,
+    port: number,
+    isJumpHost: boolean,
+    isActive: () => boolean,
+    onReject: (reason: string) => void,
+    pauseTimer?: () => void,
+    resumeTimer?: () => void
+  ): (key: Buffer, verify: (valid: boolean) => void) => void {
+    return (key: Buffer, verify: (valid: boolean) => void) => {
+      if (!isActive()) {
+        verify(false)
+        return
+      }
+      const result = this.hostKeyStore.check(host, port, key)
+      if (result.status === 'match') {
+        verify(true)
+        return
+      }
+      if (!this.onHostKeyPromptCallback) {
+        onReject(
+          result.status === 'mismatch'
+            ? 'Host key mismatch rejected'
+            : 'Host key verification cancelled'
+        )
+        verify(false)
+        return
+      }
+      pauseTimer?.()
+      this.onHostKeyPromptCallback({
+        sessionId: this.id,
+        host,
+        port,
+        keyType: result.keyType,
+        fingerprint: result.fingerprint,
+        previousFingerprint: result.previousFingerprint,
+        status: result.status,
+        isJumpHost
+      })
+        .then((action) => {
+          if (!isActive()) {
+            verify(false)
+            return
+          }
+          if (action === 'trust') {
+            try {
+              this.hostKeyStore.trust(host, port, result.keyType, result.fingerprint)
+            } catch (err) {
+              console.error('[Terminal/SSH] Failed to persist trusted host key:', err)
+            }
+            resumeTimer?.()
+            verify(true)
+            return
+          }
+          if (action === 'once') {
+            resumeTimer?.()
+            verify(true)
+            return
+          }
+          const reason =
+            result.status === 'mismatch'
+              ? 'Host key mismatch rejected'
+              : 'Host key verification cancelled'
+          onReject(reason)
+          verify(false)
+        })
+        .catch(() => {
+          if (!isActive()) {
+            verify(false)
+            return
+          }
+          const reason =
+            result.status === 'mismatch'
+              ? 'Host key mismatch rejected'
+              : 'Host key verification cancelled'
+          onReject(reason)
+          verify(false)
+        })
+    }
   }
 
   public async connect(cols = 80, rows = 24): Promise<void> {
@@ -249,14 +339,57 @@ export class SshEngineSession {
         targetHost = '127.0.0.1'
       }
 
+      const baseTimeoutMs =
+        this.config.readyTimeout && this.config.readyTimeout > 100
+          ? this.config.readyTimeout
+          : this.config.totpSecret
+            ? 60000
+            : 20000
+      const targetPort = Number(this.config.port) || 22
+      const activeClient = this.client
+      let hostKeyRejectReason: string | null = null
+      let connectTimer: NodeJS.Timeout | null = null
+      const clearConnectTimer = (): void => {
+        if (connectTimer) {
+          clearTimeout(connectTimer)
+          connectTimer = null
+        }
+      }
+      const startConnectTimer = (): void => {
+        clearConnectTimer()
+        connectTimer = setTimeout(() => {
+          connectTimer = null
+          if (isResolved || activeClient !== this.client) return
+          handleConnectionError(new Error('SSH 连接超时'))
+          try {
+            activeClient.destroy()
+          } catch {
+            // ignore
+          }
+        }, baseTimeoutMs)
+      }
+
       const connectConfig: ConnectConfig = {
         host: targetHost,
-        port: Number(this.config.port) || 22,
+        port: targetPort,
         username: (this.config.username || 'root').trim(),
         keepaliveInterval: kaInterval,
         keepaliveCountMax: 10,
-        readyTimeout: this.config.readyTimeout && this.config.readyTimeout > 100 ? this.config.readyTimeout : (this.config.totpSecret ? 60000 : 20000),
-        tryKeyboard: true
+        // Keep ssh2's internal timer longer than the 60s host key confirmation dialog;
+        // `connectTimer` enforces the real `baseTimeoutMs` outside prompt wait windows.
+        readyTimeout: Math.max(baseTimeoutMs, 75000),
+        tryKeyboard: true,
+        hostVerifier: this.createHostVerifier(
+          targetHost,
+          targetPort,
+          false,
+          () => !isResolved && activeClient === this.client && this.status === 'connecting',
+          (reason) => {
+            hostKeyRejectReason = reason
+          },
+          clearConnectTimer,
+          startConnectTimer
+        )
       }
 
       if (this.config.authType === 'privateKey' && this.config.privateKey) {
@@ -320,6 +453,7 @@ export class SshEngineSession {
       })
 
       this.client.on('ready', () => {
+        clearConnectTimer()
         console.log(`[Terminal/SSH] Successfully connected to ${this.config.host}:${this.config.port || 22}`)
         this.status = 'connected'
         this.onStatusCallback(this.getSessionInfo())
@@ -430,29 +564,36 @@ export class SshEngineSession {
       this.onDataCallback(`\x1b[90m${t('terminal.connecting', { target })}${jumpHost ? ` (via ${jumpHost}:${jumpPortForDisplay})` : ''}\x1b[0m\r\n`)
 
       const handleConnectionError = (err: any): void => {
-        console.error(`[Terminal/SSH] Connection error on ${this.config.host}:`, err)
+        clearConnectTimer()
+        const effectiveErr = hostKeyRejectReason ? new Error(hostKeyRejectReason) : err
+        console.error(`[Terminal/SSH] Connection error on ${this.config.host}:`, effectiveErr)
         this.status = 'error'
         this.probe?.stop()
         this.probe = null
         this.probeChannel?.dispose()
         this.probeChannel = null
         this.cleanupJump()
-        const errMsg = err?.message || String(err)
-        const errDetail = err?.code ? ` (${err.code})` : (err?.level ? ` [${err.level}]` : '')
+        const errMsg = effectiveErr?.message || String(effectiveErr)
+        const errDetail = effectiveErr?.code ? ` (${effectiveErr.code})` : (effectiveErr?.level ? ` [${effectiveErr.level}]` : '')
         const forwardDisabled = /port forwarding is disabled|administratively prohibited/i.test(errMsg)
         const fullErr = `${errMsg}${errDetail}${forwardDisabled ? `\n${t('terminal.jumpForwardDisabled')}` : ''}`
         this.onDataCallback(`\r\n\x1b[31;1m${t('terminal.connectionFailed', { error: fullErr })}\x1b[0m\r\n`)
         this.onStatusCallback({ ...this.getSessionInfo(), error: fullErr })
         if (!isResolved) {
           isResolved = true
-          reject(err)
+          reject(effectiveErr)
         }
       }
 
       this.client.on('error', handleConnectionError)
 
       this.client.on('close', () => {
+        clearConnectTimer()
         console.log(`[Terminal/SSH] Connection closed: ${this.config.host}`)
+        if (hostKeyRejectReason && !isResolved) {
+          handleConnectionError(new Error(hostKeyRejectReason))
+          return
+        }
         this.status = 'disconnected'
         this.onStatusCallback(this.getSessionInfo())
         this.cleanup()
@@ -471,12 +612,14 @@ export class SshEngineSession {
               return
             }
             connectConfig.sock = sock
+            startConnectTimer()
             this.client.connect(connectConfig)
           })
           .catch((err) => {
             handleConnectionError(err)
           })
       } else {
+        startConnectTimer()
         this.client.connect(connectConfig)
       }
     })
@@ -495,10 +638,19 @@ export class SshEngineSession {
             ? 60000
             : 20000
 
+      let hostKeyRejectReason: string | null = null
+      let timer: NodeJS.Timeout | null = null
+      const clearJumpTimer = (): void => {
+        if (timer) {
+          clearTimeout(timer)
+          timer = null
+        }
+      }
+
       const cleanupOnError = (err: any): void => {
         if (settled) return
         settled = true
-        clearTimeout(timer)
+        clearJumpTimer()
         try {
           jumpClient.removeAllListeners()
           jumpClient.destroy()
@@ -508,24 +660,40 @@ export class SshEngineSession {
         if (this.jumpClient === jumpClient) {
           this.jumpClient = null
         }
-        reject(err)
+        reject(hostKeyRejectReason ? new Error(hostKeyRejectReason) : err)
       }
 
-      const timer = setTimeout(() => {
-        cleanupOnError(new Error('跳转机连接超时'))
-      }, timeoutMs)
+      const startJumpTimer = (): void => {
+        clearJumpTimer()
+        timer = setTimeout(() => {
+          cleanupOnError(new Error('跳转机连接超时'))
+        }, timeoutMs)
+      }
+      startJumpTimer()
 
       const jumpUsername = (this.config.jumpUsername || this.config.username || 'root').trim()
       const jumpPassword = this.config.jumpPassword || ''
+      const jumpPort = Number(this.config.jumpPort) || 22
       const jumpAuthType =
         this.config.jumpAuthType ||
         (this.config.jumpPrivateKey ? 'privateKey' : 'password')
       const jumpConfig: ConnectConfig = {
         host: jumpHost,
-        port: Number(this.config.jumpPort) || 22,
+        port: jumpPort,
         username: jumpUsername,
-        readyTimeout: timeoutMs,
-        tryKeyboard: true
+        readyTimeout: Math.max(timeoutMs, 75000),
+        tryKeyboard: true,
+        hostVerifier: this.createHostVerifier(
+          jumpHost,
+          jumpPort,
+          true,
+          () => !settled && this.jumpClient === jumpClient && this.status === 'connecting',
+          (reason) => {
+            hostKeyRejectReason = reason
+          },
+          clearJumpTimer,
+          startJumpTimer
+        )
       }
 
       if (jumpAuthType === 'privateKey') {
@@ -608,7 +776,7 @@ export class SshEngineSession {
             return
           }
           settled = true
-          clearTimeout(timer)
+          clearJumpTimer()
           console.log(`[Terminal/SSH] Jump tunnel established: ${jumpHost} -> ${targetHost}:${targetPort}`)
           resolve(stream)
         })

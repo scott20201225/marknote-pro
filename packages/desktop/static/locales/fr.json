@@ -1956,6 +1956,22 @@
     "closeSearch": "Fermer la recherche",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "Clé d'hôte SSH inconnue",
+      "mismatchTitle": "Avertissement : la clé d'hôte SSH a changé",
+      "unknownNotice": "C'est la première connexion à cet hôte. Veuillez vérifier son empreinte avant de lui faire confiance.",
+      "mismatchWarning": "L'empreinte de la clé d'hôte a changé depuis votre dernière connexion ! Cela peut indiquer une attaque de l'homme du milieu ou une réinstallation du serveur.",
+      "host": "Hôte",
+      "jumpHost": "Hôte de rebond",
+      "keyType": "Type de clé",
+      "fingerprint": "Empreinte SHA256",
+      "oldFingerprint": "Empreinte enregistrée",
+      "newFingerprint": "Empreinte reçue",
+      "trustAndSave": "Faire confiance et enregistrer",
+      "allowOnce": "Autoriser une fois",
+      "updateTrust": "Mettre à jour et continuer",
+      "reject": "Refuser"
+    },
     "sftp": {
       "bastionMenuHint": "Veuillez d'abord accéder à l'hôte cible dans le terminal, puis actualisez SFTP",
       "permissionDenied": "Le compte actuel n'a pas la permission d'accéder à ce répertoire",

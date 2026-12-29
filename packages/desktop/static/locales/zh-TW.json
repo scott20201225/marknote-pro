@@ -1993,6 +1993,22 @@
     "closeSearch": "關閉搜尋",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "未知 SSH 主機指紋",
+      "mismatchTitle": "警告：SSH 主機指紋已變更",
+      "unknownNotice": "這是首次連線到該主機。請核對以下指紋後再決定是否信任。",
+      "mismatchWarning": "該主機的公鑰指紋與上次記錄不一致！這可能表示存在中間人攻擊，或伺服器已重裝／更換金鑰。",
+      "host": "主機",
+      "jumpHost": "跳板機",
+      "keyType": "金鑰類型",
+      "fingerprint": "SHA256 指紋",
+      "oldFingerprint": "已儲存指紋",
+      "newFingerprint": "目前收到指紋",
+      "trustAndSave": "信任並儲存",
+      "allowOnce": "僅本次允許",
+      "updateTrust": "更新信任並繼續",
+      "reject": "拒絕"
+    },
     "sftp": {
       "bastionMenuHint": "請先在終端中進入目標主機後再重新整理 SFTP",
       "permissionDenied": "目前帳號沒有權限存取此目錄",

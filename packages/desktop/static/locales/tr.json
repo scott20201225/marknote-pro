@@ -1956,6 +1956,22 @@
     "closeSearch": "Aramayı kapat",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "Bilinmeyen SSH Ana Makine Anahtarı",
+      "mismatchTitle": "Uyarı: SSH Ana Makine Anahtarı Değişti",
+      "unknownNotice": "Bu ana makineye ilk kez bağlanıyorsunuz. Güvenmeden önce parmak izini doğrulayın.",
+      "mismatchWarning": "Ana makine anahtar parmak izi son bağlantınızdan bu yana değişti! Bu bir ortadaki adam saldırısına veya sunucu yeniden kurulumuna işaret edebilir.",
+      "host": "Ana Makine",
+      "jumpHost": "Atlama Ana Makinesi",
+      "keyType": "Anahtar Türü",
+      "fingerprint": "SHA256 Parmak İzi",
+      "oldFingerprint": "Kayıtlı Parmak İzi",
+      "newFingerprint": "Alınan Parmak İzi",
+      "trustAndSave": "Güven ve Kaydet",
+      "allowOnce": "Bir Kez İzin Ver",
+      "updateTrust": "Güveni Güncelle ve Devam Et",
+      "reject": "Reddet"
+    },
     "sftp": {
       "bastionMenuHint": "Lütfen önce terminalde hedef ana bilgisayara girin, ardından SFTP'yi yenileyin",
       "permissionDenied": "Mevcut hesabın bu dizine erişim izni yok",

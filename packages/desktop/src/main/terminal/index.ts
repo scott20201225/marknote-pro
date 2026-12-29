@@ -7,6 +7,7 @@ import { SerialEngineSession } from './serialEngine'
 import { RawSocketEngineSession } from './rawSocketEngine'
 import { SftpManager } from './sftpEngine'
 import { TerminalServerStore } from './serverStore'
+import { TerminalHostKeyStore } from './hostKeyStore'
 import { t } from '../i18n'
 import type {
   ITerminalConnectionConfig,
@@ -14,7 +15,9 @@ import type {
   IHardwareStats,
   HardwareStatsStatus,
   HardwareProbeMode,
-  ISftpTransferProgress
+  ISftpTransferProgress,
+  HostKeyAction,
+  ITerminalHostKeyPrompt
 } from '../../shared/types/terminal'
 
 type AnySession = SshEngineSession | TelnetEngineSession | SerialEngineSession | RawSocketEngineSession
@@ -30,11 +33,44 @@ export class TerminalManager {
   private static instance: TerminalManager | null = null
   private sessions = new Map<string, AnySession>()
   private serverStore = new TerminalServerStore()
+  private hostKeyStore = new TerminalHostKeyStore()
   private pending2faResolvers = new Map<
     string,
     { resolve: (val: string) => void; sessionId: string; senderId: number }
   >()
+  private pendingHostKeyResolvers = new Map<
+    string,
+    { resolve: (action: HostKeyAction) => void; sessionId: string; senderId: number; timer: NodeJS.Timeout }
+  >()
   private watchedSenderIds = new Set<number>()
+
+  private clearPendingHostKeyForSession(sessionId: string): void {
+    for (const [promptId, entry] of this.pendingHostKeyResolvers.entries()) {
+      if (entry.sessionId === sessionId) {
+        clearTimeout(entry.timer)
+        this.pendingHostKeyResolvers.delete(promptId)
+        try {
+          entry.resolve('reject')
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
+
+  private clearPendingHostKeyForSender(senderId: number): void {
+    for (const [promptId, entry] of this.pendingHostKeyResolvers.entries()) {
+      if (entry.senderId === senderId) {
+        clearTimeout(entry.timer)
+        this.pendingHostKeyResolvers.delete(promptId)
+        try {
+          entry.resolve('reject')
+        } catch {
+          // ignore
+        }
+      }
+    }
+  }
 
   private clearPending2faForSession(sessionId: string): void {
     for (const [promptId, entry] of this.pending2faResolvers.entries()) {
@@ -98,6 +134,7 @@ export class TerminalManager {
 
         // Cleanup old engine session if reconnecting an existing session
         this.clearPending2faForSession(sessionId)
+        this.clearPendingHostKeyForSession(sessionId)
         const oldSession = this.sessions.get(sessionId)
         if (oldSession) {
           try {
@@ -114,6 +151,7 @@ export class TerminalManager {
           sender.once('destroyed', () => {
             this.watchedSenderIds.delete(senderId)
             this.clearPending2faForSender(senderId)
+            this.clearPendingHostKeyForSender(senderId)
           })
         }
 
@@ -154,6 +192,31 @@ export class TerminalManager {
               })
             })
           },
+          onHostKeyPrompt: async (payload: Omit<ITerminalHostKeyPrompt, 'promptId'>) => {
+            return new Promise<HostKeyAction>((resolve) => {
+              if (!sender || sender.isDestroyed()) {
+                resolve('reject')
+                return
+              }
+              const promptId = `hostkey_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
+              const timer = setTimeout(() => {
+                const existing = this.pendingHostKeyResolvers.get(promptId)
+                if (!existing) return
+                this.pendingHostKeyResolvers.delete(promptId)
+                existing.resolve('reject')
+              }, 60000)
+              this.pendingHostKeyResolvers.set(promptId, {
+                resolve,
+                sessionId,
+                senderId: sender.id,
+                timer
+              })
+              sender.send('mt::terminal:host-key-prompt', {
+                ...payload,
+                promptId
+              })
+            })
+          },
           onTransferProgress: (progress: ISftpTransferProgress) => {
             if (sender && !sender.isDestroyed()) {
               sender.send('mt::terminal:sftp-progress', { sessionId, progress })
@@ -163,7 +226,7 @@ export class TerminalManager {
 
         let session: AnySession
         if (config.type === 'ssh') {
-          session = new SshEngineSession(sessionId, config, callbacks)
+          session = new SshEngineSession(sessionId, config, callbacks, this.hostKeyStore)
         } else if (config.type === 'telnet') {
           session = new TelnetEngineSession(sessionId, config, callbacks)
         } else if (config.type === 'serial') {
@@ -187,6 +250,7 @@ export class TerminalManager {
           }
         }).catch((err) => {
           this.clearPending2faForSession(sessionId)
+          this.clearPendingHostKeyForSession(sessionId)
           callbacks.onData(`\r\n\x1b[31;1m${t('terminal.connectionFailed', { error: err?.message || err })}\x1b[0m\r\n`)
           callbacks.onStatus({ ...session.getSessionInfo(), status: 'error', error: err?.message || String(err) })
         })
@@ -209,6 +273,7 @@ export class TerminalManager {
     // 3. Disconnect
     ipcMain.handle('mt::terminal:disconnect', async (_event, sessionId: string) => {
       this.clearPending2faForSession(sessionId)
+      this.clearPendingHostKeyForSession(sessionId)
       const s = this.sessions.get(sessionId)
       if (s) {
         s.cleanup()
@@ -238,7 +303,7 @@ export class TerminalManager {
       }
     )
 
-    // 4. 2FA Answer
+    // 4. 2FA Answer & Host Key Answer
     ipcMain.on('mt::terminal:2fa-answer', (_event, { promptId, code }: { promptId: string; code: string }) => {
       const entry = this.pending2faResolvers.get(promptId)
       if (entry) {
@@ -246,6 +311,19 @@ export class TerminalManager {
         entry.resolve(code)
       }
     })
+
+    ipcMain.on(
+      'mt::terminal:host-key-answer',
+      (_event, { promptId, action }: { promptId: string; action: HostKeyAction }) => {
+        const entry = this.pendingHostKeyResolvers.get(promptId)
+        if (!entry) return
+        clearTimeout(entry.timer)
+        this.pendingHostKeyResolvers.delete(promptId)
+        const safeAction: HostKeyAction =
+          action === 'trust' || action === 'once' || action === 'reject' ? action : 'reject'
+        entry.resolve(safeAction)
+      }
+    )
 
     // 5. SFTP Operations
     ipcMain.handle('mt::terminal:sftp-list', async (_event, sessionId: string, dirPath: string) => {

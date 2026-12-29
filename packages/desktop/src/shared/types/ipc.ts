@@ -72,6 +72,8 @@ import type {
 import type {
   ITerminalConnectionConfig,
   ITerminalSessionInfo,
+  ITerminalHostKeyPrompt,
+  HostKeyAction,
   IHardwareStats,
   HardwareStatsStatus,
   HardwareProbeMode,
@@ -620,6 +622,7 @@ export interface IpcSendChannels {
   'mt::terminal:write': [payload: { sessionId: string; data: string }]
   'mt::terminal:resize': [payload: { sessionId: string; cols: number; rows: number }]
   'mt::terminal:2fa-answer': [payload: { promptId: string; code: string }]
+  'mt::terminal:host-key-answer': [payload: { promptId: string; action: HostKeyAction }]
   'mt::mark-share:child-drag-enter': []
   'mt::mark-share:show-notice': [
     payload: { type: 'success' | 'warning' | 'error' | 'info'; message: string }
@@ -843,6 +846,7 @@ export interface IpcMainEventChannels {
   'mt::terminal:stats': [payload: { sessionId: string; stats: IHardwareStats }]
   'mt::terminal:stats-status': [payload: { sessionId: string; status: HardwareStatsStatus }]
   'mt::terminal:2fa-prompt': [payload: { sessionId: string; promptId: string; prompt: string; instruction?: string }]
+  'mt::terminal:host-key-prompt': [payload: ITerminalHostKeyPrompt]
   'mt::terminal:sftp-progress': [payload: { sessionId: string; progress: ISftpTransferProgress }]
   'mt::lan-share:download-progress': [payload: { index: number; total: number; name: string }]
   'mt::mark-share:config-updated': [config: MarkShareConfigState]

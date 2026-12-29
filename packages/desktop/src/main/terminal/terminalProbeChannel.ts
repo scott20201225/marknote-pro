@@ -20,10 +20,57 @@ export interface ITerminalProbeChannelOptions {
   onTerminalData: (text: string) => void
 }
 
+export type ShellDialect = 'posix' | 'fish' | 'csh'
+
+export function quoteForFish(value: string): string {
+  return `'${value.replace(/\\/g, '\\\\').replace(/'/g, "\\'")}'`
+}
+
+export function quoteForCsh(value: string): string {
+  return `'${value.replace(/'/g, `'\\''`).replace(/!/g, '\\!')}'`
+}
+
+/**
+ * Wraps a POSIX command for the active interactive shell dialect.
+ * POSIX shells keep the zero-overhead fast path untouched; fish/csh/tcsh
+ * delegate the POSIX payload to `sh -c` with dialect-safe quoting.
+ */
+export function wrapCommandForDialect(
+  command: string,
+  begin: string,
+  end: string,
+  dialect: ShellDialect = 'posix'
+): string {
+  if (dialect === 'fish') {
+    return `printf '%s\\n' ${begin}; sh -c ${quoteForFish(command)}; printf '%s\\n' ${end}`
+  }
+  if (dialect === 'csh') {
+    return `printf '%s\\n' ${begin}; sh -c ${quoteForCsh(command)}; printf '%s\\n' ${end}`
+  }
+  // Run injected commands in a subshell so probes/SFTP never mutate the interactive shell state.
+  return `printf '%s\\n' ${begin}; ( ${command} ); printf '%s\\n' ${end}`
+}
+
+export function detectDialectFromOutput(output: string): ShellDialect | null {
+  if (!output || output.length > 400 || output.includes('__MTRC_')) return null
+  if (/\bfish:\s/i.test(output)) return 'fish'
+  if (
+    /Illegal variable name|Invalid null command|Bad : modifier|Event not found|Variable name must begin with a letter/i.test(
+      output
+    )
+  ) {
+    return 'csh'
+  }
+  return null
+}
+
 interface IProbeCapture {
   begin: string
   end: string
   wrapped: string
+  command: string
+  dialect: ShellDialect
+  retriedDialect: boolean
   pendingLine: string
   beginFound: boolean
   payloadLines: string[]
@@ -72,7 +119,18 @@ export class TerminalProbeChannel {
   private discardIdleTimer: NodeJS.Timeout | null = null
   private discardEndMarker: string | null = null
   private discardTail = ''
+  private shellDialect: ShellDialect = 'posix'
+  private shellDialectExplicit = false
   private disposed = false
+
+  public setShellDialect(dialect: ShellDialect): void {
+    this.shellDialect = dialect
+    this.shellDialectExplicit = true
+  }
+
+  public getShellDialect(): ShellDialect {
+    return this.shellDialect
+  }
   constructor(stream: IProbeWritable, options: ITerminalProbeChannelOptions) {
     this.stream = stream
     this.onTerminalData = options.onTerminalData
@@ -159,8 +217,8 @@ export class TerminalProbeChannel {
       const token = `MT${Date.now().toString(36)}${randomBytes(6).toString('hex')}`.toUpperCase()
       const begin = `__${token}_BEGIN__`
       const end = `__${token}_END__`
-      // Run injected commands in a subshell so probes/SFTP never mutate the interactive shell state.
-      const wrapped = `printf '%s\\n' ${begin}; ( ${command} ); printf '%s\\n' ${end}`
+      const dialect = this.shellDialect
+      const wrapped = wrapCommandForDialect(command, begin, end, dialect)
 
       const timer = setTimeout(() => {
         if (!this.capture || this.capture.begin !== begin) return
@@ -183,6 +241,9 @@ export class TerminalProbeChannel {
         begin,
         end,
         wrapped,
+        command,
+        dialect,
+        retriedDialect: false,
         pendingLine: '',
         beginFound: false,
         payloadLines: [],
@@ -258,7 +319,13 @@ export class TerminalProbeChannel {
     // `➜  project git:(main)`.
     if (/^[❯➜»›▸▶➤λ→]\s+/.test(last)) return true
     // Fish: `user@host ~>`.
-    return /^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+(?:\s+[^>]*)?[>＞]\s*$/.test(last)
+    if (/^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+(?:\s+[^>]*)?[>＞]\s*$/.test(last)) {
+      if (!this.shellDialectExplicit) {
+        this.shellDialect = 'fish'
+      }
+      return true
+    }
+    return false
   }
 
   public isIdleAtPrompt(now = Date.now(), fast = false): boolean {
@@ -479,6 +546,27 @@ export class TerminalProbeChannel {
       } else if (this.lineContent(line) === capture.end) {
         const visibleText = capture.pendingLine.slice(start)
         const output = capture.payloadLines.join('')
+        const detected =
+          !this.shellDialectExplicit && capture.dialect === 'posix' && !capture.retriedDialect
+            ? detectDialectFromOutput(output)
+            : null
+        if (detected) {
+          this.shellDialect = detected
+          const retryToken = `MT${Date.now().toString(36)}${randomBytes(6).toString('hex')}`.toUpperCase()
+          const retryBegin = `__${retryToken}_BEGIN__`
+          const retryEnd = `__${retryToken}_END__`
+          const retryWrapped = wrapCommandForDialect(capture.command, retryBegin, retryEnd, detected)
+          capture.begin = retryBegin
+          capture.end = retryEnd
+          capture.wrapped = retryWrapped
+          capture.dialect = detected
+          capture.retriedDialect = true
+          capture.pendingLine = ''
+          capture.beginFound = false
+          capture.payloadLines = []
+          this.stream.write(' ' + retryWrapped + '\r')
+          return
+        }
         this.capture = null
         clearTimeout(capture.timer)
         if (visibleText.length > 0) {

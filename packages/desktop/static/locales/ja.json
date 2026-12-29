@@ -1956,6 +1956,22 @@
     "closeSearch": "検索を閉じる",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "不明な SSH ホスト鍵",
+      "mismatchTitle": "警告：SSH ホスト鍵が変更されました",
+      "unknownNotice": "このホストへの初回接続です。信頼する前にフィンガープリントを確認してください。",
+      "mismatchWarning": "ホスト鍵のフィンガープリントが前回の接続時から変更されています！中間者攻撃またはサーバーの再インストールの可能性があります。",
+      "host": "ホスト",
+      "jumpHost": "踏み台ホスト",
+      "keyType": "鍵の種類",
+      "fingerprint": "SHA256 フィンガープリント",
+      "oldFingerprint": "保存済みのフィンガープリント",
+      "newFingerprint": "受信したフィンガープリント",
+      "trustAndSave": "信頼して保存",
+      "allowOnce": "今回のみ許可",
+      "updateTrust": "信頼を更新して続行",
+      "reject": "拒否"
+    },
     "sftp": {
       "bastionMenuHint": "先にターミナルで対象ホストへ移動してから SFTP を更新してください",
       "permissionDenied": "現在のアカウントにはこのディレクトリへのアクセス権限がありません",

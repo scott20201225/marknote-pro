@@ -134,3 +134,18 @@ export interface ITerminal2faPrompt {
   prompt: string
   instruction?: string
 }
+
+export type HostKeyStatus = 'match' | 'unknown' | 'mismatch'
+export type HostKeyAction = 'trust' | 'once' | 'reject'
+
+export interface ITerminalHostKeyPrompt {
+  sessionId: string
+  promptId: string
+  host: string
+  port: number
+  keyType: string
+  fingerprint: string
+  previousFingerprint?: string
+  status: Exclude<HostKeyStatus, 'match'>
+  isJumpHost?: boolean
+}

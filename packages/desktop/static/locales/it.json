@@ -1956,6 +1956,22 @@
     "closeSearch": "Chiudi ricerca",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "Chiave host SSH sconosciuta",
+      "mismatchTitle": "Avviso: chiave host SSH modificata",
+      "unknownNotice": "È la prima volta che ti connetti a questo host. Verifica l'impronta prima di fidarti.",
+      "mismatchWarning": "L'impronta della chiave host è cambiata dall'ultima connessione! Potrebbe indicare un attacco man-in-the-middle o una reinstallazione del server.",
+      "host": "Host",
+      "jumpHost": "Host bastion",
+      "keyType": "Tipo di chiave",
+      "fingerprint": "Impronta SHA256",
+      "oldFingerprint": "Impronta salvata",
+      "newFingerprint": "Impronta ricevuta",
+      "trustAndSave": "Fidati e salva",
+      "allowOnce": "Consenti una volta",
+      "updateTrust": "Aggiorna attendibilità e continua",
+      "reject": "Rifiuta"
+    },
     "sftp": {
       "bastionMenuHint": "Accedi prima all'host di destinazione nel terminale, poi aggiorna SFTP",
       "permissionDenied": "L'account attuale non ha i permessi per accedere a questa directory",

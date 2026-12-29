@@ -1957,6 +1957,22 @@
     "closeSearch": "Suche schließen",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "Unbekannter SSH-Hostschlüssel",
+      "mismatchTitle": "Warnung: SSH-Hostschlüssel geändert",
+      "unknownNotice": "Sie verbinden sich zum ersten Mal mit diesem Host. Bitte prüfen Sie den Fingerabdruck, bevor Sie ihm vertrauen.",
+      "mismatchWarning": "Der Hostschlüssel-Fingerabdruck hat sich seit der letzten Verbindung geändert! Dies kann auf einen Man-in-the-Middle-Angriff oder eine Neuinstallation hinweisen.",
+      "host": "Host",
+      "jumpHost": "Jump-Host",
+      "keyType": "Schlüsseltyp",
+      "fingerprint": "SHA256-Fingerabdruck",
+      "oldFingerprint": "Gespeicherter Fingerabdruck",
+      "newFingerprint": "Empfangener Fingerabdruck",
+      "trustAndSave": "Vertrauen & speichern",
+      "allowOnce": "Einmalig erlauben",
+      "updateTrust": "Vertrauen aktualisieren & fortfahren",
+      "reject": "Ablehnen"
+    },
     "sftp": {
       "bastionMenuHint": "Bitte wechseln Sie zuerst im Terminal zum Zielhost und aktualisieren Sie dann SFTP",
       "permissionDenied": "Das aktuelle Konto hat keine Berechtigung für dieses Verzeichnis",

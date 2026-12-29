@@ -6,7 +6,9 @@ import type {
   IHardwareStats,
   HardwareStatsStatus,
   HardwareProbeMode,
-  ISftpTransferProgress
+  ISftpTransferProgress,
+  ITerminalHostKeyPrompt,
+  HostKeyAction
 } from '@shared/types/terminal'
 
 export interface ITwoFactorPrompt {
@@ -25,6 +27,8 @@ export const useTerminalStore = defineStore('terminal', () => {
   const sessionDimensions = new Map<string, { cols: number; rows: number }>()
   const pending2fa = ref<ITwoFactorPrompt | null>(null)
   const is2faDialogOpen = ref(false)
+  const pendingHostKey = ref<ITerminalHostKeyPrompt | null>(null)
+  const hostKeyQueue = ref<ITerminalHostKeyPrompt[]>([])
 
   // Settings
   const fontFamily = ref(localStorage.getItem('mt::term:fontFamily') || 'Menlo, Monaco, Consolas, "Courier New", monospace')
@@ -130,6 +134,15 @@ export const useTerminalStore = defineStore('terminal', () => {
     window.electron.ipcRenderer.on('mt::terminal:2fa-prompt', (_event, promptPayload: ITwoFactorPrompt) => {
       pending2fa.value = promptPayload
       is2faDialogOpen.value = true
+    })
+
+    // Listen for SSH host key verification prompt
+    window.electron.ipcRenderer.on('mt::terminal:host-key-prompt', (_event, promptPayload: ITerminalHostKeyPrompt) => {
+      if (!pendingHostKey.value) {
+        pendingHostKey.value = promptPayload
+      } else {
+        hostKeyQueue.value.push(promptPayload)
+      }
     })
 
     // Listen for SFTP progress
@@ -253,6 +266,10 @@ export const useTerminalStore = defineStore('terminal', () => {
       }
       delete sftpDrawerOpenMap.value[sessionId]
       delete sftpEverOpenedMap.value[sessionId]
+      hostKeyQueue.value = hostKeyQueue.value.filter((item) => item.sessionId !== sessionId)
+      if (pendingHostKey.value?.sessionId === sessionId) {
+        pendingHostKey.value = hostKeyQueue.value.shift() || null
+      }
     }
   }
 
@@ -290,6 +307,15 @@ export const useTerminalStore = defineStore('terminal', () => {
     pending2fa.value = null
   }
 
+  function sendHostKeyAnswer(promptId: string, action: HostKeyAction): void {
+    window.electron.ipcRenderer.send('mt::terminal:host-key-answer', { promptId, action })
+    if (pendingHostKey.value?.promptId === promptId) {
+      pendingHostKey.value = hostKeyQueue.value.shift() || null
+    } else {
+      hostKeyQueue.value = hostKeyQueue.value.filter((item) => item.promptId !== promptId)
+    }
+  }
+
   function setPreference(key: 'fontFamily' | 'fontSize' | 'cursorBlink' | 'scrollback' | 'theme', val: any): void {
     if (key === 'fontFamily') {
       fontFamily.value = val
@@ -322,6 +348,7 @@ export const useTerminalStore = defineStore('terminal', () => {
     sessionStatsStatus,
     pending2fa,
     is2faDialogOpen,
+    pendingHostKey,
     fontFamily,
     fontSize,
     cursorBlink,
@@ -347,6 +374,7 @@ export const useTerminalStore = defineStore('terminal', () => {
     refreshStats,
     setStatsActive,
     send2faAnswer,
+    sendHostKeyAnswer,
     setPreference
   }
 })

@@ -141,6 +141,7 @@
     <!-- Dialogs -->
     <new-connection-dialog ref="newConnDialogRef" @connect="handleConnectNew" />
     <two-factor-dialog />
+    <host-key-dialog />
   </div>
 </template>
 
@@ -168,6 +169,7 @@ import ServerMonitorPanel from './ServerMonitorPanel.vue'
 import SftpDrawer from './SFTPDrawer.vue'
 import NewConnectionDialog from './NewConnectionDialog.vue'
 import TwoFactorDialog from './TwoFactorDialog.vue'
+import HostKeyDialog from './HostKeyDialog.vue'
 
 const props = defineProps<{
   file?: IFileState | null

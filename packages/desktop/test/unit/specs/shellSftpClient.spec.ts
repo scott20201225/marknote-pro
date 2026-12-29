@@ -7,6 +7,7 @@ import { promisify } from 'util'
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('electron', () => ({
+  app: { getPath: () => os.tmpdir() },
   BrowserWindow: {
     getFocusedWindow: vi.fn(() => null),
     getAllWindows: vi.fn(() => [])

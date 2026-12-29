@@ -1956,6 +1956,22 @@
     "closeSearch": "Fechar pesquisa",
     "status": {},
     "twoFactor": {},
+    "hostKey": {
+      "unknownTitle": "Chave de host SSH desconhecida",
+      "mismatchTitle": "Aviso: A chave do host SSH foi alterada",
+      "unknownNotice": "Esta é a primeira vez que você se conecta a este host. Verifique a impressão digital antes de confiar.",
+      "mismatchWarning": "A impressão digital da chave do host mudou desde a última conexão! Isso pode indicar um ataque man-in-the-middle ou reinstalação do servidor.",
+      "host": "Host",
+      "jumpHost": "Host de salto",
+      "keyType": "Tipo de chave",
+      "fingerprint": "Impressão digital SHA256",
+      "oldFingerprint": "Impressão digital salva",
+      "newFingerprint": "Impressão digital recebida",
+      "trustAndSave": "Confiar e salvar",
+      "allowOnce": "Permitir uma vez",
+      "updateTrust": "Atualizar confiança e continuar",
+      "reject": "Rejeitar"
+    },
     "sftp": {
       "bastionMenuHint": "Primeiro entre no host de destino no terminal e depois atualize o SFTP",
       "permissionDenied": "A conta atual não tem permissão para acessar este diretório",

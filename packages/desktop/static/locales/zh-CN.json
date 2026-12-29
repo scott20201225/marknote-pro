@@ -2259,6 +2259,22 @@
       "readyConnecting": "[2FA 提示] 新周期口令已就绪，正在继续登录...",
       "expiringWait": "[2FA 提示] 动态口令临期（剩余 {sec} 秒），正在等待进入新周期..."
     },
+    "hostKey": {
+      "unknownTitle": "未知 SSH 主机指纹",
+      "mismatchTitle": "警告：SSH 主机指纹已变更",
+      "unknownNotice": "这是首次连接到该主机。请核对以下指纹后再决定是否信任。",
+      "mismatchWarning": "该主机的公钥指纹与上次记录不一致！这可能意味着存在中间人攻击，或服务器已重装/更换密钥。",
+      "host": "主机",
+      "jumpHost": "跳板机",
+      "keyType": "密钥类型",
+      "fingerprint": "SHA256 指纹",
+      "oldFingerprint": "已保存指纹",
+      "newFingerprint": "当前收到指纹",
+      "trustAndSave": "信任并保存",
+      "allowOnce": "仅本次允许",
+      "updateTrust": "更新信任并继续",
+      "reject": "拒绝"
+    },
     "sftp": {
       "title": "SFTP 文件传输",
       "tooltip": "SFTP 文件传输",
