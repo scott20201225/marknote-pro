@@ -129,7 +129,7 @@
         <template v-for="session in sessions" :key="session.id">
           <SftpDrawer
             v-if="session.config.type === 'ssh' && terminalStore.hasEverOpenedSftp(session.id)"
-            :visible="session.id === currentSessionId && terminalStore.isSftpOpen(session.id)"
+            :visible="isTerminalTabActive && session.id === currentSessionId && terminalStore.isSftpOpen(session.id)"
             :session-id="session.id"
             :session-status="session.status"
             @close="terminalStore.setSftpOpen(session.id, false)"
@@ -197,7 +197,10 @@ const currentSessionId = computed<string>(() => {
   return activeSessionId.value
 })
 
+const isTerminalTabActive = computed(() => props.file?.isTerminal === true)
+
 const isCurrentSftpOpen = computed(() => {
+  if (!isTerminalTabActive.value) return false
   if (!currentSessionId.value) return false
   return terminalStore.isSftpOpen(currentSessionId.value)
 })

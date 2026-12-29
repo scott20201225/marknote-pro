@@ -1019,11 +1019,11 @@ export class SshEngineSession {
   }
 
   public resize(cols: number, rows: number): void {
-    if (cols > 0 && rows > 0) {
-      this.currentCols = cols
-      this.currentRows = rows
-    }
-    if (this.shellStream && this.shellStream.setWindow && this.currentCols > 0 && this.currentRows > 0) {
+    if (!Number.isFinite(cols) || !Number.isFinite(rows) || cols <= 0 || rows <= 0) return
+    if (cols === this.currentCols && rows === this.currentRows) return
+    this.currentCols = cols
+    this.currentRows = rows
+    if (this.shellStream && this.shellStream.setWindow) {
       this.shellStream.setWindow(this.currentRows, this.currentCols, 0, 0)
     }
   }
