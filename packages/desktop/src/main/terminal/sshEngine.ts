@@ -480,7 +480,8 @@ export class SshEngineSession {
           }
           this.probeChannel?.dispose()
           this.probeChannel = new TerminalProbeChannel(stream, {
-            onTerminalData: (text) => this.onDataCallback(text)
+            onTerminalData: (text) => this.onDataCallback(text),
+            isTransferActive: () => Boolean(this.zmodemHandler?.isSessionActive())
           })
 
           this.zmodemHandler = new ZModemSessionHandler({
@@ -502,6 +503,24 @@ export class SshEngineSession {
               if (this.shellStream && this.shellStream.writable) {
                 this.shellStream.write('\x03')
               }
+            },
+            waitForWritable: () => {
+              const stream = this.shellStream
+              if (!stream || !stream.writable || !(stream as any).writableNeedDrain) {
+                return Promise.resolve()
+              }
+              return new Promise<void>((resolve) => {
+                let settled = false
+                const done = (): void => {
+                  if (settled) return
+                  settled = true
+                  clearTimeout(timer)
+                  stream.removeListener('drain', done)
+                  resolve()
+                }
+                const timer = setTimeout(done, 1500)
+                stream.once('drain', done)
+              })
             }
           })
 

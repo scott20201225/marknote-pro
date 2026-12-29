@@ -19,7 +19,11 @@ const DRAIN_MIN_MS = 250
 const DRAIN_QUIET_MS = 320
 const DRAIN_MAX_MS = 2500
 const ZMODEM_SUBPACKET_SIZE = 8192
-const ZMODEM_SEND_BATCH_SUBPACKETS = 8
+// Keep each event-loop turn small so the remote pty / rz receiver is never
+// overrun; 8KB per tick matches the proven interactive send pacing.
+const ZMODEM_SEND_BATCH_SUBPACKETS = 1
+const ZMODEM_TRANSFER_STALL_MS = 30000
+const ZMODEM_WATCHDOG_INTERVAL_MS = 2000
 
 export interface IProgrammaticZmodemOptions {
   mode: 'receive' | 'send'
@@ -36,6 +40,8 @@ interface IProgrammaticZmodemTask extends IProgrammaticZmodemOptions {
   started: boolean
   settled: boolean
   handshakeTimer: NodeJS.Timeout | null
+  watchdogTimer: NodeJS.Timeout | null
+  lastActivityAt: number
   cleanupSignal: () => void
   resolve: () => void
   reject: (err: Error) => void
@@ -45,6 +51,22 @@ function createCodedError(message: string, code: string): Error & { code: string
   const err = new Error(message) as Error & { code: string }
   err.code = code
   return err
+}
+
+function createProtocolError(err: unknown): Error & { code: string } {
+  const message = err instanceof Error ? err.message : String(err)
+  const code = /peer_aborted|aborted/i.test(message) ? 'ZMODEM_PEER_ABORTED' : 'ZMODEM_PROTOCOL_ERROR'
+  return createCodedError(`ZMODEM transfer failed: ${message}`, code)
+}
+
+function createCancelledError(): Error & { code: string } {
+  return createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+}
+
+function createTransferAbortedError(task: IProgrammaticZmodemTask): Error & { code: string } {
+  return task.signal?.aborted
+    ? createCancelledError()
+    : createCodedError('ZMODEM session was interrupted', 'ZMODEM_ABORTED')
 }
 
 function buildTempDownloadPath(targetPath: string): string {
@@ -130,17 +152,20 @@ export class ZModemSessionHandler {
   private sendToSession: (data: Buffer | string) => void
   private getWindow: () => BrowserWindow | null
   private onAbortDrainComplete?: () => void
+  private waitForWritable?: () => Promise<void>
 
   constructor(options: {
     onTerminalData: (data: string) => void
     sendToSession: (data: Buffer | string) => void
     getWindow: () => BrowserWindow | null
     onAbortDrainComplete?: () => void
+    waitForWritable?: () => Promise<void>
   }) {
     this.onTerminalData = options.onTerminalData
     this.sendToSession = options.sendToSession
     this.getWindow = options.getWindow
     this.onAbortDrainComplete = options.onAbortDrainComplete
+    this.waitForWritable = options.waitForWritable
 
     this.sentry = this.createSentry()
   }
@@ -219,16 +244,21 @@ export class ZModemSessionHandler {
     if (this.isActive || this.activeSession) {
       try {
         this.sentry.consume(chunk)
+        if (this.programmaticTask) {
+          this.programmaticTask.lastActivityAt = Date.now()
+        }
       } catch (err: any) {
         console.error('[ZMODEM] Protocol error:', err)
         const task = this.programmaticTask
         if (!task) {
           this.onTerminalData(`\r\n\x1b[31;1m[ZMODEM 错误] ${err?.message || err}\x1b[0m\r\n`)
+        } else {
+          // Preserve the real protocol error before abort() sends its cancel
+          // sequence; otherwise the task would be mislabeled as user-cancelled
+          // and the caller could not fall back to the shell channel mode.
+          this.settleProgrammaticTask(task, createProtocolError(err))
         }
         this.abort({ silent: true, sendCancelSequence: true })
-        if (task) {
-          this.settleProgrammaticTask(task, err instanceof Error ? err : new Error(String(err)))
-        }
       }
     } else {
       try {
@@ -331,9 +361,12 @@ export class ZModemSessionHandler {
     try {
       if (task) {
         if (zsession.type !== task.mode) {
-          const mismatch = createCodedError(`Unexpected ZMODEM session type: ${zsession.type}`, 'ZMODEM_PROTOCOL_MISMATCH')
-          this.abort({ silent: true, sendCancelSequence: true })
+          const mismatch = createCodedError(
+            `Unexpected ZMODEM session type: ${zsession.type}`,
+            'ZMODEM_PROTOCOL_MISMATCH'
+          )
           this.settleProgrammaticTask(task, mismatch)
+          this.abort({ silent: true, sendCancelSequence: true })
           return
         }
         if (task.mode === 'receive') {
@@ -341,8 +374,13 @@ export class ZModemSessionHandler {
         } else {
           await this.handleProgrammaticSend(zsession, gen, task)
         }
-        if (gen !== this.sessionGeneration || zsession._aborted) {
-          this.settleProgrammaticTask(task, createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED'))
+        if (task.signal?.aborted) {
+          this.settleProgrammaticTask(task, createCancelledError())
+        } else if (gen !== this.sessionGeneration || zsession._aborted) {
+          this.settleProgrammaticTask(
+            task,
+            createCodedError('ZMODEM session was interrupted', 'ZMODEM_ABORTED')
+          )
         } else {
           this.settleProgrammaticTask(task)
         }
@@ -358,16 +396,18 @@ export class ZModemSessionHandler {
       }
     } catch (err: any) {
       if (task) {
-        const cancelled = gen !== this.sessionGeneration || Boolean(task.signal?.aborted) || Boolean(zsession?._aborted)
-        if (!cancelled) {
+        const cancelled = Boolean(task.signal?.aborted)
+        const taskErr = cancelled
+          ? createCancelledError()
+          : (err && typeof err === 'object' && (err as any).code
+              ? (err as Error)
+              : createProtocolError(err))
+        // Settle with the real error first so abort()'s cancel sequence cannot
+        // overwrite it with a misleading "Transfer cancelled".
+        this.settleProgrammaticTask(task, taskErr)
+        if (!cancelled && (this.isActive || this.activeSession)) {
           this.abort({ silent: true, sendCancelSequence: true })
         }
-        this.settleProgrammaticTask(
-          task,
-          cancelled
-            ? createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
-            : (err instanceof Error ? err : new Error(String(err)))
-        )
         return
       }
       if (gen !== this.sessionGeneration) {
@@ -390,6 +430,10 @@ export class ZModemSessionHandler {
     if (task.handshakeTimer) {
       clearTimeout(task.handshakeTimer)
       task.handshakeTimer = null
+    }
+    if (task.watchdogTimer) {
+      clearInterval(task.watchdogTimer)
+      task.watchdogTimer = null
     }
     task.cleanupSignal()
     if (this.programmaticTask === task) {
@@ -419,6 +463,8 @@ export class ZModemSessionHandler {
         started: false,
         settled: false,
         handshakeTimer: null,
+        watchdogTimer: null,
+        lastActivityAt: Date.now(),
         cleanupSignal: () => {},
         resolve,
         reject
@@ -446,6 +492,18 @@ export class ZModemSessionHandler {
         this.sendToSession(ZMODEM_ABORT_BYTES)
         this.settleProgrammaticTask(task, createCodedError('ZMODEM handshake timed out', 'ZMODEM_HANDSHAKE_TIMEOUT'))
       }, handshakeTimeoutMs)
+
+      task.watchdogTimer = setInterval(() => {
+        if (task.settled || !task.started) return
+        if (Date.now() - task.lastActivityAt <= ZMODEM_TRANSFER_STALL_MS) return
+        this.settleProgrammaticTask(
+          task,
+          createCodedError('ZMODEM transfer stalled', 'ZMODEM_TIMEOUT')
+        )
+        if (this.isActive || this.activeSession) {
+          this.abort({ silent: true, sendCancelSequence: true })
+        }
+      }, ZMODEM_WATCHDOG_INTERVAL_MS)
 
       this.programmaticTask = task
     })
@@ -486,14 +544,14 @@ export class ZModemSessionHandler {
     const sessionEndPromise = new Promise<void>((resolve) => zsession.on('session_end', resolve))
     await Promise.race([sessionEndPromise, this.waitForSessionAbort(gen)])
     if (gen !== this.sessionGeneration || zsession._aborted) {
-      throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+      throw createTransferAbortedError(task)
     }
     if (offerCount === 0) {
       throw createCodedError('Remote ZMODEM did not offer a file', 'ZMODEM_NO_OFFER')
     }
     await Promise.race([Promise.all(pendingReceives), this.waitForSessionAbort(gen)])
     if (gen !== this.sessionGeneration || zsession._aborted) {
-      throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+      throw createTransferAbortedError(task)
     }
   }
 
@@ -540,7 +598,7 @@ export class ZModemSessionHandler {
 
       if (writeError) throw writeError
       if (gen !== this.sessionGeneration || zsession._aborted) {
-        throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+        throw createTransferAbortedError(task)
       }
 
       await new Promise<void>((resolve, reject) => {
@@ -584,7 +642,7 @@ export class ZModemSessionHandler {
 
     const xfer = await Promise.race([zsession.send_offer(offer), this.waitForSessionAbort(gen)])
     if (gen !== this.sessionGeneration || zsession._aborted) {
-      throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+      throw createTransferAbortedError(task)
     }
     if (!xfer) {
       throw createCodedError(`Remote rz rejected file: ${offerName}`, 'ZMODEM_REJECTED')
@@ -599,7 +657,7 @@ export class ZModemSessionHandler {
     try {
       while (sentBytes < stats.size) {
         if (gen !== this.sessionGeneration || zsession._aborted) {
-          throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+          throw createTransferAbortedError(task)
         }
         const { bytesRead } = await fd.read(batchBuf, 0, batchSize, sentBytes)
         if (bytesRead === 0) break
@@ -609,7 +667,9 @@ export class ZModemSessionHandler {
           xfer.send(batchBuf.subarray(off, end))
         }
         sentBytes += bytesRead
+        task.lastActivityAt = Date.now()
         task.onProgress?.(sentBytes, stats.size)
+        await this.waitForWritable?.()
         await new Promise<void>((resolve) => setImmediate(resolve))
       }
     } finally {
@@ -617,12 +677,12 @@ export class ZModemSessionHandler {
     }
 
     if (gen !== this.sessionGeneration || zsession._aborted) {
-      throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+      throw createTransferAbortedError(task)
     }
 
     await Promise.race([xfer.end(), this.waitForSessionAbort(gen)])
     if (gen !== this.sessionGeneration || zsession._aborted) {
-      throw createCodedError('Transfer cancelled', 'SFTP_TRANSFER_CANCELLED')
+      throw createTransferAbortedError(task)
     }
 
     await Promise.race([zsession.close(), this.waitForSessionAbort(gen)])

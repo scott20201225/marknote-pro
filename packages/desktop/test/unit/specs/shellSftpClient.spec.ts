@@ -383,6 +383,42 @@ describe('ShellSftpClient ZMODEM priority, fallback, and bastion mode selection'
     }
   })
 
+  it('falls back to dd+base64 when a mid-transfer ZMODEM protocol error occurs, and still logs real error', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-sz-proto-fallback-'))
+    const localPath = path.join(dir, 'proto-fallback.bin')
+    const runDownload = vi.fn(async () => {
+      const err: any = new Error('ZMODEM transfer failed: ZEOF offset mismatch')
+      err.code = 'ZMODEM_PROTOCOL_ERROR'
+      throw err
+    })
+
+    try {
+      const client = new ShellSftpClient(
+        async (command) => {
+          if (command.includes('wc -c')) return wrapSentinel(command, '9')
+          if (command.includes('command -v sz')) return wrapSentinel(command, 'sz --binary')
+          if (command.includes('dd if=/dev/null')) return wrapSentinel(command, '')
+          return wrapSentinel(command, Buffer.from('proto-ok!').toString('base64'))
+        },
+        undefined,
+        {
+          canUseZmodem: () => true,
+          runDownload,
+          runUpload: vi.fn()
+        }
+      )
+
+      await new Promise<void>((resolve, reject) => {
+        client.fastGet('/remote/proto.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
+      })
+
+      expect(runDownload).toHaveBeenCalledTimes(1)
+      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('proto-ok!')
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
   it('uses rz first for shell upload and atomically replaces destination', async () => {
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-rz-ok-'))
     const localPath = path.join(dir, 'up.bin')

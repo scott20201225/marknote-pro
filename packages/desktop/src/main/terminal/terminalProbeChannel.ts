@@ -18,6 +18,8 @@ import { randomBytes } from 'crypto'
  */
 export interface ITerminalProbeChannelOptions {
   onTerminalData: (text: string) => void
+  /** When true, probe timeouts must never inject Ctrl+C into the shared shell (e.g. ZMODEM transfer active). */
+  isTransferActive?: () => boolean
 }
 
 export type ShellDialect = 'posix' | 'fish' | 'csh'
@@ -100,6 +102,7 @@ function stripAnsi(text: string): string {
 export class TerminalProbeChannel {
   private stream: IProbeWritable
   private onTerminalData: (text: string) => void
+  private isTransferActive?: () => boolean
 
   private lastOutputTime = 0
   private lastInputTime = 0
@@ -137,6 +140,7 @@ export class TerminalProbeChannel {
   constructor(stream: IProbeWritable, options: ITerminalProbeChannelOptions) {
     this.stream = stream
     this.onTerminalData = options.onTerminalData
+    this.isTransferActive = options.isTransferActive
   }
 
   public handleTerminalData(text: string): void {
@@ -266,10 +270,13 @@ export class TerminalProbeChannel {
         // Never leak the probe command/output into the user's terminal. Abort
         // the slow remote command and swallow everything until the shell settles.
         this.beginDiscardUntilPrompt(capture.end)
-        try {
-          this.stream.write('\x03')
-        } catch {
-          // ignore
+        // Never interrupt an active ZMODEM transfer with a probe timeout.
+        if (!this.isTransferActive?.()) {
+          try {
+            this.stream.write('\x03')
+          } catch {
+            // ignore
+          }
         }
         capture.reject(busyError('Terminal probe command timed out'))
       }, timeoutMs)

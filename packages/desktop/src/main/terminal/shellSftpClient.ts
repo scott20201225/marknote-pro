@@ -47,15 +47,11 @@ const isTransientShellError = (err: any): boolean => {
 const isZmodemFallbackError = (err: any): boolean => {
   const code = err?.code
   if (code === 'SFTP_TRANSFER_CANCELLED') return false
-  return (
-    code === 'ZMODEM_HANDSHAKE_TIMEOUT' ||
-    code === 'ZMODEM_UNAVAILABLE' ||
-    code === 'ZMODEM_RETRACTED' ||
-    code === 'ZMODEM_NO_OFFER' ||
-    code === 'ZMODEM_REJECTED' ||
-    code === 'ZMODEM_PROTOCOL_MISMATCH' ||
-    code === 'BUSY'
-  )
+  if (code === 'BUSY') return true
+  // Any ZMODEM-side protocol/handshake/timeout/stall failure is non-fatal:
+  // fall back to the original shell chunk mode so downloads/uploads always
+  // complete even when the pty is not binary-safe end-to-end.
+  return typeof code === 'string' && code.startsWith('ZMODEM_')
 }
 
 const isBusyError = (err: any): boolean => {
@@ -497,7 +493,7 @@ export class ShellSftpClient {
             } catch {
               // ignore cleanup before fallback
             }
-            console.warn('[ShellSftpClient] ZMODEM rz upload unavailable/failed, falling back to shell chunks:', zmodemErr?.message || zmodemErr)
+            console.warn('[ShellSftpClient] ZMODEM rz upload failed, falling back to shell chunks:', zmodemErr?.code || '', zmodemErr?.message || zmodemErr)
           }
         }
       }
@@ -622,7 +618,7 @@ export class ShellSftpClient {
             if (this.aborted || signal?.aborted || !isZmodemFallbackError(zmodemErr)) {
               throw zmodemErr
             }
-            console.warn('[ShellSftpClient] ZMODEM sz download unavailable/failed, falling back to shell chunks:', zmodemErr?.message || zmodemErr)
+            console.warn('[ShellSftpClient] ZMODEM sz download failed, falling back to shell chunks:', zmodemErr?.code || '', zmodemErr?.message || zmodemErr)
           }
         }
       }
