@@ -1110,7 +1110,7 @@ export class SshEngineSession {
     return Boolean(this.config.isBastion && !(this.config.jumpHost || '').trim() && !this.shouldUseNativeBastionSftp())
   }
 
-  public triggerZmodemDownload(remotePath: string): void {
+  private ensureMainShellZmodemReady(): void {
     if (this.status !== 'connected' || !this.shellStream || !this.shellStream.writable) {
       throw new Error('SSH 连接未就绪或已断开')
     }
@@ -1120,17 +1120,41 @@ export class SshEngineSession {
     if (this.zmodemHandler?.isSessionActive()) {
       throw new Error('Terminal is busy with a file transfer')
     }
-    // Validate control characters regardless of shell dialect before quoting
-    const posixQuoted = quoteShellPath(remotePath)
-    const dialect = this.probeChannel?.getShellDialect() ?? 'posix'
-    const quoted = dialect === 'fish'
-      ? quoteForFish(remotePath)
-      : dialect === 'csh'
-        ? quoteForCsh(remotePath)
-        : posixQuoted
+  }
 
+  private quoteForActiveDialect(value: string): { posixQuoted: string; dialectQuoted: string; dialect: 'posix' | 'fish' | 'csh' } {
+    // Validate control characters regardless of shell dialect before quoting
+    const posixQuoted = quoteShellPath(value)
+    const dialect = this.probeChannel?.getShellDialect() ?? 'posix'
+    const dialectQuoted = dialect === 'fish'
+      ? quoteForFish(value)
+      : dialect === 'csh'
+        ? quoteForCsh(value)
+        : posixQuoted
+    return { posixQuoted, dialectQuoted, dialect }
+  }
+
+  public triggerZmodemDownload(remotePath: string): void {
+    this.ensureMainShellZmodemReady()
+    const { dialectQuoted } = this.quoteForActiveDialect(remotePath)
     this.probeChannel?.cancelActiveProbe()
-    this.shellStream.write(`sz ${quoted}\r`)
+    this.shellStream!.write(`sz ${dialectQuoted}\r`)
+  }
+
+  public triggerZmodemUpload(remoteDir: string, localPaths?: string[]): void {
+    this.ensureMainShellZmodemReady()
+    const targetDir = (remoteDir || '').trim() || '.'
+    const { posixQuoted, dialect } = this.quoteForActiveDialect(targetDir)
+    const validLocalPaths = (localPaths || []).filter(Boolean)
+    this.zmodemHandler?.setQueuedSendFilePaths(validLocalPaths.length > 0 ? validLocalPaths : null)
+    this.probeChannel?.cancelActiveProbe()
+    const subshellCmd = `cd -- ${posixQuoted} && rz`
+    const command = dialect === 'fish'
+      ? `sh -c ${quoteForFish(subshellCmd)}`
+      : dialect === 'csh'
+        ? `sh -c ${quoteForCsh(subshellCmd)}`
+        : `(${subshellCmd})`
+    this.shellStream!.write(`${command}\r`)
   }
 
   public async getSftpClient(): Promise<any> {

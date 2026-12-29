@@ -2027,7 +2027,11 @@
       "chooseDownloadModeMessage": "目前處於跳板機間接登入的目標主機，請選擇下載「{name}」的方式：ZMODEM 模式直接在主終端執行 sz（較快，會佔用主終端）；SFTP 模式背景分片傳輸（較穩定，不佔用主終端）。",
       "zmodemMode": "ZMODEM 模式 (sz)",
       "sftpMode": "SFTP 模式",
-      "zmodemStarted": "已在主終端執行 sz 下載: {name}"
+      "zmodemStarted": "已在主終端執行 sz 下載: {name}",
+      "chooseUploadModeTitle": "選擇上傳方式",
+      "chooseUploadModeMessage": "目前處於跳板機間接登入的目標主機，請選擇上傳到「{dir}」的方式：ZMODEM 模式直接在主終端執行 rz（較快，會佔用主終端）；SFTP 模式背景分片傳輸（較穩定，不佔用主終端）。",
+      "zmodemUploadMode": "ZMODEM 模式 (rz)",
+      "zmodemUploadStarted": "已在主終端執行 rz 上傳到: {dir}"
     },
     "zmodem": {},
     "stats": {

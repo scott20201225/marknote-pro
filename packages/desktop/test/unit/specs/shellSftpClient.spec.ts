@@ -21,6 +21,7 @@ vi.mock('../../../src/main/i18n', () => ({
 import { BastionSftpClient, ShellSftpClient, buildAtomicReplaceCommand } from '../../../src/main/terminal/shellSftpClient'
 import { SftpManager } from '../../../src/main/terminal/sftpEngine'
 import { SshEngineSession } from '../../../src/main/terminal/sshEngine'
+import { ZModemSessionHandler } from '../../../src/main/terminal/zmodemEngine'
 
 const execFileAsync = promisify(execFile)
 
@@ -384,5 +385,81 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
     expect(() => bastionSession.triggerZmodemDownload('/tmp/ok.log')).toThrow(
       'Terminal is busy with a file transfer'
     )
+  })
+
+  it('writes subshell cd+rz command and passes queued file paths on triggerZmodemUpload', async () => {
+    const callbacks = {
+      onData: () => {},
+      onStatus: () => {},
+      onStats: () => {},
+      onStatsStatus: () => {},
+      on2faPrompt: async () => '',
+      onTransferProgress: () => {}
+    }
+
+    const session = new SshEngineSession(
+      'bastion-up',
+      { id: 'c4', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+      callbacks
+    )
+    const writes: string[] = []
+    const cancelActiveProbe = vi.fn()
+    const setQueuedSendFilePaths = vi.fn()
+    ;(session as any).status = 'connected'
+    ;(session as any).shellStream = {
+      writable: true,
+      write: (data: string) => writes.push(data)
+    }
+    ;(session as any).probeChannel = {
+      isAtBastionMenu: () => false,
+      getShellDialect: () => 'posix',
+      cancelActiveProbe
+    }
+    ;(session as any).zmodemHandler = {
+      isSessionActive: () => false,
+      setQueuedSendFilePaths
+    }
+
+    session.triggerZmodemUpload("/var/tmp/my'dir", ['/local/a.bin', '/local/b.bin'])
+    expect(cancelActiveProbe).toHaveBeenCalledTimes(1)
+    expect(setQueuedSendFilePaths).toHaveBeenCalledWith(['/local/a.bin', '/local/b.bin'])
+    expect(writes).toEqual(["(cd -- '/var/tmp/my'\\''dir' && rz)\r"])
+
+    // Without preset paths, queuedSendFilePaths is cleared so interactive open dialog is shown
+    session.triggerZmodemUpload('/var/tmp/plain')
+    expect(setQueuedSendFilePaths).toHaveBeenLastCalledWith(null)
+    expect(writes[1]).toBe("(cd -- '/var/tmp/plain' && rz)\r")
+
+    // Verify ZModemSessionHandler consumes queued paths once and clears on abort
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-zmodem-queue-'))
+    const localSrc = path.join(dir, 'preset.bin')
+    await fs.promises.writeFile(localSrc, 'preset-zmodem-data')
+    try {
+      const handler = new ZModemSessionHandler({
+        onTerminalData: () => {},
+        sendToSession: () => {},
+        getWindow: () => null
+      })
+      handler.setQueuedSendFilePaths([localSrc])
+      const sentNames: string[] = []
+      const fakeXfer = {
+        send: vi.fn(),
+        end: vi.fn().mockResolvedValue(undefined)
+      }
+      const fakeSession = {
+        _aborted: false,
+        send_offer: vi.fn(async (offer: any) => {
+          sentNames.push(offer.name)
+          return fakeXfer
+        }),
+        close: vi.fn().mockResolvedValue(undefined)
+      }
+      await (handler as any).handleSend(fakeSession, (handler as any).sessionGeneration)
+      expect(sentNames).toEqual(['preset.bin'])
+      expect(fakeXfer.send).toHaveBeenCalledTimes(1)
+      expect((handler as any).queuedSendFilePaths).toBeNull()
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
   })
 })

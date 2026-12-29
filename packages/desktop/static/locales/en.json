@@ -1777,7 +1777,11 @@
       "chooseDownloadModeMessage": "Connected to a target host through an indirect bastion shell. Choose how to download \"{name}\": ZMODEM runs `sz` directly in the main terminal (faster, uses the terminal), while SFTP transfers in the background (more compatible, keeps terminal free).",
       "zmodemMode": "ZMODEM Mode (sz)",
       "sftpMode": "SFTP Mode",
-      "zmodemStarted": "Triggered ZMODEM (sz) download in terminal: {name}"
+      "zmodemStarted": "Triggered ZMODEM (sz) download in terminal: {name}",
+      "chooseUploadModeTitle": "Choose Upload Mode",
+      "chooseUploadModeMessage": "Connected to a target host through an indirect bastion shell. Choose how to upload to \"{dir}\": ZMODEM runs `rz` directly in the main terminal (faster, uses the terminal), while SFTP transfers in the background (more compatible, keeps terminal free).",
+      "zmodemUploadMode": "ZMODEM Mode (rz)",
+      "zmodemUploadStarted": "Triggered ZMODEM (rz) upload in terminal to: {dir}"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM Download: {name}",

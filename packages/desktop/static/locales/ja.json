@@ -1990,7 +1990,11 @@
       "chooseDownloadModeMessage": "踏み台経由の間接シェルで接続されたターゲットホストです。「{name}」のダウンロード方式を選択してください：ZMODEM モードはメイン端末で `sz` を直接実行（高速・端末を占有）、SFTP モードはバックグラウンド転送（端末を占有しません）。",
       "zmodemMode": "ZMODEM モード (sz)",
       "sftpMode": "SFTP モード",
-      "zmodemStarted": "メイン端末で ZMODEM (sz) ダウンロードを開始しました: {name}"
+      "zmodemStarted": "メイン端末で ZMODEM (sz) ダウンロードを開始しました: {name}",
+      "chooseUploadModeTitle": "アップロード方式を選択",
+      "chooseUploadModeMessage": "踏み台経由の間接シェルで接続されたターゲットホストです。「{dir}」へのアップロード方式を選択してください：ZMODEM モードはメイン端末で `rz` を直接実行（高速・端末を占有）、SFTP モードはバックグラウンド転送（端末を占有しません）。",
+      "zmodemUploadMode": "ZMODEM モード (rz)",
+      "zmodemUploadStarted": "メイン端末で ZMODEM (rz) アップロードを開始しました: {dir}"
     },
     "zmodem": {},
     "stats": {

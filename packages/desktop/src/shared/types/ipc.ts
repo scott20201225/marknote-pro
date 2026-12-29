@@ -364,8 +364,11 @@ export interface IpcInvokeChannels {
   'mt::terminal:stats-refresh': { args: [sessionId: string, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:stats-set-active': { args: [sessionId: string, active: boolean, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:sftp-list': { args: [sessionId: string, dirPath: string]; ret: { items: ISftpItem[]; currentPath: string } }
-  'mt::terminal:sftp-upload': { args: [sessionId: string, localPath: string, remotePath: string]; ret: void }
-  'mt::terminal:sftp-download-options': { args: [sessionId: string]; ret: { isNestedBastionShell: boolean } }
+  'mt::terminal:sftp-transfer-options': { args: [sessionId: string]; ret: { isNestedBastionShell: boolean } }
+  'mt::terminal:sftp-upload': {
+    args: [sessionId: string, localPath: string, remotePath: string, options?: { mode?: 'sftp' | 'zmodem'; remoteDir?: string; localPaths?: string[] }]
+    ret: { mode?: 'sftp' | 'zmodem' } | void
+  }
   'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath?: string, mode?: 'sftp' | 'zmodem']; ret: { canceled: boolean; localPath?: string; mode?: 'sftp' | 'zmodem' } }
   'mt::terminal:sftp-cancel': { args: [sessionId: string, transferIds?: string[]]; ret: boolean }
   'mt::terminal:sftp-read': { args: [sessionId: string, remotePath: string]; ret: string }

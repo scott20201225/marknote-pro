@@ -354,28 +354,42 @@ export class TerminalManager {
       }
     })
 
-    ipcMain.handle('mt::terminal:sftp-upload', async (_event, sessionId: string, localPath: string, remotePath: string) => {
-      const s = this.getSshSessionOrThrow(sessionId)
-      const sftp = await s.getSftpClient()
-      const sender = _event.sender
-      const transferId = `up_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
-      const controller = new AbortController()
-      this.sftpTransferControllers.set(transferId, { sessionId, controller })
-      try {
-        return await SftpManager.uploadFile(sftp, localPath, remotePath, (progress) => {
-          if (sender && !sender.isDestroyed()) {
-            sender.send('mt::terminal:sftp-progress', { sessionId, progress })
-          }
-        }, { transferId, signal: controller.signal })
-      } finally {
-        this.sftpTransferControllers.delete(transferId)
-      }
-    })
-
-    ipcMain.handle('mt::terminal:sftp-download-options', async (_event, sessionId: string) => {
+    ipcMain.handle('mt::terminal:sftp-transfer-options', async (_event, sessionId: string) => {
       const s = this.getSshSessionOrThrow(sessionId)
       return { isNestedBastionShell: s.isNestedBastionShellActive() }
     })
+
+    ipcMain.handle(
+      'mt::terminal:sftp-upload',
+      async (
+        _event,
+        sessionId: string,
+        localPath: string,
+        remotePath: string,
+        options?: { mode?: 'sftp' | 'zmodem'; remoteDir?: string; localPaths?: string[] }
+      ) => {
+        const s = this.getSshSessionOrThrow(sessionId)
+        if (options?.mode === 'zmodem') {
+          const targetDir = options.remoteDir || path.posix.dirname(remotePath || '.')
+          s.triggerZmodemUpload(targetDir, options.localPaths)
+          return { mode: 'zmodem' }
+        }
+        const sftp = await s.getSftpClient()
+        const sender = _event.sender
+        const transferId = `up_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+        const controller = new AbortController()
+        this.sftpTransferControllers.set(transferId, { sessionId, controller })
+        try {
+          return await SftpManager.uploadFile(sftp, localPath, remotePath, (progress) => {
+            if (sender && !sender.isDestroyed()) {
+              sender.send('mt::terminal:sftp-progress', { sessionId, progress })
+            }
+          }, { transferId, signal: controller.signal })
+        } finally {
+          this.sftpTransferControllers.delete(transferId)
+        }
+      }
+    )
 
     ipcMain.handle('mt::terminal:sftp-download', async (_event, sessionId: string, remotePath: string, targetLocalPath?: string, mode?: 'sftp' | 'zmodem') => {
       const s = this.getSshSessionOrThrow(sessionId)

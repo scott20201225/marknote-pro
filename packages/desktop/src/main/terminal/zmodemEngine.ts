@@ -89,6 +89,7 @@ export class ZModemSessionHandler {
   private activeDownloads = new Map<fs.WriteStream, string>()
   private abortWaiters = new Set<() => void>()
   private utf8Decoder = new StringDecoder('utf8')
+  private queuedSendFilePaths: string[] | null = null
 
   private isDraining = false
   private drainSilent = false
@@ -473,28 +474,43 @@ export class ZModemSessionHandler {
     }
   }
 
+  public setQueuedSendFilePaths(filePaths: string[] | null): void {
+    this.queuedSendFilePaths = filePaths && filePaths.length > 0 ? [...filePaths] : null
+  }
+
   private async handleSend(zsession: any, gen: number): Promise<void> {
-    const win = this.getWindow() || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
+    const presetPaths = this.queuedSendFilePaths
+    this.queuedSendFilePaths = null
 
-    if (win && !win.isDestroyed()) {
-      try {
-        win.focus()
-      } catch {
-        // ignore
+    let canceled = false
+    let filePaths: string[] = []
+    if (presetPaths && presetPaths.length > 0) {
+      filePaths = presetPaths
+    } else {
+      const win = this.getWindow() || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
+
+      if (win && !win.isDestroyed()) {
+        try {
+          win.focus()
+        } catch {
+          // ignore
+        }
       }
-    }
 
-    const { canceled, filePaths } = win && !win.isDestroyed()
-      ? await dialog.showOpenDialog(win, {
-          title: t('terminal.zmodem.uploadTitle'),
-          properties: ['openFile', 'multiSelections'],
-          buttonLabel: t('terminal.zmodem.upload')
-        })
-      : await dialog.showOpenDialog({
-          title: t('terminal.zmodem.uploadTitle'),
-          properties: ['openFile', 'multiSelections'],
-          buttonLabel: t('terminal.zmodem.upload')
-        })
+      const res = win && !win.isDestroyed()
+        ? await dialog.showOpenDialog(win, {
+            title: t('terminal.zmodem.uploadTitle'),
+            properties: ['openFile', 'multiSelections'],
+            buttonLabel: t('terminal.zmodem.upload')
+          })
+        : await dialog.showOpenDialog({
+            title: t('terminal.zmodem.uploadTitle'),
+            properties: ['openFile', 'multiSelections'],
+            buttonLabel: t('terminal.zmodem.upload')
+          })
+      canceled = res.canceled
+      filePaths = res.filePaths || []
+    }
 
     // Session may have been aborted while the open dialog was open
     if (gen !== this.sessionGeneration || zsession._aborted) {
@@ -593,6 +609,7 @@ export class ZModemSessionHandler {
     sendCancelSequence?: boolean
     skipDrain?: boolean
   }): boolean {
+    this.queuedSendFilePaths = null
     const hadActiveSession = this.isActive || this.activeSession !== null
     if (!hadActiveSession) {
       if (options?.skipDrain && this.isDraining) {

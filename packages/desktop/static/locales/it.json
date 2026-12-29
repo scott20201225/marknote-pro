@@ -1990,7 +1990,11 @@
       "chooseDownloadModeMessage": "Connesso a un host di destinazione tramite shell bastion indiretta. Scegli come scaricare \"{name}\": ZMODEM esegue `sz` nel terminale principale (più veloce, occupa il terminale); SFTP trasferisce in background (più compatibile).",
       "zmodemMode": "Modalità ZMODEM (sz)",
       "sftpMode": "Modalità SFTP",
-      "zmodemStarted": "Download ZMODEM (sz) avviato nel terminale: {name}"
+      "zmodemStarted": "Download ZMODEM (sz) avviato nel terminale: {name}",
+      "chooseUploadModeTitle": "Scegli modalità di caricamento",
+      "chooseUploadModeMessage": "Connesso a un host di destinazione tramite shell bastion indiretta. Scegli come caricare in \"{dir}\": ZMODEM esegue `rz` nel terminale principale (più veloce, occupa il terminale); SFTP trasferisce in background (più compatibile).",
+      "zmodemUploadMode": "Modalità ZMODEM (rz)",
+      "zmodemUploadStarted": "Caricamento ZMODEM (rz) avviato nel terminale verso: {dir}"
     },
     "zmodem": {},
     "stats": {

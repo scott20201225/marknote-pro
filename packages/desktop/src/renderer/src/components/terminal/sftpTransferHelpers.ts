@@ -77,18 +77,31 @@ export async function confirmAndClearTransfers<T extends ActiveTransferCheckItem
   clearTransfers(sessionId)
 }
 
-export type SftpDownloadMode = 'sftp' | 'zmodem'
+export type SftpTransferMode = 'sftp' | 'zmodem'
+export type SftpDownloadMode = SftpTransferMode
+
+export async function resolveTransferModeWithChoice(options: {
+  sessionId: string
+  getTransferOptions: (sessionId: string) => Promise<{ isNestedBastionShell?: boolean } | null | undefined>
+  promptMode: () => Promise<SftpTransferMode | 'cancel'>
+}): Promise<SftpTransferMode | 'cancel'> {
+  const { sessionId, getTransferOptions, promptMode } = options
+  if (!sessionId) return 'cancel'
+  const info = await getTransferOptions(sessionId)
+  if (!info?.isNestedBastionShell) {
+    return 'sftp'
+  }
+  return promptMode()
+}
 
 export async function resolveDownloadModeWithChoice(options: {
   sessionId: string
   getDownloadOptions: (sessionId: string) => Promise<{ isNestedBastionShell?: boolean } | null | undefined>
   promptMode: () => Promise<SftpDownloadMode | 'cancel'>
 }): Promise<SftpDownloadMode | 'cancel'> {
-  const { sessionId, getDownloadOptions, promptMode } = options
-  if (!sessionId) return 'cancel'
-  const info = await getDownloadOptions(sessionId)
-  if (!info?.isNestedBastionShell) {
-    return 'sftp'
-  }
-  return promptMode()
+  return resolveTransferModeWithChoice({
+    sessionId: options.sessionId,
+    getTransferOptions: options.getDownloadOptions,
+    promptMode: options.promptMode
+  })
 }

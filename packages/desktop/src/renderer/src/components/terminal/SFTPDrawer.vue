@@ -263,8 +263,8 @@ import {
   confirmAndDismissTransfer,
   isActiveSftpTransfer,
   isCancelledTransferError as matchCancelledTransferError,
-  resolveDownloadModeWithChoice,
-  type SftpDownloadMode
+  resolveTransferModeWithChoice,
+  type SftpTransferMode
 } from './sftpTransferHelpers'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { t } from '@/i18n'
@@ -557,19 +557,70 @@ async function promptNewFolder(): Promise<void> {
   }
 }
 
+async function chooseTransferMode(kind: 'download' | 'upload', targetLabel: string): Promise<SftpTransferMode | 'cancel'> {
+  if (!props.sessionId) return 'cancel'
+  const isUpload = kind === 'upload'
+  return resolveTransferModeWithChoice({
+    sessionId: props.sessionId,
+    getTransferOptions: (sessionId) =>
+      window.electron.ipcRenderer.invoke('mt::terminal:sftp-transfer-options', sessionId),
+    promptMode: async (): Promise<SftpTransferMode | 'cancel'> => {
+      try {
+        await ElMessageBox.confirm(
+          t(
+            isUpload ? 'terminal.sftp.chooseUploadModeMessage' : 'terminal.sftp.chooseDownloadModeMessage',
+            isUpload ? { dir: targetLabel } : { name: targetLabel }
+          ),
+          t(isUpload ? 'terminal.sftp.chooseUploadModeTitle' : 'terminal.sftp.chooseDownloadModeTitle'),
+          {
+            confirmButtonText: t(isUpload ? 'terminal.sftp.zmodemUploadMode' : 'terminal.sftp.zmodemMode'),
+            cancelButtonText: t('terminal.sftp.sftpMode'),
+            distinguishCancelAndClose: true,
+            type: 'info'
+          }
+        )
+        return 'zmodem'
+      } catch (action) {
+        return action === 'cancel' ? 'sftp' : 'cancel'
+      }
+    }
+  })
+}
+
+async function startUpload(targetDir = ''): Promise<void> {
+  if (!props.sessionId) return
+  const baseDir = targetDir || currentPath.value
+  try {
+    const mode = await chooseTransferMode('upload', baseDir)
+    if (mode === 'cancel') return
+    if (mode === 'zmodem') {
+      await window.electron.ipcRenderer.invoke(
+        'mt::terminal:sftp-upload',
+        props.sessionId,
+        '',
+        baseDir,
+        { mode: 'zmodem', remoteDir: baseDir }
+      )
+      ElMessage.info(t('terminal.sftp.zmodemUploadStarted', { dir: baseDir }))
+      return
+    }
+    targetUploadDir.value = targetDir
+    fileInputRef.value?.click()
+  } catch (err: any) {
+    ElMessage.error(t('terminal.sftp.uploadFailed', { name: baseDir, error: getSftpErrorMessage(err) }))
+  }
+}
+
 function triggerUpload(): void {
-  targetUploadDir.value = ''
-  fileInputRef.value?.click()
+  void startUpload('')
 }
 
 function handleContextUploadToDir(dirItem: ISftpFileItem): void {
-  targetUploadDir.value = dirItem.path
-  fileInputRef.value?.click()
+  void startUpload(dirItem.path)
 }
 
 function handleContextUploadCurrent(): void {
-  targetUploadDir.value = currentPath.value
-  fileInputRef.value?.click()
+  void startUpload(currentPath.value)
 }
 
 async function onFilesSelected(event: Event): Promise<void> {
@@ -607,6 +658,7 @@ async function onFilesSelected(event: Event): Promise<void> {
 async function handleDrop(e: DragEvent): Promise<void> {
   if (!props.sessionId || !e.dataTransfer?.files?.length) return
   const files = e.dataTransfer.files
+  const resolvedFiles: Array<{ name: string; localPath: string }> = []
 
   for (let i = 0; i < files.length; i++) {
     const file = files[i]
@@ -615,18 +667,48 @@ async function handleDrop(e: DragEvent): Promise<void> {
       ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: 'Unable to resolve local file path' }))
       continue
     }
-    const remotePath = `${currentPath.value.replace(/\/$/, '')}/${file.name}`
+    resolvedFiles.push({ name: file.name, localPath })
+  }
+  if (resolvedFiles.length === 0) return
+
+  try {
+    const mode = await chooseTransferMode('upload', currentPath.value)
+    if (mode === 'cancel') return
+
+    if (mode === 'zmodem') {
+      const firstRemotePath = `${currentPath.value.replace(/\/$/, '')}/${resolvedFiles[0].name}`
+      await window.electron.ipcRenderer.invoke(
+        'mt::terminal:sftp-upload',
+        props.sessionId,
+        resolvedFiles[0].localPath,
+        firstRemotePath,
+        {
+          mode: 'zmodem',
+          remoteDir: currentPath.value,
+          localPaths: resolvedFiles.map((item) => item.localPath)
+        }
+      )
+      ElMessage.info(t('terminal.sftp.zmodemUploadStarted', { dir: currentPath.value }))
+      return
+    }
+  } catch (err: any) {
+    ElMessage.error(t('terminal.sftp.uploadFailed', { name: resolvedFiles[0].name, error: getSftpErrorMessage(err) }))
+    return
+  }
+
+  for (const item of resolvedFiles) {
+    const remotePath = `${currentPath.value.replace(/\/$/, '')}/${item.name}`
     try {
       await window.electron.ipcRenderer.invoke(
         'mt::terminal:sftp-upload',
         props.sessionId,
-        localPath,
+        item.localPath,
         remotePath
       )
-      ElMessage.success(t('terminal.sftp.uploadSuccess', { name: file.name }))
+      ElMessage.success(t('terminal.sftp.uploadSuccess', { name: item.name }))
     } catch (err: any) {
       if (isCancelledTransferError(err)) break
-      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: getSftpErrorMessage(err) }))
+      ElMessage.error(t('terminal.sftp.uploadFailed', { name: item.name, error: getSftpErrorMessage(err) }))
     }
   }
   refreshDir()
@@ -636,29 +718,7 @@ async function downloadFile(item: ISftpFileItem): Promise<void> {
   if (!props.sessionId || item.isDirectory) return
 
   try {
-    const mode = await resolveDownloadModeWithChoice({
-      sessionId: props.sessionId,
-      getDownloadOptions: (sessionId) =>
-        window.electron.ipcRenderer.invoke('mt::terminal:sftp-download-options', sessionId),
-      promptMode: async (): Promise<SftpDownloadMode | 'cancel'> => {
-        try {
-          await ElMessageBox.confirm(
-            t('terminal.sftp.chooseDownloadModeMessage', { name: item.name }),
-            t('terminal.sftp.chooseDownloadModeTitle'),
-            {
-              confirmButtonText: t('terminal.sftp.zmodemMode'),
-              cancelButtonText: t('terminal.sftp.sftpMode'),
-              distinguishCancelAndClose: true,
-              type: 'info'
-            }
-          )
-          return 'zmodem'
-        } catch (action) {
-          return action === 'cancel' ? 'sftp' : 'cancel'
-        }
-      }
-    })
-
+    const mode = await chooseTransferMode('download', item.name)
     if (mode === 'cancel') return
 
     if (mode === 'zmodem') {

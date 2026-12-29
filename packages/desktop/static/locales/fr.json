@@ -1990,7 +1990,11 @@
       "chooseDownloadModeMessage": "Connecté à un hôte cible via un shell rebond indirect. Choisissez comment télécharger « {name} » : ZMODEM lance `sz` directement dans le terminal principal (plus rapide, occupe le terminal) ; SFTP transfère en arrière-plan (plus compatible).",
       "zmodemMode": "Mode ZMODEM (sz)",
       "sftpMode": "Mode SFTP",
-      "zmodemStarted": "Téléchargement ZMODEM (sz) lancé dans le terminal : {name}"
+      "zmodemStarted": "Téléchargement ZMODEM (sz) lancé dans le terminal : {name}",
+      "chooseUploadModeTitle": "Choisir le mode d’envoi",
+      "chooseUploadModeMessage": "Connecté à un hôte cible via un shell rebond indirect. Choisissez comment envoyer vers « {dir} » : ZMODEM lance `rz` directement dans le terminal principal (plus rapide, occupe le terminal) ; SFTP transfère en arrière-plan (plus compatible).",
+      "zmodemUploadMode": "Mode ZMODEM (rz)",
+      "zmodemUploadStarted": "Envoi ZMODEM (rz) lancé dans le terminal vers : {dir}"
     },
     "zmodem": {},
     "stats": {

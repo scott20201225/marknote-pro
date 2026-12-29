@@ -2354,7 +2354,11 @@
       "chooseDownloadModeMessage": "当前处于跳板机间接登录的目标主机，请选择下载「{name}」的方式：ZMODEM 模式直接在主终端执行 sz（更快，会占用主终端）；SFTP 模式后台分片传输（更稳定，不占用主终端）。",
       "zmodemMode": "ZMODEM 模式 (sz)",
       "sftpMode": "SFTP 模式",
-      "zmodemStarted": "已在主终端执行 sz 下载: {name}"
+      "zmodemStarted": "已在主终端执行 sz 下载: {name}",
+      "chooseUploadModeTitle": "选择上传方式",
+      "chooseUploadModeMessage": "当前处于跳板机间接登录的目标主机，请选择上传到「{dir}」的方式：ZMODEM 模式直接在主终端执行 rz（更快，会占用主终端）；SFTP 模式后台分片传输（更稳定，不占用主终端）。",
+      "zmodemUploadMode": "ZMODEM 模式 (rz)",
+      "zmodemUploadStarted": "已在主终端执行 rz 上传到: {dir}"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM 下载文件: {name}",
