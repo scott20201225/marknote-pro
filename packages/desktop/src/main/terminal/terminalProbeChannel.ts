@@ -420,6 +420,9 @@ export class TerminalProbeChannel {
           while (i < cleaned.length && /[0-9;?=> ]/.test(cleaned[i])) i++
           if (i < cleaned.length) i++
           i--
+        } else if (cleaned[i + 1] === 'O') {
+          // SS3 sequences (e.g. \x1bOA..\x1bOD, \x1bOH/\x1bOF, \x1bOP..\x1bOS)
+          i += Math.min(2, cleaned.length - 1 - i)
         } else if (i + 1 < cleaned.length) {
           i++
         }

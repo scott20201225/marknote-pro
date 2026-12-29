@@ -1,0 +1,266 @@
+// @vitest-environment node
+import { execFile } from 'child_process'
+import * as fs from 'fs'
+import * as os from 'os'
+import * as path from 'path'
+import { promisify } from 'util'
+import { describe, expect, it, vi } from 'vitest'
+
+vi.mock('electron', () => ({
+  BrowserWindow: {
+    getFocusedWindow: vi.fn(() => null),
+    getAllWindows: vi.fn(() => [])
+  }
+}))
+
+vi.mock('../../../src/main/i18n', () => ({
+  t: (key: string) => key
+}))
+
+import { ShellSftpClient, buildAtomicReplaceCommand } from '../../../src/main/terminal/shellSftpClient'
+import { SftpManager } from '../../../src/main/terminal/sftpEngine'
+import { SshEngineSession } from '../../../src/main/terminal/sshEngine'
+
+const execFileAsync = promisify(execFile)
+
+async function runPosixSh(command: string): Promise<{ code: number; stdout: string }> {
+  try {
+    const { stdout } = await execFileAsync('/bin/sh', ['-c', command])
+    return { code: 0, stdout }
+  } catch (err: any) {
+    return { code: typeof err?.code === 'number' ? err.code : 1, stdout: String(err?.stdout || '') }
+  }
+}
+
+describe('buildAtomicReplaceCommand', () => {
+  it('does not use output redirection truncation against the target path', () => {
+    const cmd = buildAtomicReplaceCommand('/tmp/a.tmp', '/tmp/target.txt')
+    expect(cmd).not.toMatch(/cat\s+--.*>/)
+    expect(cmd).not.toMatch(/>\s*"?\$2"?/)
+    expect(cmd).toContain('mv -f -- "$1" "$2"')
+    expect(cmd).toContain('Is a directory')
+    expect(cmd).toContain('Refusing to overwrite symlink')
+  })
+
+  it('refuses directories, symlinks, and broken symlinks while preserving temp', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-replace-refuse-'))
+    try {
+      const tempFile = path.join(dir, 'upload.tmp')
+      const subDir = path.join(dir, 'subdir')
+      const realTarget = path.join(dir, 'real.txt')
+      const linkPath = path.join(dir, 'link.txt')
+      const brokenLinkPath = path.join(dir, 'broken.txt')
+
+      await fs.promises.writeFile(tempFile, 'new-data')
+      await fs.promises.mkdir(subDir)
+      await fs.promises.writeFile(realTarget, 'old-data')
+      await fs.promises.symlink(realTarget, linkPath)
+      await fs.promises.symlink(path.join(dir, 'missing.txt'), brokenLinkPath)
+
+      const dirRes = await runPosixSh(buildAtomicReplaceCommand(tempFile, subDir))
+      expect(dirRes.code).not.toBe(0)
+      expect(dirRes.stdout).toContain('Is a directory')
+      expect(fs.existsSync(tempFile)).toBe(true)
+
+      const linkRes = await runPosixSh(buildAtomicReplaceCommand(tempFile, linkPath))
+      expect(linkRes.code).not.toBe(0)
+      expect(linkRes.stdout).toContain('Refusing to overwrite symlink')
+      expect(await fs.promises.readFile(realTarget, 'utf8')).toBe('old-data')
+      expect(fs.existsSync(tempFile)).toBe(true)
+
+      const brokenRes = await runPosixSh(buildAtomicReplaceCommand(tempFile, brokenLinkPath))
+      expect(brokenRes.code).not.toBe(0)
+      expect(brokenRes.stdout).toContain('Refusing to overwrite symlink')
+      expect(fs.existsSync(path.join(dir, 'missing.txt'))).toBe(false)
+      expect(fs.existsSync(tempFile)).toBe(true)
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('atomically replaces existing regular files and preserves mode bits', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-replace-ok-'))
+    try {
+      const tempFile = path.join(dir, 'upload.tmp')
+      const targetFile = path.join(dir, 'script.sh')
+      await fs.promises.writeFile(targetFile, 'echo old\n', { mode: 0o755 })
+      const oldInode = (await fs.promises.stat(targetFile)).ino
+      await fs.promises.writeFile(tempFile, 'echo new\n', { mode: 0o600 })
+      const tempInode = (await fs.promises.stat(tempFile)).ino
+
+      const res = await runPosixSh(buildAtomicReplaceCommand(tempFile, targetFile))
+      expect(res.code).toBe(0)
+      expect(await fs.promises.readFile(targetFile, 'utf8')).toBe('echo new\n')
+      const newStat = await fs.promises.stat(targetFile)
+      expect(newStat.mode & 0o777).toBe(0o755)
+      // mv -f swaps the inode instead of truncating in place.
+      expect(newStat.ino).toBe(tempInode)
+      expect(newStat.ino).not.toBe(oldInode)
+      expect(fs.existsSync(tempFile)).toBe(false)
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('ShellSftpClient abort semantics', () => {
+  const wrapSentinel = (command: string, body: string, exitCode = 0): string => {
+    const match = command.match(/__MTRC_([a-f0-9]+):%s/)
+    const token = match ? match[1] : 'deadbeef'
+    return `${body}\n__MTRC_${token}:${exitCode}\n`
+  }
+
+  it('destroys createReadStream with an error when aborted after readChunk', async () => {
+    let client: ShellSftpClient
+    client = new ShellSftpClient(async (command) => {
+      if (command.includes('wc -c')) {
+        return wrapSentinel(command, '5')
+      }
+      client.end()
+      return wrapSentinel(command, Buffer.from('hello').toString('base64'))
+    })
+
+    const stream = client.createReadStream('/remote/file.txt')
+    const chunks: Buffer[] = []
+    const err = await new Promise<Error | null>((resolve) => {
+      stream.on('data', (chunk: Buffer) => chunks.push(chunk))
+      stream.on('error', (e) => resolve(e))
+      stream.on('end', () => resolve(null))
+    })
+
+    expect(err?.message).toBe('SFTP session ended')
+    expect(chunks).toHaveLength(0)
+  })
+
+  it('does not write chunk in downloadFile when aborted after readChunk', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-abort-dl-'))
+    const localPath = path.join(dir, 'out.bin')
+    try {
+      let client: ShellSftpClient
+      client = new ShellSftpClient(async (command) => {
+        if (command.includes('wc -c')) {
+          return wrapSentinel(command, '5')
+        }
+        client.end()
+        return wrapSentinel(command, Buffer.from('hello').toString('base64'))
+      })
+
+      await expect(
+        new Promise<void>((resolve, reject) => {
+          client.fastGet('/remote/file.txt', localPath, undefined, (err) => (err ? reject(err) : resolve()))
+        })
+      ).rejects.toThrow('SFTP session ended')
+
+      const written = fs.existsSync(localPath) ? await fs.promises.readFile(localPath) : Buffer.alloc(0)
+      expect(written.length).toBe(0)
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('does not retry in execOk when monitorProbePending times out', async () => {
+    vi.useFakeTimers()
+    try {
+      const session = new SshEngineSession(
+        's1',
+        { id: 'c1', name: 'bastion', type: 'ssh', host: '127.0.0.1', port: 22, isBastion: true },
+        {
+          onData: () => {},
+          onStatus: () => {},
+          onStats: () => {},
+          onStatsStatus: () => {},
+          on2faPrompt: async () => '',
+          onTransferProgress: () => {}
+        }
+      )
+      ;(session as any).status = 'connected'
+      ;(session as any).monitorProbePending = true
+      const spy = vi.spyOn(session as any, 'runShellSftpCommand')
+      const client = new ShellSftpClient((command, timeoutMs, options) =>
+        (session as any).runShellSftpCommand(command, timeoutMs, options)
+      )
+
+      const resultPromise = new Promise<any>((resolve) => {
+        client.mkdir('/tmp/x', (err) => resolve(err))
+      })
+
+      await vi.advanceTimersByTimeAsync(11000)
+      const err = await resultPromise
+      expect(err?.message).toBe('Timed out waiting for active monitor probe')
+      expect(err?.code).toBe('MONITOR_BUSY')
+      expect(spy).toHaveBeenCalledTimes(1)
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('SshEngineSession.getNativeSftpClient generation safety', () => {
+  it('ends stale sftp channel and preserves newer sftpPromise on generation mismatch', async () => {
+    const session = new SshEngineSession(
+      's1',
+      { id: 'c1', name: 'host', type: 'ssh', host: '127.0.0.1', port: 22 },
+      {
+        onData: () => {},
+        onStatus: () => {},
+        onStats: () => {},
+        onStatsStatus: () => {},
+        on2faPrompt: async () => '',
+        onTransferProgress: () => {}
+      }
+    )
+
+    let staleCallback: ((err: any, sftp: any) => void) | null = null
+    const oldClient = {
+      sftp: (cb: (err: any, sftp: any) => void) => {
+        staleCallback = cb
+      }
+    }
+    const newClient = {
+      sftp: () => {}
+    }
+
+    ;(session as any).client = oldClient
+    ;(session as any).status = 'connected'
+    const firstPromise = (session as any).getNativeSftpClient()
+
+    // Simulate reconnect swapping client and starting a newer sftpPromise.
+    ;(session as any).client = newClient
+    const newerPromise = new Promise(() => {})
+    ;(session as any).sftpPromise = newerPromise
+
+    const staleSftp = {
+      end: vi.fn(),
+      on: vi.fn()
+    }
+    staleCallback!(null, staleSftp)
+
+    await expect(firstPromise).rejects.toThrow('SSH 连接未就绪或已断开')
+    expect(staleSftp.end).toHaveBeenCalledTimes(1)
+    expect((session as any).sftpPromise).toBe(newerPromise)
+    expect((session as any).nativeSftpClient).toBeNull()
+  })
+})
+
+describe('SftpManager.downloadFile async callback error handling', () => {
+  it('rejects cleanly when onProgress throws after fastGet error', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-cb-err-'))
+    const localPath = path.join(dir, 'file.bin')
+    try {
+      const fakeSftp = {
+        fastGet: (_remote: string, dest: string, _opts: any, cb: (err?: Error) => void) => {
+          fs.writeFileSync(dest, 'partial')
+          cb(new Error('network error'))
+        }
+      }
+      await expect(
+        SftpManager.downloadFile(fakeSftp, '/remote/file.bin', localPath, () => {
+          throw new Error('progress listener boom')
+        })
+      ).rejects.toThrow('progress listener boom')
+      expect(await fs.promises.readdir(dir)).toEqual([])
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+})

@@ -15,6 +15,35 @@ const isBusyError = (err: any): boolean => {
   return err?.code === 'BUSY' && !/timed out|interrupted|cancelled|disposed/i.test(message)
 }
 
+export function quoteShellPath(value: string): string {
+  if (/[\x00-\x1f\x7f]/.test(value)) {
+    throw new Error('Invalid remote path: control characters are not allowed')
+  }
+  return `'${value.replace(/'/g, `'\\''`)}'`
+}
+
+/**
+ * Builds a POSIX-sh command that replaces `remotePath` with `tempPath`:
+ * - refuses real directories and symlinks (including broken symlinks)
+ * - refuses other non-regular files
+ * - preserves mode/ownership (best effort) on existing regular files, then atomically renames via `mv -f`
+ */
+export function buildAtomicReplaceCommand(tempPath: string, remotePath: string): string {
+  const temp = quoteShellPath(tempPath)
+  const target = quoteShellPath(remotePath)
+  return (
+    `( set -- ${temp} ${target} && ` +
+    `if [ -d "$2" ] && [ ! -L "$2" ]; then printf '%s' 'Is a directory'; false; ` +
+    `elif [ -L "$2" ]; then printf '%s' 'Refusing to overwrite symlink'; false; ` +
+    `elif [ -e "$2" ] && [ ! -f "$2" ]; then printf '%s' 'Refusing to overwrite non-regular file'; false; ` +
+    `elif [ -e "$2" ]; then ` +
+    `{ chmod --reference="$2" -- "$1" 2>/dev/null || { _m=$(stat -c '%a' -- "$2" 2>/dev/null || stat -f '%Lp' -- "$2" 2>/dev/null); [ -n "$_m" ] && chmod "$_m" -- "$1" 2>/dev/null; } || true; } && ` +
+    `{ chown --reference="$2" -- "$1" 2>/dev/null || true; } && ` +
+    `mv -f -- "$1" "$2"; ` +
+    `else mv -f -- "$1" "$2"; fi )`
+  )
+}
+
 /**
  * Minimal ssh2 SFTP-compatible facade implemented through the active interactive
  * shell. Used for bastion entries where TCP forwarding/SFTP is blocked or would
@@ -172,14 +201,30 @@ export class ShellSftpClient {
     const stream = new PassThrough()
     void (async () => {
       try {
+        if (this.aborted) {
+          if (!stream.destroyed) stream.destroy(new Error('SFTP session ended'))
+          return
+        }
         const total = await this.fileSize(remotePath)
+        if (this.aborted) {
+          if (!stream.destroyed) stream.destroy(new Error('SFTP session ended'))
+          return
+        }
         let offset = 0
         let chunkIndex = 0
         while (offset < total) {
-          if (stream.destroyed || this.aborted) return
+          if (stream.destroyed) return
+          if (this.aborted) {
+            stream.destroy(new Error('SFTP session ended'))
+            return
+          }
           const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
           const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
-          if (stream.destroyed || this.aborted) return
+          if (stream.destroyed) return
+          if (this.aborted) {
+            stream.destroy(new Error('SFTP session ended'))
+            return
+          }
           stream.write(chunk)
           offset += chunk.length
           chunkIndex++
@@ -193,19 +238,11 @@ export class ShellSftpClient {
   }
 
   private atomicReplaceCommand(tempPath: string, remotePath: string): string {
-    const temp = this.quote(tempPath)
-    const target = this.quote(remotePath)
-    // Preserve existing file permissions / ownership / symlink target when overwriting.
-    return `if [ -d ${target} ] && [ ! -L ${target} ]; then printf '%s' 'Is a directory'; false; ` +
-      `elif [ -e ${target} ] || [ -L ${target} ]; then cat -- ${temp} > ${target} && rm -f -- ${temp}; ` +
-      `else mv -f -- ${temp} ${target}; fi`
+    return buildAtomicReplaceCommand(tempPath, remotePath)
   }
 
   private quote(value: string): string {
-    if (/[\x00-\x1f\x7f]/.test(value)) {
-      throw new Error('Invalid remote path: control characters are not allowed')
-    }
-    return `'${value.replace(/'/g, `'\\''`)}'`
+    return quoteShellPath(value)
   }
 
   private enqueue<T>(task: () => Promise<T>): Promise<T> {
@@ -407,6 +444,7 @@ export class ShellSftpClient {
         if (streamError) throw streamError
         const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
         const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
+        if (this.aborted) throw new Error('SFTP session ended')
         await writeChunk(chunk)
         offset += chunk.length
         chunkIndex++

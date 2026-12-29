@@ -192,6 +192,17 @@ describe('TerminalProbeChannel', () => {
     expect(channel.isIdleAtPrompt()).toBe(false)
   })
 
+  it('collapses SS3 arrow keys to a single pending marker cleared by one Backspace', () => {
+    advanceIdle()
+    channel.handleUserInput('\x1bOA')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(false)
+
+    channel.handleUserInput('\x7f')
+    vi.advanceTimersByTime(800)
+    expect(channel.isIdleAtPrompt()).toBe(true)
+  })
+
   it('does not treat REPL or bastion menu prompts as shell prompts', () => {
     advanceIdle()
     for (const prompt of ['\r\n>>> ', '\r\nmysql> ', '\r\nOpt> ', '\r\n[Host]> ', '\r\nSearch: ']) {

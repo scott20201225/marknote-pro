@@ -186,27 +186,10 @@ export class SftpManager {
           }
         },
         async (err: any) => {
-          if (err) {
-            await fs.promises.unlink(tempPath).catch(() => {})
-            onProgress({
-              id: transferId,
-              type: 'download',
-              localPath,
-              remotePath,
-              fileName,
-              name: fileName,
-              totalBytes: latestTotal,
-              transferredBytes: latestTransferred,
-              percent: 0,
-              speedFormatted: '0 B/s',
-              status: 'error',
-              error: err.message
-            })
-            return reject(err)
-          }
-
-          fs.promises.rename(tempPath, localPath).then(
-            () => {
+          let renamed = false
+          try {
+            if (err) {
+              await fs.promises.unlink(tempPath).catch(() => {})
               onProgress({
                 id: transferId,
                 type: 'download',
@@ -215,15 +198,19 @@ export class SftpManager {
                 fileName,
                 name: fileName,
                 totalBytes: latestTotal,
-                transferredBytes: latestTotal,
-                percent: 100,
-                speedFormatted: '完成',
-                status: 'completed'
+                transferredBytes: latestTransferred,
+                percent: 0,
+                speedFormatted: '0 B/s',
+                status: 'error',
+                error: err.message
               })
+              return reject(err)
+            }
 
-              resolve()
-            },
-            async (renameErr: any) => {
+            try {
+              await fs.promises.rename(tempPath, localPath)
+              renamed = true
+            } catch (renameErr: any) {
               await fs.promises.unlink(tempPath).catch(() => {})
               onProgress({
                 id: transferId,
@@ -239,9 +226,30 @@ export class SftpManager {
                 status: 'error',
                 error: renameErr?.message || String(renameErr)
               })
-              reject(renameErr)
+              return reject(renameErr)
             }
-          )
+
+            onProgress({
+              id: transferId,
+              type: 'download',
+              localPath,
+              remotePath,
+              fileName,
+              name: fileName,
+              totalBytes: latestTotal,
+              transferredBytes: latestTotal,
+              percent: 100,
+              speedFormatted: '完成',
+              status: 'completed'
+            })
+
+            resolve()
+          } catch (callbackErr) {
+            if (!renamed) {
+              await fs.promises.unlink(tempPath).catch(() => {})
+            }
+            reject(callbackErr)
+          }
         }
       )
     })

@@ -165,7 +165,7 @@
         <span v-else class="editor-saved-badge">
           <el-icon><Check /></el-icon> {{ t('terminal.sftp.saved') }}
         </span>
-        <el-button @click="editorDialog.visible = false">{{ t('terminal.sftp.cancel') }}</el-button>
+        <el-button @click="handleBeforeCloseEditor(() => { editorDialog.visible = false })">{{ t('terminal.sftp.cancel') }}</el-button>
         <el-button type="primary" :loading="editorDialog.saving" @click="handleSaveEditor(true)">
           {{ t('terminal.sftp.save') }}
         </el-button>
@@ -567,9 +567,27 @@ async function createFile(dirPath: string, fileName: string): Promise<void> {
     ElMessage.error(t('terminal.sftp.invalidName'))
     return
   }
-  if (dirPath === currentPath.value && fileList.value.some((item) => item.name === trimmedName)) {
-    ElMessage.error(t('terminal.sftp.fileExists'))
-    return
+  if (dirPath === currentPath.value) {
+    if (fileList.value.some((item) => item.name === trimmedName)) {
+      ElMessage.error(t('terminal.sftp.fileExists'))
+      return
+    }
+  } else {
+    try {
+      const result: any = await window.electron.ipcRenderer.invoke(
+        'mt::terminal:sftp-list',
+        props.sessionId,
+        dirPath
+      )
+      const items: ISftpFileItem[] = Array.isArray(result) ? result : result?.items
+      if (Array.isArray(items) && items.some((item) => item.name === trimmedName)) {
+        ElMessage.error(t('terminal.sftp.fileExists'))
+        return
+      }
+    } catch (err: any) {
+      ElMessage.error(t('terminal.sftp.createFileFailed', { error: getSftpErrorMessage(err) }))
+      return
+    }
   }
   const fullPath = `${dirPath.replace(/\/$/, '')}/${trimmedName}`
   try {
@@ -585,7 +603,7 @@ async function createFile(dirPath: string, fileName: string): Promise<void> {
     } else {
       await refreshDir()
     }
-    const found = fileList.value.find((f) => f.name === fileName.trim())
+    const found = fileList.value.find((f) => f.name === trimmedName)
     if (found) {
       selectedItem.value = found
     }
@@ -917,6 +935,7 @@ watch(
   () => props.sessionId,
   (newSessionId, oldSessionId) => {
     if (newSessionId && newSessionId !== oldSessionId) {
+      loadRequestId++
       fileList.value = []
       directoryError.value = ''
       selectedItem.value = null
@@ -1220,14 +1239,6 @@ watch(
   justify-content: space-between;
   width: 140px;
   font-size: 12px;
-}
-</style>
-
-<style>
-body.frosted-opaque .sftp-drawer-container {
-  background: var(--sideBarBgColor, #1e1e1e);
-  backdrop-filter: none;
-  -webkit-backdrop-filter: none;
 }
 </style>
 
