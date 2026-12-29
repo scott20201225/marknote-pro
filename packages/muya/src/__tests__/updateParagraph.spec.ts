@@ -155,6 +155,33 @@ describe('muya.updateParagraph()', () => {
         expect(muya.editor.selection.focus?.offset).toBe(7);
     });
 
+    it('turns selected paragraph text into a code block preserving content', async () => {
+        const muya = bootMuya('const x = 1\n');
+        const first = placeCursorOnFirstBlock(muya);
+        first.setCursor(0, 6, true);
+
+        muya.updateParagraph('pre');
+
+        await vi.waitFor(() => {
+            expect(firstBlock(muya).name).toBe('code-block');
+        });
+        expect(firstBlock(muya).text).toContain('const x = 1');
+    });
+
+    it('turns selected paragraph text into an admonition preserving content', async () => {
+        const muya = bootMuya('important body\n');
+        const first = placeCursorOnFirstBlock(muya);
+        first.setCursor(0, 9, true);
+
+        muya.updateParagraph('admonition important');
+
+        await vi.waitFor(() => {
+            expect(firstBlock(muya).name).toBe('block-quote');
+            expect(firstBlock(muya).meta.admonitionType).toBe('important');
+        });
+        expect(muya.getMarkdown()).toContain('important body');
+    });
+
     it('turns a paragraph into a bullet list', async () => {
         const muya = bootMuya('item\n');
         placeCursorOnFirstBlock(muya);

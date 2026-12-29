@@ -267,11 +267,15 @@ export class InlineFormatToolbar extends BaseFloat {
 
         const itemSelector = `li.item.${icon.type}${isActive ? '.active' : ''}`;
 
+        const title = icon.shortcut
+            ? `${i18n.t(icon.tooltip)}\n${icon.shortcut}`
+            : i18n.t(icon.tooltip);
+
         return h(
             itemSelector,
             {
                 attrs: {
-                    title: `${i18n.t(icon.tooltip)}\n${icon.shortcut}`,
+                    title,
                 },
                 on: {
                     click: event => this._selectItem(event, icon),
@@ -301,6 +305,12 @@ export class InlineFormatToolbar extends BaseFloat {
             { offset: anchor.offset, block: anchorBlock, path: anchorPath },
             { offset: focus.offset, block: focusBlock, path: focusPath },
         );
+
+        if ('blockCommand' in item && item.blockCommand) {
+            this.muya.updateParagraph(item.blockCommand);
+            this.hide();
+            return;
+        }
 
         this._block!.format(item.type);
 

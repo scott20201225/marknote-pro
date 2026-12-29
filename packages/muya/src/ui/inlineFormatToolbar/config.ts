@@ -2,6 +2,7 @@ import codeIcon from '../../assets/icons/code/2.png';
 import clearIcon from '../../assets/icons/format_clear/2.png';
 import emphasisIcon from '../../assets/icons/format_emphasis/2.png';
 import imageIcon from '../../assets/icons/format_image/2.png';
+import quoteBlockIcon from '../../assets/icons/quote_block/2.png';
 import linkIcon from '../../assets/icons/format_link/2.png';
 import mathIcon from '../../assets/icons/format_math/2.png';
 import strikeIcon from '../../assets/icons/format_strike/2.png';
@@ -74,6 +75,20 @@ const icons = [
         tooltip: 'Eliminate',
         shortcut: `⇧+${COMMAND_KEY}+R`,
         icon: clearIcon,
+    },
+    {
+        type: 'block_code',
+        tooltip: 'Code Block',
+        shortcut: '',
+        icon: codeIcon,
+        blockCommand: 'pre',
+    },
+    {
+        type: 'block_tip',
+        tooltip: 'Tip',
+        shortcut: '',
+        icon: quoteBlockIcon,
+        blockCommand: 'admonition tip',
     },
 ];
 

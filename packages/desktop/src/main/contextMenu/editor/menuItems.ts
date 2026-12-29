@@ -162,6 +162,68 @@ export const getTaskList = (): MenuItemConstructorOptions => ({
   }
 })
 
+export const getCodeBlock = (): MenuItemConstructorOptions => ({
+  label: t('menu.paragraph.codeFences'),
+  id: 'contextCodeBlockMenuItem',
+  click(_menuItem, targetWindow) {
+    if (targetWindow) {
+      ;(targetWindow as BrowserWindow).webContents.send('mt::editor-paragraph-action', {
+        type: 'pre'
+      })
+    }
+  }
+})
+
+const sendAlertAction = (targetWindow: BrowserWindow | undefined, type: string): void => {
+  if (targetWindow) {
+    ;(targetWindow as BrowserWindow).webContents.send('mt::editor-paragraph-action', {
+      type: `admonition ${type}`
+    })
+  }
+}
+
+export const getAlert = (): MenuItemConstructorOptions => ({
+  label: t('menu.paragraph.alert'),
+  id: 'contextAlertMenuItem',
+  submenu: [
+    {
+      label: t('menu.paragraph.noteBlock'),
+      id: 'contextNoteBlockMenuItem',
+      click(_menuItem, targetWindow) {
+        sendAlertAction(targetWindow as BrowserWindow | undefined, 'note')
+      }
+    },
+    {
+      label: t('menu.paragraph.tipBlock'),
+      id: 'contextTipBlockMenuItem',
+      click(_menuItem, targetWindow) {
+        sendAlertAction(targetWindow as BrowserWindow | undefined, 'tip')
+      }
+    },
+    {
+      label: t('menu.paragraph.importantBlock'),
+      id: 'contextImportantBlockMenuItem',
+      click(_menuItem, targetWindow) {
+        sendAlertAction(targetWindow as BrowserWindow | undefined, 'important')
+      }
+    },
+    {
+      label: t('menu.paragraph.warningBlock'),
+      id: 'contextWarningBlockMenuItem',
+      click(_menuItem, targetWindow) {
+        sendAlertAction(targetWindow as BrowserWindow | undefined, 'warning')
+      }
+    },
+    {
+      label: t('menu.paragraph.cautionBlock'),
+      id: 'contextCautionBlockMenuItem',
+      click(_menuItem, targetWindow) {
+        sendAlertAction(targetWindow as BrowserWindow | undefined, 'caution')
+      }
+    }
+  ]
+})
+
 export const getTaskStatus = (): MenuItemConstructorOptions => ({
   label: t('menu.paragraph.taskStatus'),
   id: 'contextTaskStatusMenuItem',
@@ -255,6 +317,8 @@ export const HYPERLINK = getHyperlink()
 export const ORDERED_LIST = getOrderedList()
 export const BULLET_LIST = getBulletList()
 export const TASK_LIST = getTaskList()
+export const CODE_BLOCK = getCodeBlock()
+export const ALERT = getAlert()
 export const TASK_STATUS = getTaskStatus()
 export const INDENT_LIST = getIndentList()
 export const OUTDENT_LIST = getOutdentList()

@@ -15,6 +15,8 @@ import {
   getOrderedList,
   getBulletList,
   getTaskList,
+  getCodeBlock,
+  getAlert,
   getTaskStatus,
   getIndentList,
   getOutdentList,
@@ -209,6 +211,9 @@ const getContextItems = (
     if (canCreateOrderedList) paragraphItems.push(getOrderedList())
     if (canCreateBulletList) paragraphItems.push(getBulletList())
     if (canCreateTaskList) paragraphItems.push(getTaskList())
+    if (canCreateOrderedList || canCreateBulletList || canCreateTaskList) {
+      paragraphItems.push(SEPARATOR, getCodeBlock(), getAlert())
+    }
 
     if (paragraphItems.length > 0) {
       items.push(SEPARATOR, ...paragraphItems)

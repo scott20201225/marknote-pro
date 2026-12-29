@@ -122,6 +122,9 @@ function buildLeafBlock(label: TLeafReplacementLabel, muya: Muya, text: string) 
         if (isParagraphState(inner))
             inner.text = text;
     }
+    else if (cloned.name === 'code-block') {
+        cloned.text = text;
+    }
 
     return ScrollPage.loadBlock(label).create(muya, cloned);
 }
@@ -335,11 +338,11 @@ export function canTurnInto(block: Parent, label: string): boolean {
             if (paragraphIsEmpty)
                 return label !== 'frontmatter';
 
-            return /paragraph|atx-heading|block-quote|order-list|bullet-list|task-list|admonition |choose-link/.test(label);
+            return /paragraph|atx-heading|block-quote|code-block|order-list|bullet-list|task-list|admonition |choose-link/.test(label);
         }
 
         case 'atx-heading':
-            return /atx-heading|paragraph|admonition |choose-link/.test(label);
+            return /atx-heading|paragraph|code-block|admonition |choose-link/.test(label);
 
         case 'order-list':
             // fall through
