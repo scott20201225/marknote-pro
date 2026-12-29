@@ -21,7 +21,8 @@ vi.mock('../../../src/main/i18n', () => ({
 }))
 
 import { BastionSftpClient, ShellSftpClient } from '../../../src/main/terminal/shellSftpClient'
-import { SftpManager, buildTempDownloadPath } from '../../../src/main/terminal/sftpEngine'
+import { PassThrough, Writable } from 'stream'
+import { SftpManager, buildTempDownloadPath, buildTempUploadPath } from '../../../src/main/terminal/sftpEngine'
 import { TerminalServerStore } from '../../../src/main/terminal/serverStore'
 import { SshEngineSession } from '../../../src/main/terminal/sshEngine'
 
@@ -251,5 +252,102 @@ describe('SftpManager hardening', () => {
     expect(path.dirname(tempPath)).toBe('/tmp')
     expect(Buffer.byteLength(path.basename(tempPath), 'utf8')).toBeLessThanOrEqual(255)
     expect(tempPath.endsWith('.tmp')).toBe(true)
+  })
+
+  it('shortens overly long remote temp upload basenames to <= 255 bytes in POSIX dir', () => {
+    const longBase = 'b'.repeat(250) + '.zip'
+    const remotePath = `/remote/dir/${longBase}`
+    const tempPath = buildTempUploadPath(remotePath)
+    expect(path.posix.dirname(tempPath)).toBe('/remote/dir')
+    expect(Buffer.byteLength(path.posix.basename(tempPath), 'utf8')).toBeLessThanOrEqual(255)
+    expect(tempPath.endsWith('.tmp')).toBe(true)
+  })
+
+  it('clamps streaming upload transferring percent to <= 99 and promotes temp file via rename', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-up-ok-'))
+    const localFile = path.join(dir, 'payload.txt')
+    await fs.promises.writeFile(localFile, 'hello world')
+    const writtenPaths: string[] = []
+    const renamed: Array<[string, string]> = []
+    const events: any[] = []
+
+    try {
+      const fakeSftp = {
+        createReadStream: () => new PassThrough(),
+        createWriteStream: (remoteTemp: string) => {
+          writtenPaths.push(remoteTemp)
+          return new Writable({
+            write(_chunk, _enc, cb) {
+              cb()
+            }
+          })
+        },
+        ext_openssh_rename: (oldPath: string, newPath: string, cb: (err?: any) => void) => {
+          renamed.push([oldPath, newPath])
+          cb()
+        },
+        rename: vi.fn(),
+        unlink: vi.fn((_p: string, cb: () => void) => cb())
+      }
+
+      const controller = new AbortController()
+      await SftpManager.uploadFile(fakeSftp, localFile, '/remote/payload.txt', (p) => events.push(p), {
+        signal: controller.signal
+      })
+
+      expect(writtenPaths).toHaveLength(1)
+      expect(writtenPaths[0]).not.toBe('/remote/payload.txt')
+      expect(renamed).toEqual([[writtenPaths[0], '/remote/payload.txt']])
+      const transferring = events.filter((e) => e.status === 'transferring')
+      expect(transferring.length).toBeGreaterThan(0)
+      expect(transferring.every((e) => e.percent <= 99)).toBe(true)
+      expect(events[events.length - 1]).toMatchObject({ status: 'completed', percent: 100 })
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('unlinks remote temp upload file on abort without touching destination path', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-up-abort-'))
+    const localFile = path.join(dir, 'payload.bin')
+    await fs.promises.writeFile(localFile, Buffer.alloc(64 * 1024, 7))
+    const unlinked: string[] = []
+    let tempUploadPath = ''
+    const controller = new AbortController()
+
+    try {
+      const fakeSftp = {
+        createReadStream: () => new PassThrough(),
+        createWriteStream: (remoteTemp: string) => {
+          tempUploadPath = remoteTemp
+          return new Writable({
+            write(_chunk, _enc, cb) {
+              controller.abort()
+              cb()
+            }
+          })
+        },
+        rename: vi.fn(),
+        unlink: vi.fn((remoteTarget: string, cb: () => void) => {
+          unlinked.push(remoteTarget)
+          cb()
+        })
+      }
+
+      await expect(
+        SftpManager.uploadFile(fakeSftp, localFile, '/remote/existing.bin', () => {}, {
+          signal: controller.signal
+        })
+      ).rejects.toMatchObject({
+        code: 'SFTP_TRANSFER_CANCELLED',
+        message: 'Transfer cancelled'
+      })
+
+      expect(tempUploadPath).not.toBe('/remote/existing.bin')
+      expect(unlinked).toEqual([tempUploadPath])
+      expect(fakeSftp.rename).not.toHaveBeenCalled()
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
   })
 })

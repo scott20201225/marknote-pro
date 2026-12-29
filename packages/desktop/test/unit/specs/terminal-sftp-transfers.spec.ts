@@ -167,4 +167,63 @@ describe('terminal store SFTP transfer tasks lifecycle', () => {
     expect(store.sftpTransfers[0].status).toBe('error')
     expect(store.sftpTransfers[0].error).toBe('Socket closed')
   })
+
+  it('distinguishes explicit transfer cancellations from network abort errors', async () => {
+    const { isCancelledTransferError } = await import('@/components/terminal/sftpTransferHelpers')
+
+    expect(isCancelledTransferError(new Error('Transfer cancelled'))).toBe(true)
+    expect(
+      isCancelledTransferError(
+        new Error("Error invoking remote method 'mt::terminal:sftp-upload': Error: Transfer cancelled")
+      )
+    ).toBe(true)
+    expect(isCancelledTransferError({ code: 'SFTP_TRANSFER_CANCELLED', message: 'custom' })).toBe(true)
+
+    expect(isCancelledTransferError(new Error('Connection aborted'))).toBe(false)
+    expect(isCancelledTransferError(new Error('ECONNABORTED'))).toBe(false)
+    expect(isCancelledTransferError(new Error('Request cancelled by server'))).toBe(false)
+  })
+
+  it('shows transferCancelled notice only when cancelTransfers actually aborts an active transfer', async () => {
+    const { confirmAndDismissTransfer, confirmAndClearTransfers } = await import(
+      '@/components/terminal/sftpTransferHelpers'
+    )
+
+    const notifyDismissFalse = vi.fn()
+    const dismissSpy = vi.fn()
+    await confirmAndDismissTransfer({
+      sessionId: 's1',
+      item: { id: 't1', status: 'transferring' },
+      confirm: async () => {},
+      cancelTransfers: async () => false,
+      dismissTransfer: dismissSpy,
+      notifyCancelled: notifyDismissFalse
+    })
+    expect(notifyDismissFalse).not.toHaveBeenCalled()
+    expect(dismissSpy).toHaveBeenCalledWith('t1')
+
+    const notifyDismissTrue = vi.fn()
+    await confirmAndDismissTransfer({
+      sessionId: 's1',
+      item: { id: 't2', status: 'transferring' },
+      confirm: async () => {},
+      cancelTransfers: async () => true,
+      dismissTransfer: dismissSpy,
+      notifyCancelled: notifyDismissTrue
+    })
+    expect(notifyDismissTrue).toHaveBeenCalledTimes(1)
+
+    const notifyClearFalse = vi.fn()
+    const clearSpy = vi.fn()
+    await confirmAndClearTransfers({
+      sessionId: 's1',
+      getTransfers: () => [{ id: 't3', status: 'pending' }],
+      confirm: async () => {},
+      cancelTransfers: async () => false,
+      clearTransfers: clearSpy,
+      notifyCancelled: notifyClearFalse
+    })
+    expect(notifyClearFalse).not.toHaveBeenCalled()
+    expect(clearSpy).toHaveBeenCalledWith('s1')
+  })
 })

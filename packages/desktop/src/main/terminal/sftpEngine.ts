@@ -6,17 +6,13 @@ import type { ISftpItem, ISftpTransferProgress } from '../../shared/types/termin
 
 const MAX_FILENAME_BYTES = 255
 
-/**
- * Generates a sibling `.tmp` download path in the same directory as `localPath`
- * while guaranteeing the temp basename stays within 255 UTF-8 bytes.
- */
-export function buildTempDownloadPath(localPath: string): string {
-  const dir = path.dirname(localPath)
-  const base = path.basename(localPath)
+function buildTempTransferPath(targetPath: string, pathImpl: typeof path | typeof path.posix): string {
+  const dir = pathImpl.dirname(targetPath)
+  const base = pathImpl.basename(targetPath)
   const suffix = `.${process.pid}.${Date.now()}.${Math.random().toString(36).slice(2, 8)}.tmp`
   const candidate = `${base}${suffix}`
   if (Buffer.byteLength(candidate, 'utf8') <= MAX_FILENAME_BYTES) {
-    return path.join(dir, candidate)
+    return pathImpl.join(dir, candidate)
   }
   const hash = createHash('sha256').update(base).digest('hex').slice(0, 16)
   const safeSuffix = `-${hash}${suffix}`
@@ -25,7 +21,121 @@ export function buildTempDownloadPath(localPath: string): string {
   while (prefix.length > 0 && Buffer.byteLength(prefix, 'utf8') > maxPrefixBytes) {
     prefix = prefix.slice(0, -1)
   }
-  return path.join(dir, `${prefix}${safeSuffix}`)
+  return pathImpl.join(dir, `${prefix}${safeSuffix}`)
+}
+
+/**
+ * Generates a sibling `.tmp` download path in the same directory as `localPath`
+ * while guaranteeing the temp basename stays within 255 UTF-8 bytes.
+ */
+export function buildTempDownloadPath(localPath: string): string {
+  return buildTempTransferPath(localPath, path)
+}
+
+/**
+ * Generates a sibling `.tmp` upload path in the same POSIX remote directory
+ * while guaranteeing the temp basename stays within 255 UTF-8 bytes.
+ */
+export function buildTempUploadPath(remotePath: string): string {
+  return buildTempTransferPath(remotePath, path.posix)
+}
+
+function createTransferCancelledError(): Error & { code: string } {
+  const err = new Error('Transfer cancelled') as Error & { code: string }
+  err.code = 'SFTP_TRANSFER_CANCELLED'
+  return err
+}
+
+function clampTransferringPercent(transferred: number, total: number): number {
+  if (total <= 0) return 0
+  return Math.min(99, Math.round((transferred / total) * 100))
+}
+
+async function closeStreamSafe(stream: any): Promise<void> {
+  if (!stream) return
+  if ('isClosed' in stream && stream.isClosed) return
+
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const done = (): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(done, 'isClosed' in stream ? 500 : 20)
+    try {
+      if (typeof stream.once === 'function') {
+        stream.once('close', done)
+        stream.once('error', done)
+      }
+      if (typeof stream.close === 'function' && !stream.destroyed) {
+        stream.close(done)
+      } else {
+        stream.destroy?.()
+        if (!('isClosed' in stream)) {
+          done()
+        }
+      }
+    } catch {
+      done()
+    }
+  })
+}
+
+async function unlinkRemoteSafe(sftp: any, remotePath: string): Promise<void> {
+  if (typeof sftp?.unlink !== 'function') return
+  await new Promise<void>((resolve) => {
+    try {
+      sftp.unlink(remotePath, () => resolve())
+    } catch {
+      resolve()
+    }
+  })
+}
+
+async function statRemoteExists(sftp: any, remotePath: string): Promise<boolean> {
+  if (typeof sftp?.stat !== 'function') return true
+  return new Promise<boolean>((resolve) => {
+    try {
+      sftp.stat(remotePath, (err: any) => resolve(!err))
+    } catch {
+      resolve(false)
+    }
+  })
+}
+
+async function promoteRemoteTempFile(sftp: any, tempPath: string, remotePath: string): Promise<void> {
+  if (typeof sftp?.ext_openssh_rename === 'function') {
+    const extOk = await new Promise<boolean>((resolve) => {
+      try {
+        sftp.ext_openssh_rename(tempPath, remotePath, (err: any) => resolve(!err))
+      } catch {
+        resolve(false)
+      }
+    })
+    if (extOk) return
+  }
+
+  try {
+    await SftpManager.rename(sftp, tempPath, remotePath)
+  } catch (renameErr) {
+    // Standard SFTPv3 rename fails when destination already exists; only replace existing target after temp upload finishes
+    const exists = await statRemoteExists(sftp, remotePath)
+    if (!exists) {
+      await unlinkRemoteSafe(sftp, tempPath)
+      throw renameErr
+    }
+    try {
+      await new Promise<void>((resolve, reject) => {
+        sftp.unlink(remotePath, (err: any) => (err ? reject(err) : resolve()))
+      })
+      await SftpManager.rename(sftp, tempPath, remotePath)
+    } catch (replaceErr) {
+      await unlinkRemoteSafe(sftp, tempPath)
+      throw replaceErr
+    }
+  }
 }
 
 export class SftpManager {
@@ -101,8 +211,28 @@ export class SftpManager {
       && typeof sftp?.createWriteStream === 'function'
 
     if (signal && canStream) {
+      if (signal.aborted) {
+        const error = createTransferCancelledError()
+        onProgress({
+          id: transferId,
+          type: 'upload',
+          localPath,
+          remotePath,
+          fileName,
+          name: fileName,
+          totalBytes,
+          transferredBytes: 0,
+          percent: 0,
+          speedFormatted: '0 B/s',
+          status: 'error',
+          error: error.message
+        })
+        throw error
+      }
+      const canRename = typeof sftp?.rename === 'function' || typeof sftp?.ext_openssh_rename === 'function'
+      const tempRemotePath = canRename ? buildTempUploadPath(remotePath) : remotePath
       const readStream = fs.createReadStream(localPath)
-      const writeStream = sftp.createWriteStream(remotePath)
+      const writeStream = sftp.createWriteStream(tempRemotePath)
       let transferred = 0
       let lastTime = Date.now()
       let lastBytes = 0
@@ -117,7 +247,7 @@ export class SftpManager {
           lastTime = now
           lastBytes = transferred
         }
-        const percent = totalBytes > 0 ? Math.round((transferred / totalBytes) * 100) : 0
+        const percent = clampTransferringPercent(transferred, totalBytes)
         onProgress({
           id: transferId,
           type: 'upload',
@@ -134,11 +264,18 @@ export class SftpManager {
       })
       try {
         await pipeline(readStream, writeStream, { signal })
+        await closeStreamSafe(writeStream)
+        if (canRename) {
+          await promoteRemoteTempFile(sftp, tempRemotePath, remotePath)
+        }
       } catch (err: any) {
         const cancelled = signal.aborted || /abort/i.test(String(err?.name || err?.message || ''))
-        const error = cancelled ? new Error('Transfer cancelled') : err
+        const error = cancelled ? createTransferCancelledError() : err
         readStream.destroy()
-        writeStream.destroy?.()
+        await closeStreamSafe(writeStream)
+        if (canRename || cancelled) {
+          await unlinkRemoteSafe(sftp, tempRemotePath)
+        }
         onProgress({
           id: transferId,
           type: 'upload',
@@ -192,7 +329,7 @@ export class SftpManager {
               lastBytes = transferred
             }
 
-            const percent = total > 0 ? Math.round((transferred / total) * 100) : 0
+            const percent = clampTransferringPercent(transferred, total)
 
             onProgress({
               id: transferId,
@@ -211,7 +348,7 @@ export class SftpManager {
         },
         (err: any) => {
           if (err) {
-            const error = signal?.aborted ? new Error('Transfer cancelled') : err
+            const error = signal?.aborted ? createTransferCancelledError() : err
             onProgress({
               id: transferId,
               type: 'upload',
@@ -266,6 +403,24 @@ export class SftpManager {
       && typeof sftp?.createWriteStream === 'function'
 
     if (signal && canStream) {
+      if (signal.aborted) {
+        const error = createTransferCancelledError()
+        onProgress({
+          id: transferId,
+          type: 'download',
+          localPath,
+          remotePath,
+          fileName,
+          name: fileName,
+          totalBytes: 0,
+          transferredBytes: 0,
+          percent: 0,
+          speedFormatted: '0 B/s',
+          status: 'error',
+          error: error.message
+        })
+        throw error
+      }
       const total = await new Promise<number>((resolve) => {
         try {
           sftp.stat(remotePath, (err: any, stats: any) => resolve(!err && stats && Number.isFinite(stats.size) ? stats.size : 0))
@@ -289,7 +444,7 @@ export class SftpManager {
           lastTime = now
           lastBytes = transferred
         }
-        const percent = total > 0 ? Math.round((transferred / total) * 100) : 0
+        const percent = clampTransferringPercent(transferred, total)
         onProgress({
           id: transferId,
           type: 'download',
@@ -308,7 +463,7 @@ export class SftpManager {
         await pipeline(readStream, writeStream, { signal })
       } catch (err: any) {
         const cancelled = signal.aborted || /abort/i.test(String(err?.name || err?.message || ''))
-        const error = cancelled ? new Error('Transfer cancelled') : err
+        const error = cancelled ? createTransferCancelledError() : err
         readStream.destroy()
         writeStream.destroy()
         await fs.promises.unlink(tempPath).catch(() => {})
@@ -389,7 +544,7 @@ export class SftpManager {
 
             latestTotal = total
             latestTransferred = transferred
-            const percent = total > 0 ? Math.round((transferred / total) * 100) : 0
+            const percent = clampTransferringPercent(transferred, total)
 
             onProgress({
               id: transferId,
@@ -410,7 +565,7 @@ export class SftpManager {
           let renamed = false
           try {
             if (err) {
-              const error = signal?.aborted ? new Error('Transfer cancelled') : err
+              const error = signal?.aborted ? createTransferCancelledError() : err
               await fs.promises.unlink(tempPath).catch(() => {})
               onProgress({
                 id: transferId,

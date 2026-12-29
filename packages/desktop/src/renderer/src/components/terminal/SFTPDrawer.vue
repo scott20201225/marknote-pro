@@ -257,7 +257,12 @@ import {
   Check,
   WarningFilled
 } from '@element-plus/icons-vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import {
+  confirmAndClearTransfers,
+  confirmAndDismissTransfer,
+  isActiveSftpTransfer,
+  isCancelledTransferError as matchCancelledTransferError
+} from './sftpTransferHelpers'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { t } from '@/i18n'
 import { isOsx } from '@/util'
@@ -284,8 +289,7 @@ const directoryError = ref('')
 const selectedItem = ref<ISftpFileItem | null>(null)
 
 function isCancelledTransferError(input: unknown): boolean {
-  const message = input instanceof Error ? input.message : String((input as any)?.message ?? input ?? '')
-  return /transfer cancelled|aborted|cancelled/i.test(message)
+  return matchCancelledTransferError(input)
 }
 
 function getSftpErrorMessage(input: unknown): string {
@@ -334,13 +338,15 @@ const hasErrorTransfer = computed(() =>
 )
 
 function isActiveTransfer(item: { status?: string }): boolean {
-  return item.status === 'pending' || item.status === 'transferring'
+  return isActiveSftpTransfer(item)
 }
 
 async function dismissTransfer(item: { id: string; status?: string }): Promise<void> {
   if (!props.sessionId) return
-  if (isActiveTransfer(item)) {
-    try {
+  await confirmAndDismissTransfer({
+    sessionId: props.sessionId,
+    item,
+    confirm: async () => {
       await ElMessageBox.confirm(
         t('terminal.sftp.dismissActiveConfirm'),
         t('terminal.sftp.activeTransfersTitle'),
@@ -350,22 +356,21 @@ async function dismissTransfer(item: { id: string; status?: string }): Promise<v
           type: 'warning'
         }
       )
-    } catch {
-      return
-    }
-    await terminalStore.cancelSftpTransfers(props.sessionId, [item.id])
-    ElMessage.info(t('terminal.sftp.transferCancelled'))
-  }
-  terminalStore.dismissSftpTransfer(item.id)
+    },
+    cancelTransfers: (sessionId, transferIds) => terminalStore.cancelSftpTransfers(sessionId, transferIds),
+    dismissTransfer: (transferId) => terminalStore.dismissSftpTransfer(transferId),
+    notifyCancelled: () => ElMessage.info(t('terminal.sftp.transferCancelled'))
+  })
 }
 
 async function clearAllTransfers(): Promise<void> {
   if (!props.sessionId) return
-  const active = transfers.value.filter(isActiveTransfer)
-  if (active.length > 0) {
-    try {
+  await confirmAndClearTransfers({
+    sessionId: props.sessionId,
+    getTransfers: () => transfers.value,
+    confirm: async (count) => {
       await ElMessageBox.confirm(
-        t('terminal.sftp.clearActiveConfirm', { count: active.length }),
+        t('terminal.sftp.clearActiveConfirm', { count }),
         t('terminal.sftp.activeTransfersTitle'),
         {
           confirmButtonText: t('terminal.sftp.terminate'),
@@ -373,16 +378,11 @@ async function clearAllTransfers(): Promise<void> {
           type: 'warning'
         }
       )
-    } catch {
-      return
-    }
-    await terminalStore.cancelSftpTransfers(
-      props.sessionId,
-      active.map((item) => item.id)
-    )
-    ElMessage.info(t('terminal.sftp.transferCancelled'))
-  }
-  terminalStore.clearSftpTransfers(props.sessionId, 'all')
+    },
+    cancelTransfers: (sessionId, transferIds) => terminalStore.cancelSftpTransfers(sessionId, transferIds),
+    clearTransfers: (sessionId) => terminalStore.clearSftpTransfers(sessionId, 'all'),
+    notifyCancelled: () => ElMessage.info(t('terminal.sftp.transferCancelled'))
+  })
 }
 
 function hideTransfersPanel(): void {
