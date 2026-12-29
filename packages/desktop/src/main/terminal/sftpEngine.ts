@@ -508,6 +508,20 @@ export class SftpManager {
     onProgress: (progress: ISftpTransferProgress) => void,
     options?: { transferId?: string; signal?: AbortSignal }
   ): Promise<void> {
+    const run = async (client: any): Promise<void> => SftpManager.uploadFileWithClient(client, localPath, remotePath, onProgress, options)
+    if (typeof sftp?.withPinnedRoute === 'function') {
+      return sftp.withPinnedRoute(run)
+    }
+    return run(sftp)
+  }
+
+  private static async uploadFileWithClient(
+    sftp: any,
+    localPath: string,
+    remotePath: string,
+    onProgress: (progress: ISftpTransferProgress) => void,
+    options?: { transferId?: string; signal?: AbortSignal }
+  ): Promise<void> {
     const stats = await fs.promises.stat(localPath)
     if (!stats.isFile()) {
       throw new Error('Only regular files can be uploaded')
@@ -665,6 +679,20 @@ export class SftpManager {
   }
 
   public static async downloadFile(
+    sftp: any,
+    remotePath: string,
+    localPath: string,
+    onProgress: (progress: ISftpTransferProgress) => void,
+    options?: { transferId?: string; signal?: AbortSignal }
+  ): Promise<void> {
+    const run = async (client: any): Promise<void> => SftpManager.downloadFileWithClient(client, remotePath, localPath, onProgress, options)
+    if (typeof sftp?.withPinnedRoute === 'function') {
+      return sftp.withPinnedRoute(run)
+    }
+    return run(sftp)
+  }
+
+  private static async downloadFileWithClient(
     sftp: any,
     remotePath: string,
     localPath: string,

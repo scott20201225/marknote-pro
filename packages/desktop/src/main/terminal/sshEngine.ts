@@ -1065,11 +1065,7 @@ export class SshEngineSession {
     }
   }
 
-  private async runShellSftpCommand(
-    command: string,
-    timeoutMs = 15000,
-    options?: { fast?: boolean }
-  ): Promise<string> {
+  private async waitForShellTransferChannelReady(): Promise<void> {
     // Let a pending monitor probe take the shared shell channel first; bound
     // the wait so disconnects or stuck probes can never block SFTP forever.
     const waitDeadline = Date.now() + 10000
@@ -1102,7 +1098,43 @@ export class SshEngineSession {
       err.code = 'BASTION'
       return Promise.reject(err)
     }
-    return this.probeChannel.runCommand(command, timeoutMs, options)
+  }
+
+  private async runShellSftpCommand(
+    command: string,
+    timeoutMs = 15000,
+    options?: { fast?: boolean }
+  ): Promise<string> {
+    await this.waitForShellTransferChannelReady()
+    return this.probeChannel!.runCommand(command, timeoutMs, options)
+  }
+
+  private async runShellZmodemTransfer(options: {
+    mode: 'receive' | 'send'
+    command: string
+    localPath: string
+    remoteName?: string
+    remoteSize?: number
+    onProgress?: (transferredBytes: number, totalBytes: number) => void
+    signal?: AbortSignal
+  }): Promise<void> {
+    await this.waitForShellTransferChannelReady()
+    if (!this.zmodemHandler || !this.probeChannel) {
+      const err: any = new Error('ZMODEM handler is unavailable')
+      err.code = 'ZMODEM_UNAVAILABLE'
+      throw err
+    }
+    await this.zmodemHandler.runProgrammaticTransfer(
+      {
+        mode: options.mode,
+        localPath: options.localPath,
+        remoteName: options.remoteName,
+        remoteSize: options.remoteSize,
+        onProgress: options.onProgress,
+        signal: options.signal
+      },
+      () => this.probeChannel!.launchCommandForTransfer(options.command, { fast: true })
+    )
   }
 
   public async getSftpClient(): Promise<any> {
@@ -1150,6 +1182,32 @@ export class SshEngineSession {
         () => this.closeNativeSftpClient(),
         (delta) => {
           this.activeSftpTransfers = Math.max(0, this.activeSftpTransfers + delta)
+        },
+        {
+          canUseZmodem: () =>
+            this.status === 'connected' &&
+            Boolean(this.probeChannel) &&
+            Boolean(this.zmodemHandler) &&
+            !this.zmodemHandler!.isSessionActive() &&
+            !this.probeChannel!.isAtBastionMenu(),
+          runDownload: (opts) =>
+            this.runShellZmodemTransfer({
+              mode: 'receive',
+              command: opts.command,
+              localPath: opts.localPath,
+              remoteSize: opts.remoteSize,
+              onProgress: opts.onProgress,
+              signal: opts.signal
+            }),
+          runUpload: (opts) =>
+            this.runShellZmodemTransfer({
+              mode: 'send',
+              command: opts.command,
+              localPath: opts.localPath,
+              remoteName: opts.remoteName,
+              onProgress: opts.onProgress,
+              signal: opts.signal
+            })
         }
       )
       return this.sftpClient
