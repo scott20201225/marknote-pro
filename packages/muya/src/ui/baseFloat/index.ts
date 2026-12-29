@@ -107,13 +107,21 @@ abstract class BaseFloat {
             }
         };
 
-        eventCenter.attachDOMEvent(document, 'click', this.hide.bind(this));
+        eventCenter.attachDOMEvent(document, 'click', (event) => {
+            if (this.shouldIgnoreDocumentClickHide(event))
+                return;
+            this.hide();
+        });
         eventCenter.attachDOMEvent(floatBox!, 'click', (event) => {
             event.stopPropagation();
             event.preventDefault();
         });
         eventCenter.attachDOMEvent(domNode, 'keydown', keydownHandler);
         eventCenter.attachDOMEvent(findScrollContainer(domNode), 'scroll', scrollHandler);
+    }
+
+    protected shouldIgnoreDocumentClickHide(_event: Event): boolean {
+        return false;
     }
 
     hide() {

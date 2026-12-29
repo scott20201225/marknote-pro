@@ -142,4 +142,95 @@ describe('Ordered list continuation and restart', () => {
             expect((state[2] as any).meta.start).toBe(2);
         });
     });
+
+    it('starts from 1 when converting selected blocks into an ordered list with intervening content', async () => {
+        const md = '1. first\n2. second\n\nmiddle paragraph\n\nalpha\n\nbeta\n';
+        const muya = bootMuya(md);
+
+        const blocks = [...muya.editor.scrollPage!.children.iterator()] as any[];
+        const alphaContent = blocks[2].firstContentInDescendant() as Content;
+        const betaContent = blocks[3].firstContentInDescendant() as Content;
+
+        muya.editor.activeContentBlock = betaContent;
+        muya.editor.selection.setSelection(
+            { offset: 0, block: alphaContent, path: alphaContent.path },
+            { offset: betaContent.text.length, block: betaContent, path: betaContent.path },
+        );
+        muya.updateParagraph('ol-order');
+
+        await vi.waitFor(() => {
+            const state = muya.getState();
+            const convertedList = state[2] as any;
+            expect(convertedList.name).toBe('order-list');
+            expect(convertedList.meta.start).toBe(1);
+            expect(convertedList.children.length).toBe(2);
+        });
+    });
+
+    it('starts from 1 when converting a single selected paragraph with intervening content', async () => {
+        const md = '1. first\n2. second\n\nmiddle paragraph\n\nsolo target\n';
+        const muya = bootMuya(md);
+
+        const blocks = [...muya.editor.scrollPage!.children.iterator()] as any[];
+        const targetContent = blocks[2].firstContentInDescendant() as Content;
+        muya.editor.activeContentBlock = targetContent;
+        targetContent.setCursor(0, targetContent.text.length, true);
+        muya.updateParagraph('ol-order');
+
+        await vi.waitFor(() => {
+            const state = muya.getState();
+            const convertedList = state[2] as any;
+            expect(convertedList.name).toBe('order-list');
+            expect(convertedList.meta.start).toBe(1);
+        });
+    });
+
+    it('continues numbering when converting selected blocks immediately following an ordered list', async () => {
+        const md = '1. first\n2. second\n\nalpha\n\nbeta\n';
+        const muya = bootMuya(md);
+
+        const blocks = [...muya.editor.scrollPage!.children.iterator()] as any[];
+        const alphaContent = blocks[1].firstContentInDescendant() as Content;
+        const betaContent = blocks[2].firstContentInDescendant() as Content;
+
+        muya.editor.activeContentBlock = betaContent;
+        muya.editor.selection.setSelection(
+            { offset: 0, block: alphaContent, path: alphaContent.path },
+            { offset: betaContent.text.length, block: betaContent, path: betaContent.path },
+        );
+        muya.updateParagraph('ol-order');
+
+        await vi.waitFor(() => {
+            const state = muya.getState();
+            const convertedList = state[1] as any;
+            expect(convertedList.name).toBe('order-list');
+            expect(convertedList.meta.start).toBe(3);
+        });
+    });
+
+    it('starts from 1 when typing "1. " after intervening content, while manual continueNumbering still finds the earlier list', async () => {
+        const md = '1. item 1\n2. item 2\n\nmiddle paragraph\n\ntarget\n';
+        const muya = bootMuya(md);
+
+        const page = muya.editor.scrollPage!;
+        const blocks = [...page.children.iterator()] as any[];
+        const content = blocks[2].firstContentInDescendant()! as Content;
+        muya.editor.activeContentBlock = content;
+        content.domNode!.textContent = '1. new item';
+        content.setCursor(3, 3);
+        content.inputHandler(new InputEvent('input', { bubbles: true, inputType: 'insertText' }));
+
+        await vi.waitFor(() => {
+            const state = muya.getState();
+            const secondList = state[2] as any;
+            expect(secondList.name).toBe('order-list');
+            expect(secondList.meta.start).toBe(1);
+        });
+
+        const updatedBlocks = [...page.children.iterator()] as any[];
+        const list2 = updatedBlocks[2] as OrderList;
+        muya.editor.activeContentBlock = list2.firstContentInDescendant()!;
+        muya.continueOrderListNumbering();
+        expect(list2.meta.start).toBe(3);
+    });
 });

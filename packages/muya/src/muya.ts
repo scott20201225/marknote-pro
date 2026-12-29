@@ -18,6 +18,7 @@ import { cleanupCodeBlockObserversForMuya } from './block/content/codeBlockConte
 import { cleanupDiagramObserversForMuya } from './block/extra/diagram/diagramPreview';
 import { ScrollPage } from './block/scrollPage';
 import { findEnclosingAdmonition, resolveBlockAnchorAtPoint, resolveBlockAnchorForInsertion } from './block/utils/anchor';
+import { resolveAdjacentOrderListStart } from './block/utils/orderListNumbering';
 import emptyStates from './config/emptyStates';
 import {
     applyPlatformCursorVars,
@@ -1252,17 +1253,9 @@ export class Muya {
 
         this._wrapSelectedBlocks(
             blocks => {
-                let start = 1;
-                if (label === 'order-list' && blocks.length > 0) {
-                    let prev = blocks[0].prev;
-                    while (prev) {
-                        if (prev.blockName === 'order-list') {
-                            start = ((prev as any).meta?.start || 1) + (prev as any).children.length;
-                            break;
-                        }
-                        prev = prev.prev;
-                    }
-                }
+                const start = label === 'order-list' && blocks.length > 0
+                    ? resolveAdjacentOrderListStart(blocks[0])
+                    : 1;
                 const meta: Record<string, unknown> = label === 'order-list'
                     ? { loose: preferLooseListItem, delimiter: orderListDelimiter, start }
                     : { loose: preferLooseListItem, marker: bulletListMarker };
@@ -2368,7 +2361,7 @@ export class Muya {
         else if (label === 'order-list') {
             newState = {
                 name: 'order-list',
-                meta: { delimiter: orderListDelimiter, loose, start: 1 },
+                meta: { delimiter: orderListDelimiter, loose, start: resolveAdjacentOrderListStart(block) },
                 children: childContents.map(children => ({ name: 'list-item', children })),
             };
         }

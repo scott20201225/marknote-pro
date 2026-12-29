@@ -8,6 +8,7 @@ import { isParagraphState } from '../state/types';
 import { isAdmonitionType } from '../state/admonition';
 import { deepClone } from '../utils';
 import logger from '../utils/logger';
+import { resolveAdjacentOrderListStart } from './utils/orderListNumbering';
 import { ScrollPage } from './scrollPage';
 
 const debug = logger('quickInsert:');
@@ -144,14 +145,7 @@ function buildOrderListBlock(muya: Muya, text: string, anchorBlock?: Parent) {
     orderState.meta.delimiter = orderListDelimiter;
 
     if (anchorBlock) {
-        let prev = anchorBlock.prev;
-        while (prev) {
-            if (prev.blockName === 'order-list') {
-                orderState.meta.start = ((prev as any).meta?.start || 1) + (prev as any).children.length;
-                break;
-            }
-            prev = prev.prev;
-        }
+        orderState.meta.start = resolveAdjacentOrderListStart(anchorBlock);
     }
 
     const firstChild = orderState.children[0].children[0];

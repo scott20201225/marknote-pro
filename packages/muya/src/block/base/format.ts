@@ -27,6 +27,7 @@ import { generator, tokenizer } from '../../inlineRenderer/lexer';
 import Selection, { getCursorReference } from '../../selection';
 import { getTextContent } from '../../selection/dom';
 import { isListItemState } from '../../state/types';
+import { resolveAdjacentOrderListStart } from '../utils/orderListNumbering';
 import {
     conflict,
     escapeHTML,
@@ -536,36 +537,47 @@ class Format extends Content {
                 return;
             }
 
-            const currentCursor = this.getCursor();
+            this.syncSelectionAfterPointer(false);
+        });
+    }
 
-            if (!currentCursor)
-                return;
+    public syncSelectionAfterPointer(fromPointerSelection = false): void {
+        const currentCursor = this.getCursor();
 
-            const cursor = Object.assign({}, currentCursor, {
-                block: this,
-            });
+        if (!currentCursor)
+            return;
 
-            // TODO: The codes bellow maybe is wrong? and remove use this.selection directly
-            const needRender
-                = this.selection.anchorBlock === this
-                    ? this.checkNeedRender(cursor) || this.checkNeedRender()
-                    : this.checkNeedRender(cursor);
+        const cursor = Object.assign({}, currentCursor, {
+            block: this,
+        });
 
-            if (needRender)
-                this.update(cursor);
+        // TODO: The codes bellow maybe is wrong? and remove use this.selection directly
+        const needRender
+            = this.selection.anchorBlock === this
+                ? this.checkNeedRender(cursor) || this.checkNeedRender()
+                : this.checkNeedRender(cursor);
 
-            this.setCursor(currentCursor.anchor.offset, currentCursor.focus.offset);
+        if (needRender)
+            this.update(cursor);
 
-            // Check and show format picker
-            if (cursor.start.offset !== cursor.end.offset) {
-                const reference = getCursorReference();
+        this.setCursor(currentCursor.anchor.offset, currentCursor.focus.offset);
 
+        // Check and show format picker
+        if (cursor.start.offset !== cursor.end.offset) {
+            const reference = getCursorReference();
+            if (reference) {
                 this.muya.eventCenter.emit('muya-format-picker', {
                     reference,
                     block: this,
+                    fromPointerSelection,
                 });
             }
-        });
+        }
+        else if (fromPointerSelection) {
+            this.muya.eventCenter.emit('muya-format-picker', {
+                reference: null,
+            });
+        }
     }
 
     override keyupHandler(): void {
@@ -913,14 +925,7 @@ class Format extends Content {
 
         let start = Number(matches![2].slice(0, -1));
         if (isOrdered && start === 1 && parent) {
-            let prev = parent.prev;
-            while (prev) {
-                if (prev.blockName === 'order-list') {
-                    start = ((prev as any).meta?.start || 1) + (prev as any).children.length;
-                    break;
-                }
-                prev = prev.prev;
-            }
+            start = resolveAdjacentOrderListStart(parent);
         }
 
         const listState: IOrderListState | IBulletListState = isOrdered

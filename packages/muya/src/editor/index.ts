@@ -248,6 +248,7 @@ export class Editor {
 
     private _activeContentBlock: Nullable<Content> = null;
     private _contextMenuAnchor: Nullable<Parent> = null;
+    private _isPointerSelecting = false;
 
     constructor(private _muya: Muya) {
         const state = _muya.options.json || _muya.options.markdown || '';
@@ -287,6 +288,32 @@ export class Editor {
 
     clearContextMenuAnchor() {
         this._contextMenuAnchor = null;
+    }
+
+    get isPointerSelecting(): boolean {
+        return this._isPointerSelecting;
+    }
+
+    private _syncPointerSelectionFormatPicker(): void {
+        const selectionResult = this.selection.getSelection();
+        if (!selectionResult || !selectionResult.isSelectionInSameBlock) {
+            this._muya.eventCenter.emit('muya-format-picker', { reference: null });
+            return;
+        }
+
+        const anchorBlock = selectionResult.anchor.block as Content & {
+            syncSelectionAfterPointer?: (fromPointerSelection?: boolean) => void;
+        };
+        if (
+            selectionResult.anchor.offset !== selectionResult.focus.offset
+            && typeof anchorBlock.syncSelectionAfterPointer === 'function'
+        ) {
+            this.activeContentBlock = anchorBlock;
+            anchorBlock.syncSelectionAfterPointer(true);
+        }
+        else if (selectionResult.anchor.offset === selectionResult.focus.offset) {
+            this._muya.eventCenter.emit('muya-format-picker', { reference: null });
+        }
     }
 
     init() {
@@ -406,6 +433,39 @@ export class Editor {
         ).subscribe(eventHandler);
 
         fromEvent(domNode, 'contextmenu').subscribe(contextMenuHandler);
+
+        const POINTER_SELECT_IGNORE_SELECTOR = [
+            '.mu-float-wrapper',
+            '.mu-front-button-wrapper',
+            '.mu-insert-bar-wrapper',
+            '.mu-table-drag-bar',
+            '.mu-table-insert-bar',
+            '.mu-table-delete-button-container',
+            '.mu-transformer',
+        ].join(', ');
+
+        const { eventCenter } = this._muya;
+        eventCenter.attachDOMEvent(domNode, 'mousedown', (event) => {
+            if (!(event instanceof MouseEvent) || event.button !== 0)
+                return;
+            if (event.target instanceof Element && event.target.closest(POINTER_SELECT_IGNORE_SELECTOR))
+                return;
+
+            this._isPointerSelecting = true;
+            eventCenter.emit('muya-pointer-selecting', true);
+        });
+
+        eventCenter.attachDOMEvent(document, 'mouseup', () => {
+            if (!this._isPointerSelecting)
+                return;
+            this._isPointerSelecting = false;
+            eventCenter.emit('muya-pointer-selecting', false);
+            requestAnimationFrame(() => this._syncPointerSelectionFormatPicker());
+        });
+
+        eventCenter.attachDOMEvent(domNode, 'dblclick', () => {
+            requestAnimationFrame(() => this._syncPointerSelectionFormatPicker());
+        });
     }
 
     focus() {

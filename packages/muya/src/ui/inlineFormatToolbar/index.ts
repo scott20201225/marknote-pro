@@ -77,6 +77,7 @@ export class InlineFormatToolbar extends BaseFloat {
 
     /** Container element for the format toolbar */
     private _formatContainer: HTMLDivElement = document.createElement('div');
+    private _suppressNextClickHideUntil = 0;
 
     /**
      * Create inline format toolbar instance
@@ -100,16 +101,20 @@ export class InlineFormatToolbar extends BaseFloat {
         const { eventCenter, domNode, editor } = this.muya;
         super.listen();
 
-        eventCenter.subscribe('muya-format-picker', ({ reference, block }) => {
+        eventCenter.subscribe('muya-format-picker', ({ reference, block, fromPointerSelection }) => {
             if (reference) {
                 this._block = block;
                 this._formats = block.getFormatsInRange().formats;
+                if (fromPointerSelection) {
+                    this._suppressNextClickHideUntil = Date.now() + 250;
+                }
                 requestAnimationFrame(() => {
                     this.show(reference);
                     this._render();
                 });
             }
             else {
+                this._suppressNextClickHideUntil = 0;
                 this.hide();
             }
         });
@@ -129,6 +134,26 @@ export class InlineFormatToolbar extends BaseFloat {
         eventCenter.attachDOMEvent(domNode, 'keydown', (event) => {
             this._handleKeydown(event, editor);
         });
+    }
+
+    protected override shouldIgnoreDocumentClickHide(event: Event): boolean {
+        if (Date.now() < this._suppressNextClickHideUntil) {
+            this._suppressNextClickHideUntil = 0;
+            return true;
+        }
+        const sel = document.getSelection();
+        if (
+            sel
+            && !sel.isCollapsed
+            && sel.rangeCount > 0
+            && event.target instanceof Node
+            && this.muya.domNode.contains(event.target)
+            && sel.anchorNode
+            && this.muya.domNode.contains(sel.anchorNode)
+        ) {
+            return true;
+        }
+        return false;
     }
 
     /**

@@ -77,6 +77,8 @@ export class ParagraphFrontButton {
     private _ghost: HTMLDivElement | null = null;
     private _shadow: HTMLDivElement | null = null;
     private _disableListen: boolean = false;
+    private _isPointerSelecting: boolean = false;
+    private _isFormatPickerOpen: boolean = false;
     private _dragEvents: string[] = [];
     private _lastRenderKey: string | null = null;
 
@@ -134,8 +136,15 @@ export class ParagraphFrontButton {
         // guard — same pattern as `mouseMove` below — rather than casting
         // the wrapper to EventListener (which would hide a real mismatch).
         const mousemoveHandler = throttle((event: Event) => {
-            if (this._disableListen)
+            if (
+                this._disableListen
+                || this._isPointerSelecting
+                || this._isFormatPickerOpen
+                || (isMouseEvent(event) && event.buttons !== 0)
+            ) {
+                this.hide();
                 return;
+            }
             if (!isMouseEvent(event))
                 return;
             if (this._isInSourceMode()) {
@@ -194,6 +203,20 @@ export class ParagraphFrontButton {
         eventCenter.attachDOMEvent(container, 'mouseup', this._dragBarMouseUp);
         eventCenter.attachDOMEvent(document, 'mousemove', mousemoveHandler);
         eventCenter.attachDOMEvent(container, 'click', clickHandler);
+        eventCenter.subscribe('muya-pointer-selecting', (selecting: boolean) => {
+            this._isPointerSelecting = selecting;
+            if (selecting) {
+                this.hide();
+            }
+        });
+        eventCenter.subscribe('muya-float', (tool: unknown, status: boolean) => {
+            if ((tool as { name?: string } | null)?.name === 'mu-format-picker') {
+                this._isFormatPickerOpen = status;
+                if (status) {
+                    this.hide();
+                }
+            }
+        });
     }
 
     private _dragBarMouseDown = (event: Event) => {

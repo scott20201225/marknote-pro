@@ -16,6 +16,7 @@ import OrderList from '../../block/commonMark/orderList';
 import { replaceBlockByLabel } from '../../block/blockTransforms';
 import { ScrollPage } from '../../block/scrollPage';
 import { findEnclosingAdmonition } from '../../block/utils/anchor';
+import { resolveAdjacentOrderListStart } from '../../block/utils/orderListNumbering';
 import emptyStates from '../../config/emptyStates';
 
 import { isAnyListState, isAtxHeadingState } from '../../state/types';
@@ -626,7 +627,7 @@ export class ParagraphFrontMenu extends BaseFloat {
         else if (label === 'order-list') {
             state = {
                 name: 'order-list',
-                meta: { delimiter, loose: !!loose, start: 1 },
+                meta: { delimiter, loose: !!loose, start: resolveAdjacentOrderListStart(block) },
                 children: childContents.map(children => ({
                     name: 'list-item',
                     children,

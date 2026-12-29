@@ -151,6 +151,8 @@ export class ParagraphInsertBar {
     private _badge: HTMLDivElement = document.createElement('div');
     private _slot: IInsertSlot | null = null;
     private _status = false;
+    private _isPointerSelecting = false;
+    private _isFormatPickerOpen = false;
 
     constructor(public muya: Muya) {
         this.init();
@@ -499,6 +501,9 @@ export class ParagraphInsertBar {
                 !this.muya.domNode.isConnected
                 || this.muya.domNode.style.visibility === 'hidden'
                 || isSourceOrCodeMode()
+                || this._isPointerSelecting
+                || this._isFormatPickerOpen
+                || (isPointerMouseEvent(event) && event.buttons !== 0)
                 || document.body.style.cursor === GRABBING_CURSOR
                 || this._hasBlockingFloatOpen()
             ) {
@@ -582,10 +587,23 @@ export class ParagraphInsertBar {
                 return;
             hideOnActivity();
         });
+        eventCenter.subscribe('muya-pointer-selecting', (selecting: boolean) => {
+            this._isPointerSelecting = selecting;
+            if (selecting)
+                this.hide();
+        });
         eventCenter.subscribe('muya-float', (tool: unknown, status: boolean) => {
-            if (!status)
+            if (!status) {
+                if ((tool as { name?: string } | null)?.name === 'mu-format-picker')
+                    this._isFormatPickerOpen = false;
                 return;
+            }
             const floatName = (tool as { name?: string } | null)?.name;
+            if (floatName === 'mu-format-picker') {
+                this._isFormatPickerOpen = true;
+                this.hide();
+                return;
+            }
             if (this._hasBlockingFloatOpen() || (floatName && TABLE_PERIMETER_FLOAT_NAMES.has(floatName)))
                 this.hide();
         });
