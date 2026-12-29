@@ -257,6 +257,7 @@ import {
   Check,
   WarningFilled
 } from '@element-plus/icons-vue'
+import { ElMessage, ElMessageBox } from 'element-plus'
 import {
   confirmAndClearTransfers,
   confirmAndDismissTransfer,
