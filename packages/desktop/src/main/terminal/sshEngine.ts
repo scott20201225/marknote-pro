@@ -849,10 +849,21 @@ export class SshEngineSession {
     }
   }
 
-  private async runShellSftpCommand(command: string, timeoutMs = 15000): Promise<string> {
-    // Let a pending monitor probe take the shared shell channel first; the
-    // SFTP caller retries after the probe completes.
+  private async runShellSftpCommand(
+    command: string,
+    timeoutMs = 15000,
+    options?: { fast?: boolean }
+  ): Promise<string> {
+    // Let a pending monitor probe take the shared shell channel first; bound
+    // the wait so disconnects or stuck probes can never block SFTP forever.
+    const waitDeadline = Date.now() + 10000
     while (this.monitorProbePending) {
+      if (this.status !== 'connected') {
+        return Promise.reject(new Error(t('terminal.sftp.waitAuth')))
+      }
+      if (Date.now() >= waitDeadline) {
+        return Promise.reject(new Error('Timed out waiting for monitor probe'))
+      }
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
     if (this.status !== 'connected') {
@@ -873,7 +884,7 @@ export class SshEngineSession {
       err.code = 'BASTION'
       return Promise.reject(err)
     }
-    return this.probeChannel.runCommand(command, timeoutMs, { fast: true })
+    return this.probeChannel.runCommand(command, timeoutMs, options)
   }
 
   public async getSftpClient(): Promise<any> {
@@ -915,7 +926,7 @@ export class SshEngineSession {
     // operations are routed through the active shell so SFTP follows the target.
     if (this.config.isBastion && !(this.config.jumpHost || '').trim()) {
       this.sftpClient = new BastionSftpClient(
-        (command, timeoutMs) => this.runShellSftpCommand(command, timeoutMs),
+        (command, timeoutMs, options) => this.runShellSftpCommand(command, timeoutMs, options),
         () => this.getNativeSftpClient(),
         () => this.shouldUseNativeBastionSftp(),
         () => this.closeNativeSftpClient()
@@ -1005,6 +1016,7 @@ export class SshEngineSession {
     }
     this.bastionIdentity = null
     this.lastHardwareStats = null
+    this.monitorProbePending = false
     if (this.shellStream) {
       this.shellStream.removeAllListeners()
       try {

@@ -376,6 +376,9 @@ async function promptNewFolder(): Promise<void> {
           if (!val || !val.trim()) {
             return t('terminal.sftp.newFolderPrompt')
           }
+          if (/[\\/]|[\x00-\x1f\x7f]/.test(val) || val === '.' || val === '..') {
+            return t('terminal.sftp.invalidName')
+          }
           return true
         }
       }

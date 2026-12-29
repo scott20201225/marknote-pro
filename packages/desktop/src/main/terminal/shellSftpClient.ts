@@ -2,12 +2,12 @@ import { randomBytes } from 'crypto'
 import * as fs from 'fs'
 import { PassThrough } from 'stream'
 
-export type ShellFileCommandRunner = (command: string, timeoutMs: number) => Promise<string>
+export type ShellFileCommandRunner = (command: string, timeoutMs: number, options?: { fast?: boolean }) => Promise<string>
 
 const READ_CHUNK_SIZE = 128 * 1024
 // Interactive shells are usually in canonical mode with a line limit around 4096
 // bytes, so each base64 upload chunk must stay well below that.
-const WRITE_CHUNK_BYTES = 2200
+const WRITE_CHUNK_BYTES = 1800
 const SENTINEL_PREFIX = '__MTRC_'
 
 const isBusyError = (err: any): boolean => {
@@ -32,24 +32,29 @@ export class ShellSftpClient {
   }
 
   public realpath(rawPath: string, callback: (err: any, resolved?: string) => void): void {
-    const target = rawPath || '.'
-    // Run in a subshell so browsing SFTP never changes the interactive shell's cwd.
-    this.execOk(`( CDPATH='' cd -- ${this.quote(target)} 2>/dev/null && pwd -P )`, 15000).then(
-      (output) => callback(null, output.trim()),
-      (err) => callback(err)
-    )
+    try {
+      const target = rawPath || '.'
+      // Run in a subshell so browsing SFTP never changes the interactive shell's cwd.
+      this.execOk(`( CDPATH='' cd -- ${this.quote(target)} 2>/dev/null && pwd -P )`, 15000).then(
+        (output) => callback(null, output.trim()),
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public readdir(resolvedPath: string, callback: (err: any, list?: any[]) => void): void {
-    const dir = resolvedPath || '.'
-    const command =
-      `if [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
-      `printf '%s' 'Permission denied'; false; ` +
-      `elif ! find -- ${this.quote(dir)} -maxdepth 0 -printf '' >/dev/null 2>&1; then ` +
-      `printf '%s' 'Remote find does not support -printf'; false; ` +
-      `else LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
-      `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; fi`
-    this.execOk(command, 60000).then(
+    try {
+      const dir = resolvedPath || '.'
+      const command =
+        `if [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
+        `printf '%s' 'Permission denied'; false; ` +
+        `elif ! find -- ${this.quote(dir)} -maxdepth 0 -printf '' >/dev/null 2>&1; then ` +
+        `printf '%s' 'Remote find does not support -printf'; false; ` +
+        `else LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
+        `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; fi`
+      this.execOk(command, 60000).then(
       (output) => {
         const decoded = Buffer.from(output.replace(/\s+/g, ''), 'base64').toString('utf8')
         const list: any[] = []
@@ -74,8 +79,11 @@ export class ShellSftpClient {
         }
         callback(null, list)
       },
-      (err) => callback(err)
-    )
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public fastPut(
@@ -103,31 +111,47 @@ export class ShellSftpClient {
   }
 
   public mkdir(remotePath: string, callback: (err: any) => void): void {
-    this.execOk(`mkdir -- ${this.quote(remotePath)}`, 15000).then(
-      () => callback(null),
-      (err) => callback(err)
-    )
+    try {
+      this.execOk(`mkdir -- ${this.quote(remotePath)}`, 15000).then(
+        () => callback(null),
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public rmdir(remotePath: string, callback: (err: any) => void): void {
-    this.execOk(`rmdir -- ${this.quote(remotePath)}`, 15000).then(
-      () => callback(null),
-      (err) => callback(err)
-    )
+    try {
+      this.execOk(`rmdir -- ${this.quote(remotePath)}`, 15000).then(
+        () => callback(null),
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public unlink(remotePath: string, callback: (err: any) => void): void {
-    this.execOk(`rm -f -- ${this.quote(remotePath)}`, 15000).then(
-      () => callback(null),
-      (err) => callback(err)
-    )
+    try {
+      this.execOk(`rm -f -- ${this.quote(remotePath)}`, 15000).then(
+        () => callback(null),
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public rename(oldPath: string, newPath: string, callback: (err: any) => void): void {
-    this.execOk(`mv -f -- ${this.quote(oldPath)} ${this.quote(newPath)}`, 15000).then(
-      () => callback(null),
-      (err) => callback(err)
-    )
+    try {
+      this.execOk(`mv -f -- ${this.quote(oldPath)} ${this.quote(newPath)}`, 15000).then(
+        () => callback(null),
+        (err) => callback(err)
+      )
+    } catch (err) {
+      callback(err)
+    }
   }
 
   public writeFile(
@@ -150,7 +174,7 @@ export class ShellSftpClient {
         let offset = 0
         let chunkIndex = 0
         while (offset < total) {
-          if (stream.destroyed) return
+          if (stream.destroyed || this.aborted) return
           const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
           const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
           if (stream.destroyed) return
@@ -167,7 +191,7 @@ export class ShellSftpClient {
   }
 
   private quote(value: string): string {
-    if (/[\r\n\0\x03\x04]/.test(value)) {
+    if (/[\x00-\x1f\x7f]/.test(value)) {
       throw new Error('Invalid remote path: control characters are not allowed')
     }
     return `'${value.replace(/'/g, `'\\''`)}'`
@@ -182,15 +206,17 @@ export class ShellSftpClient {
     return run
   }
 
-  private execOk(command: string, timeoutMs = 30000, idleWaitMs = 20000): Promise<string> {
+  private execOk(command: string, timeoutMs = 30000, idleWaitMs = 20000, fast = false): Promise<string> {
     return this.enqueue(async () => {
+      if (this.aborted) throw new Error('SFTP session ended')
       const token = randomBytes(6).toString('hex')
       const wrapped = `{ ${command}; }; printf '\\n${SENTINEL_PREFIX}${token}:%s\\n' "$?"`
       const deadline = Date.now() + idleWaitMs
       let raw = ''
       for (;;) {
+        if (this.aborted) throw new Error('SFTP session ended')
         try {
-          raw = await this.runner(wrapped, timeoutMs)
+          raw = await this.runner(wrapped, timeoutMs, fast ? { fast: true } : undefined)
           break
         } catch (err) {
           if (isBusyError(err) && Date.now() < deadline) {
@@ -236,7 +262,9 @@ export class ShellSftpClient {
   private async readChunk(remotePath: string, chunkIndex: number, expectedSize?: number): Promise<Buffer> {
     const output = await this.execOk(
       `dd if=${this.quote(remotePath)} bs=${READ_CHUNK_SIZE} skip=${chunkIndex} count=1 2>/dev/null | base64 | tr -d '\\r\\n'`,
-      60000
+      60000,
+      20000,
+      chunkIndex > 0
     )
     const chunk = Buffer.from(output.replace(/\s+/g, ''), 'base64')
     if (expectedSize !== undefined && chunk.length !== expectedSize) {
@@ -251,28 +279,28 @@ export class ShellSftpClient {
     step?: (transferred: number, chunk: number, total: number) => void
   ): Promise<void> {
     const stats = await fs.promises.stat(localPath)
+    if (!stats.isFile()) throw new Error('Only regular files can be uploaded')
     const total = stats.size
     const tempPath = `${remotePath}.mt-upload-${randomBytes(4).toString('hex')}.tmp`
     const fd = await fs.promises.open(localPath, 'r')
     try {
+      await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
       if (total === 0) {
-        await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
         step?.(0, 0, 0)
       } else {
         const buffer = Buffer.allocUnsafe(WRITE_CHUNK_BYTES)
         let offset = 0
-        let first = true
         while (offset < total) {
           if (this.aborted) throw new Error('SFTP session ended')
           const { bytesRead } = await fd.read(buffer, 0, WRITE_CHUNK_BYTES, offset)
-          if (bytesRead <= 0) throw new Error('本地文件读取不完整')
+          if (bytesRead <= 0) throw new Error('Local file read was incomplete')
           const encoded = buffer.subarray(0, bytesRead).toString('base64')
-          const prefix = first ? `: > ${this.quote(tempPath)}; ` : ''
           await this.execOk(
-            `${prefix}printf '%s' ${this.quote(encoded)} | base64 -d >> ${this.quote(tempPath)} 2>/dev/null`,
-            20000
+            `printf '%s' ${this.quote(encoded)} | base64 -d >> ${this.quote(tempPath)} 2>/dev/null`,
+            20000,
+            20000,
+            offset > 0
           )
-          first = false
           offset += bytesRead
           step?.(offset, bytesRead, total)
         }
@@ -280,10 +308,12 @@ export class ShellSftpClient {
       if (this.aborted) throw new Error('SFTP session ended')
       await this.execOk(`mv -f -- ${this.quote(tempPath)} ${this.quote(remotePath)}`, 15000)
     } catch (err) {
-      try {
-        await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 2000)
-      } catch {
-        // ignore cleanup failure
+      if (!this.aborted) {
+        try {
+          await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 2000)
+        } catch {
+          // ignore cleanup failure
+        }
       }
       throw err
     } finally {
@@ -298,29 +328,35 @@ export class ShellSftpClient {
   ): Promise<void> {
     const tempPath = `${remotePath}.mt-upload-${randomBytes(4).toString('hex')}.tmp`
     try {
+      await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
       if (data.length === 0) {
-        await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
         step?.(0, 0, 0)
       } else {
         let offset = 0
-        let first = true
         while (offset < data.length) {
+          if (this.aborted) throw new Error('SFTP session ended')
           const end = Math.min(offset + WRITE_CHUNK_BYTES, data.length)
           const chunk = data.subarray(offset, end)
           const encoded = chunk.toString('base64')
-          const prefix = first ? `: > ${this.quote(tempPath)}; ` : ''
-          await this.execOk(`${prefix}printf '%s' ${this.quote(encoded)} | base64 -d >> ${this.quote(tempPath)} 2>/dev/null`, 20000)
-          first = false
+          await this.execOk(
+            `printf '%s' ${this.quote(encoded)} | base64 -d >> ${this.quote(tempPath)} 2>/dev/null`,
+            20000,
+            20000,
+            offset > 0
+          )
           offset = end
           step?.(offset, chunk.length, data.length)
         }
       }
+      if (this.aborted) throw new Error('SFTP session ended')
       await this.execOk(`mv -f -- ${this.quote(tempPath)} ${this.quote(remotePath)}`, 15000)
     } catch (err) {
-      try {
-        await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 2000)
-      } catch {
-        // ignore cleanup failure
+      if (!this.aborted) {
+        try {
+          await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 2000)
+        } catch {
+          // ignore cleanup failure
+        }
       }
       throw err
     }
@@ -355,6 +391,7 @@ export class ShellSftpClient {
       let offset = 0
       let chunkIndex = 0
       while (offset < total) {
+        if (this.aborted) throw new Error('SFTP session ended')
         if (streamError) throw streamError
         const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
         const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
@@ -402,11 +439,12 @@ export class BastionSftpClient {
   private dispatch(method: string, args: any[], callback: SftpCallback, forceNative = false): void {
     const useNative = forceNative || this.shouldUseNative()
     const clientPromise: Promise<any> = useNative ? this.getNativeSftp() : Promise.resolve(this.shell)
+    const readOnlyFallback = method === 'realpath' || method === 'readdir'
     clientPromise.then(
       (client) => {
         try {
           client[method](...args, (err: any, ...results: any[]) => {
-            if (!useNative && err?.code === 'BASTION' && !forceNative) {
+            if (!useNative && err?.code === 'BASTION' && !forceNative && readOnlyFallback) {
               this.dispatch(method, args, callback, true)
               return
             }
@@ -479,10 +517,6 @@ export class BastionSftpClient {
             if (!stream.destroyed) stream.end()
           })
           inner.on('error', (err: any) => {
-            if (!useNative && !forceNative && err?.code === 'BASTION') {
-              start(true)
-              return
-            }
             if (!stream.destroyed) stream.destroy(err)
           })
           stream.once('close', () => {
