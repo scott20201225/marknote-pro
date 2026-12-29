@@ -199,7 +199,11 @@ export class TerminalManager {
       const s = this.sessions.get(sessionId) as SshEngineSession | undefined
       if (!s) throw new Error(t('terminal.sessionNotFound'))
       const sftp = await s.getSftpClient()
-      return SftpManager.listDir(sftp, dirPath)
+      const items = await SftpManager.listDir(sftp, dirPath)
+      return {
+        items,
+        currentPath: (items as any).currentPath || dirPath || '/'
+      }
     })
 
     ipcMain.handle('mt::terminal:sftp-upload', async (_event, sessionId: string, localPath: string, remotePath: string) => {

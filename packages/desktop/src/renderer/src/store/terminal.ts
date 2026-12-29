@@ -117,6 +117,9 @@ export const useTerminalStore = defineStore('terminal', () => {
       'mt::terminal:stats-status',
       (_event, { sessionId, status }: { sessionId: string; status: HardwareStatsStatus }) => {
         sessionStatsStatus.value[sessionId] = status
+        if (status === 'bastion' || status === 'collecting' || status === 'error' || status === 'unsupported' || status === 'waiting') {
+          delete sessionStats.value[sessionId]
+        }
       }
     )
 

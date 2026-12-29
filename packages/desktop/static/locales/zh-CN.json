@@ -2321,7 +2321,8 @@
       "confirmDelete": "确定删除",
       "deleteSuccess": "已删除: {name}",
       "deleteFailed": "删除失败: {error}",
-      "bastionMenuHint": "请先在终端中进入目标主机后再刷新 SFTP"
+      "bastionMenuHint": "请先在终端中进入目标主机后再刷新 SFTP",
+      "permissionDenied": "当前账号没有权限访问该目录"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM 下载文件: {name}",

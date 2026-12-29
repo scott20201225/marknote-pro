@@ -1957,7 +1957,8 @@
     "status": {},
     "twoFactor": {},
     "sftp": {
-      "bastionMenuHint": "先にターミナルで対象ホストへ移動してから SFTP を更新してください"
+      "bastionMenuHint": "先にターミナルで対象ホストへ移動してから SFTP を更新してください",
+      "permissionDenied": "現在のアカウントにはこのディレクトリへのアクセス権限がありません"
     },
     "zmodem": {},
     "stats": {

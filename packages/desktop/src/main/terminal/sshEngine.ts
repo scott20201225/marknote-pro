@@ -15,7 +15,7 @@ import type {
 } from '../../shared/types/terminal'
 import { LinuxHardwareProbe } from './probeEngine'
 import { TerminalProbeChannel } from './terminalProbeChannel'
-import { ShellSftpClient } from './shellSftpClient'
+import { BastionSftpClient } from './shellSftpClient'
 import { ZModemSessionHandler } from './zmodemEngine'
 
 /**
@@ -138,7 +138,9 @@ export class SshEngineSession {
   private jumpClient: Client | null = null
   public shellStream: ClientChannel | null = null
   public sftpClient: any = null
+  private nativeSftpClient: any = null
   private sftpPromise: Promise<any> | null = null
+  private lastHardwareStats: IHardwareStats | null = null
   public probe: LinuxHardwareProbe | null = null
   private probeChannel: TerminalProbeChannel | null = null
   private probeMode: HardwareProbeMode = 'default'
@@ -199,6 +201,7 @@ export class SshEngineSession {
     this.probeChannel?.dispose()
     this.probeChannel = null
     this.bastionIdentity = null
+    this.lastHardwareStats = null
     triggerLocalNetworkPrompt()
     this.client = new Client()
     this.status = 'connecting'
@@ -610,6 +613,9 @@ export class SshEngineSession {
     if (this.status !== 'connected' || !this.client) return
     if (mode) this.probeMode = mode
     this.probe?.stop()
+    // A new probe run starts without a verified host verdict; SFTP falls back
+    // to prompt/menu detection until fresh stats identify the current host.
+    this.lastHardwareStats = null
     const runner =
       this.probeMode === 'bastion'
         ? (command: string, options?: { timeoutMs?: number }) => {
@@ -635,9 +641,14 @@ export class SshEngineSession {
     this.probe = new LinuxHardwareProbe(
       runner,
       (stats) => {
-        this.onStatsCallback(this.annotateBastionStats(stats))
+        const annotated = this.annotateBastionStats(stats)
+        this.lastHardwareStats = annotated
+        this.onStatsCallback(annotated)
       },
       (status) => {
+        if (status === 'bastion' || status === 'error' || status === 'unsupported') {
+          this.lastHardwareStats = null
+        }
         this.onStatsStatusCallback(status)
       }
     )
@@ -751,6 +762,7 @@ export class SshEngineSession {
     if (!active) {
       this.probe?.stop()
       this.probe = null
+      this.lastHardwareStats = null
       return
     }
     if (this.status === 'connected') {
@@ -862,18 +874,43 @@ export class SshEngineSession {
       throw new Error('SSH 连接未就绪或已断开')
     }
 
-    // Direct bastion entries execute in the interactive shell on the current
-    // target (after menu selection / nested ssh). Their SSH transport still
-    // terminates on the bastion, so a native SFTP channel would read the
-    // bastion filesystem. Use the active shell channel instead so SFTP follows
-    // whichever host the terminal is currently logged into.
+    // Direct bastion entries terminate the SSH transport on the bastion.
+    // While the terminal is still on the bastion menu / shell, use the native
+    // SFTP subsystem so the bastion host itself remains browsable (with its
+    // normal account permissions). Once the user enters a nested target shell,
+    // operations are routed through the active shell so SFTP follows the target.
     if (this.config.isBastion && !(this.config.jumpHost || '').trim()) {
-      this.sftpClient = new ShellSftpClient((command, timeoutMs) =>
-        this.runShellSftpCommand(command, timeoutMs)
+      this.sftpClient = new BastionSftpClient(
+        (command, timeoutMs) => this.runShellSftpCommand(command, timeoutMs),
+        () => this.getNativeSftpClient(),
+        () => this.shouldUseNativeBastionSftp(),
+        () => this.closeNativeSftpClient()
       )
       return this.sftpClient
     }
 
+    return this.getNativeSftpClient()
+  }
+
+  private shouldUseNativeBastionSftp(): boolean {
+    // A visible bastion menu is always served by the host's native SFTP.
+    if (this.probeChannel?.isAtBastionMenu()) return true
+    // Monitor's shell probe already knows whether the current foreground shell
+    // is the bastion host or a nested target. Prefer that verdict over prompt
+    // text so SFTP switches together with monitoring after entering a target.
+    if (this.probeMode === 'bastion' && this.lastHardwareStats) {
+      if (this.lastHardwareStats.onBastionHost === false) return false
+      if (this.lastHardwareStats.onBastionHost === true) return true
+    }
+    return false
+  }
+
+  private getNativeSftpClient(): Promise<any> {
+    if (this.nativeSftpClient) return Promise.resolve(this.nativeSftpClient)
+    if (this.sftpPromise) return this.sftpPromise
+    if (!this.client || this.status !== 'connected') {
+      return Promise.reject(new Error('SSH 连接未就绪或已断开'))
+    }
     this.sftpPromise = new Promise((resolve, reject) => {
       this.client.sftp((err: any, sftp: any) => {
         if (err) {
@@ -881,22 +918,33 @@ export class SshEngineSession {
           this.sftpPromise = null
           return reject(err)
         }
-        this.sftpClient = sftp
+        this.nativeSftpClient = sftp
         sftp.on('close', () => {
           console.log('[Terminal/SSH] SFTP channel closed')
-          this.sftpClient = null
+          if (this.nativeSftpClient === sftp) this.nativeSftpClient = null
           this.sftpPromise = null
         })
         sftp.on('error', (sftpErr: any) => {
           console.error('[Terminal/SSH] SFTP channel error:', sftpErr)
-          this.sftpClient = null
+          if (this.nativeSftpClient === sftp) this.nativeSftpClient = null
           this.sftpPromise = null
         })
         resolve(sftp)
       })
     })
-
     return this.sftpPromise
+  }
+
+  private closeNativeSftpClient(): void {
+    if (this.nativeSftpClient) {
+      try {
+        this.nativeSftpClient.end()
+      } catch {
+        // ignore
+      }
+      this.nativeSftpClient = null
+    }
+    this.sftpPromise = null
   }
 
   public cleanup(): void {
@@ -916,12 +964,13 @@ export class SshEngineSession {
       }
       this.sftpClient = null
     }
-    this.sftpPromise = null
+    this.closeNativeSftpClient()
     if (this.probeChannel) {
       this.probeChannel.dispose()
       this.probeChannel = null
     }
     this.bastionIdentity = null
+    this.lastHardwareStats = null
     if (this.shellStream) {
       this.shellStream.removeAllListeners()
       try {

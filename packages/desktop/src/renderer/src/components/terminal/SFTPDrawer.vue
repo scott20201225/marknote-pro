@@ -64,6 +64,11 @@
       </el-input>
     </div>
 
+    <div v-if="currentHostBadge" class="sftp-host-state">
+      <span class="sftp-host-dot" :class="{ target: currentStatsStatus !== 'bastion' && currentHostStats?.onBastionHost === false, bastion: currentStatsStatus === 'bastion' || currentHostStats?.onBastionHost === true }"></span>
+      <span class="sftp-host-name" :title="currentHostBadge">{{ currentHostBadge }}</span>
+    </div>
+
     <!-- File List -->
     <div v-loading="loading" class="sftp-file-list" @contextmenu.prevent="handleListContextMenu($event)">
       <div
@@ -93,7 +98,12 @@
         <span class="file-time">{{ formatDate(item.modifyTime) }}</span>
       </div>
 
-      <div v-if="sessionStatus === 'connecting'" class="sftp-empty">
+      <div v-if="directoryError && !loading" class="sftp-empty sftp-error-state">
+        <el-icon :size="24" style="margin-bottom: 8px"><WarningFilled /></el-icon>
+        <div>{{ t('terminal.sftp.loadFailed', { error: directoryError }) }}</div>
+        <el-button size="small" style="margin-top: 10px" @click="refreshDir">{{ t('terminal.sftp.refresh') }}</el-button>
+      </div>
+      <div v-else-if="sessionStatus === 'connecting'" class="sftp-empty">
         <el-icon class="is-loading" :size="24" style="margin-bottom: 8px"><Loading /></el-icon>
         <div>{{ t('terminal.sftp.connecting') }}</div>
         <div style="font-size: 11px; opacity: 0.7; margin-top: 4px">{{ t('terminal.sftp.waitAuth') }}</div>
@@ -184,7 +194,8 @@ import {
   ArrowLeft,
   Location,
   Loading,
-  Check
+  Check,
+  WarningFilled
 } from '@element-plus/icons-vue'
 import { ElMessage, ElMessageBox } from 'element-plus'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
@@ -205,11 +216,26 @@ defineEmits<{
 
 const terminalStore = useTerminalStore()
 
-const currentPath = ref<string>('/root')
-const pathHistory = ref<string[]>(['/root'])
+const currentPath = ref<string>('')
+const pathHistory = ref<string[]>([''])
 const fileList = ref<ISftpFileItem[]>([])
 const loading = ref(false)
+const directoryError = ref('')
 const selectedItem = ref<ISftpFileItem | null>(null)
+
+function getSftpErrorMessage(input: unknown): string {
+  let message = input instanceof Error ? input.message : typeof input === 'string' ? input : String((input as any)?.message ?? input ?? '')
+  for (let i = 0; i < 3; i++) {
+    message = message
+      .replace(/^Error invoking remote method '[^']+':\s*/, '')
+      .replace(/^Error:\s*/, '')
+      .trim()
+  }
+  if (/permission denied|access denied|not allowed|operation not permitted/i.test(message)) {
+    return t('terminal.sftp.permissionDenied')
+  }
+  return message
+}
 
 const commonFileTemplates = [
   { label: 'Text', ext: 'txt', defaultName: 'new_file.txt' },
@@ -268,19 +294,29 @@ async function loadDir(path: string, silentError = false): Promise<void> {
   if (!props.sessionId) return
   if (props.sessionStatus && props.sessionStatus !== 'connected') return
   loading.value = true
+  if (!silentError) directoryError.value = ''
   try {
-    const list: any = await window.electron.ipcRenderer.invoke(
+    const result: any = await window.electron.ipcRenderer.invoke(
       'mt::terminal:sftp-list',
       props.sessionId,
       path
     )
+    const list = Array.isArray(result) ? result : result?.items
+    const resolvedPath = Array.isArray(result)
+      ? (result as any).currentPath
+      : result?.currentPath
     if (Array.isArray(list)) {
       fileList.value = list
-      currentPath.value = list.currentPath || path
+      const nextPath = resolvedPath || path || '/'
+      currentPath.value = nextPath
+      if (pathHistory.value.length === 1 && !pathHistory.value[0]) {
+        pathHistory.value = [nextPath]
+      }
     }
+    directoryError.value = ''
   } catch (err: any) {
     if (!silentError) {
-      ElMessage.error(t('terminal.sftp.loadFailed', { error: err.message || err }))
+      directoryError.value = getSftpErrorMessage(err)
     }
     throw err
   } finally {
@@ -289,7 +325,11 @@ async function loadDir(path: string, silentError = false): Promise<void> {
 }
 
 async function refreshDir(): Promise<void> {
-  await loadDir(currentPath.value)
+  try {
+    await loadDir(currentPath.value)
+  } catch {
+    // Error is rendered inside the SFTP drawer.
+  }
 }
 
 function navigateParent(): void {
@@ -304,14 +344,14 @@ function navigateBack(): void {
     pathHistory.value.pop()
     const prev = pathHistory.value[pathHistory.value.length - 1]
     currentPath.value = prev
-    loadDir(prev)
+    void loadDir(prev).catch(() => {})
   }
 }
 
 function goToPath(path: string): void {
   currentPath.value = path
   pathHistory.value.push(path)
-  loadDir(path)
+  void loadDir(path).catch(() => {})
 }
 
 function handleItemDblClick(item: ISftpFileItem): void {
@@ -348,7 +388,7 @@ async function promptNewFolder(): Promise<void> {
     }
   } catch (err: any) {
     if (err && err !== 'cancel' && err !== 'close') {
-      ElMessage.error(t('terminal.sftp.createFailed', { error: err?.message || err }))
+      ElMessage.error(t('terminal.sftp.createFailed', { error: getSftpErrorMessage(err) }))
     }
   }
 }
@@ -388,7 +428,7 @@ async function onFilesSelected(event: Event): Promise<void> {
       )
       ElMessage.success(t('terminal.sftp.uploadSuccess', { name: file.name }))
     } catch (e: any) {
-      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: e.message || e }))
+      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: getSftpErrorMessage(e) }))
     }
   }
   target.value = ''
@@ -412,7 +452,7 @@ async function handleDrop(e: DragEvent): Promise<void> {
       )
       ElMessage.success(t('terminal.sftp.uploadSuccess', { name: file.name }))
     } catch (err: any) {
-      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: err.message || err }))
+      ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: getSftpErrorMessage(err) }))
     }
   }
   refreshDir()
@@ -433,7 +473,7 @@ async function downloadFile(item: ISftpFileItem): Promise<void> {
     }
     ElMessage.success(t('terminal.sftp.downloadComplete', { name: item.name }))
   } catch (err: any) {
-    ElMessage.error(t('terminal.sftp.downloadFailed', { error: err.message || err }))
+    ElMessage.error(t('terminal.sftp.downloadFailed', { error: getSftpErrorMessage(err) }))
   }
 }
 
@@ -529,7 +569,7 @@ async function createFile(dirPath: string, fileName: string): Promise<void> {
       selectedItem.value = found
     }
   } catch (err: any) {
-    ElMessage.error(t('terminal.sftp.createFileFailed', { error: err?.message || err }))
+    ElMessage.error(t('terminal.sftp.createFileFailed', { error: getSftpErrorMessage(err) }))
   }
 }
 
@@ -639,7 +679,7 @@ async function handleContextRename(item: ISftpFileItem): Promise<void> {
     }
   } catch (err: any) {
     if (err && err !== 'cancel' && err !== 'close') {
-      ElMessage.error(t('terminal.sftp.renameFailed', { error: err?.message || err }))
+      ElMessage.error(t('terminal.sftp.renameFailed', { error: getSftpErrorMessage(err) }))
     }
   }
 }
@@ -667,7 +707,7 @@ async function handleContextEdit(item: ISftpFileItem): Promise<void> {
     editorDialog.value.content = normalized
     editorDialog.value.originalContent = normalized
   } catch (err: any) {
-    ElMessage.error(t('terminal.sftp.loadFailed', { error: err?.message || err }))
+    ElMessage.error(t('terminal.sftp.loadFailed', { error: getSftpErrorMessage(err) }))
     editorDialog.value.visible = false
   } finally {
     editorDialog.value.loading = false
@@ -700,7 +740,7 @@ async function handleSaveEditor(closeAfterSave = true): Promise<void> {
       editorDialog.value.visible = false
     }
   } catch (err: any) {
-    ElMessage.error(t('terminal.sftp.saveFailed', { error: err?.message || err }))
+    ElMessage.error(t('terminal.sftp.saveFailed', { error: getSftpErrorMessage(err) }))
   } finally {
     editorDialog.value.saving = false
   }
@@ -771,13 +811,73 @@ function formatDate(timestamp: number): string {
   return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 
+const currentHostStats = computed(() => {
+  const sid = props.sessionId
+  return sid ? terminalStore.sessionStats[sid] || null : null
+})
+
+const currentHostBadge = computed(() => {
+  if (currentStatsStatus.value === 'bastion') return t('terminal.stats.onJumpHost')
+  const stats = currentHostStats.value
+  if (!stats) return ''
+  const host = stats.hostname || ''
+  if (stats.onBastionHost === true) {
+    return host ? `${host} · ${t('terminal.stats.onJumpHost')}` : t('terminal.stats.onJumpHost')
+  }
+  if (stats.onBastionHost === false) {
+    return host ? `${host} · ${t('terminal.stats.onTargetHost')}` : t('terminal.stats.onTargetHost')
+  }
+  return host
+})
+
+const currentStatsHostKey = computed(() => {
+  const sid = props.sessionId
+  const stats = sid ? terminalStore.sessionStats[sid] : undefined
+  if (!stats) return ''
+  return `${stats.hostname || ''}|${(stats.ipAddresses || []).join(',')}|${stats.onBastionHost === true ? 'bastion' : stats.onBastionHost === false ? 'target' : ''}`
+})
+
+let lastStatsHostKey = ''
+
+watch(currentStatsHostKey, (hostKey) => {
+  if (!hostKey || hostKey === lastStatsHostKey) return
+  const hadPrevious = Boolean(lastStatsHostKey)
+  lastStatsHostKey = hostKey
+  if (!props.visible || !props.sessionId) return
+  if (props.sessionStatus && props.sessionStatus !== 'connected') return
+  // On the first stats arrival, only reload if a host listing was already
+  // loaded (e.g. bastion-menu native listing before entering the target).
+  if (!hadPrevious && fileList.value.length === 0 && !directoryError.value) return
+  resetAndReloadSftp()
+})
+
+const currentStatsStatus = computed(() => {
+  const sid = props.sessionId
+  return sid ? terminalStore.sessionStatsStatus[sid] || '' : ''
+})
+
+function resetAndReloadSftp(): void {
+  fileList.value = []
+  directoryError.value = ''
+  selectedItem.value = null
+  currentPath.value = ''
+  pathHistory.value = ['']
+  tryLoadInitialDir()
+}
+
+watch(currentStatsStatus, (status, previousStatus) => {
+  if (status !== 'bastion' || previousStatus === 'bastion') return
+  lastStatsHostKey = ''
+  if (!props.visible || !props.sessionId) return
+  if (props.sessionStatus && props.sessionStatus !== 'connected') return
+  resetAndReloadSftp()
+})
+
 function tryLoadInitialDir(): void {
   if (props.sessionStatus && props.sessionStatus !== 'connected') return
   loadDir('.', true).catch(() => {
-    loadDir('/root', true).catch(() => {
-      loadDir('/home', true).catch(() => {
-        loadDir('/', false).catch(() => {})
-      })
+    loadDir('/', true).catch(() => {
+      loadDir('/home', false).catch(() => {})
     })
   })
 }
@@ -897,6 +997,33 @@ watch(
   border-bottom: 1px solid var(--itemBgColor, #2a2a2a);
 }
 
+.sftp-host-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 12px 6px;
+  font-size: 11px;
+  color: var(--textColorSecondary, #8a8f98);
+  min-width: 0;
+}
+.sftp-host-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #8a8f98;
+  flex-shrink: 0;
+}
+.sftp-host-dot.target {
+  background: #3fb950;
+}
+.sftp-host-dot.bastion {
+  background: #d29922;
+}
+.sftp-host-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .sftp-path-bar :deep(.el-input) {
   flex: 1;
 }
@@ -1063,6 +1190,14 @@ watch(
   justify-content: space-between;
   width: 140px;
   font-size: 12px;
+}
+</style>
+
+<style>
+body.frosted-opaque .sftp-drawer-container {
+  background: var(--sideBarBgColor, #1e1e1e);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 </style>
 

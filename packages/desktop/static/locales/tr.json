@@ -1957,7 +1957,8 @@
     "status": {},
     "twoFactor": {},
     "sftp": {
-      "bastionMenuHint": "Lütfen önce terminalde hedef ana bilgisayara girin, ardından SFTP'yi yenileyin"
+      "bastionMenuHint": "Lütfen önce terminalde hedef ana bilgisayara girin, ardından SFTP'yi yenileyin",
+      "permissionDenied": "Mevcut hesabın bu dizine erişim izni yok"
     },
     "zmodem": {},
     "stats": {

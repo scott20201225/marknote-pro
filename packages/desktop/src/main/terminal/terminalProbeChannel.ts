@@ -395,14 +395,19 @@ export class TerminalProbeChannel {
   }
 
   private trackPendingInput(data: string): void {
-    for (const ch of data) {
+    // xterm.js replies to terminal queries (DA / CPR / OSC responses) through
+    // the input channel. Those escape-only payloads must not be mistaken for
+    // a half-typed user command, otherwise probes stay BUSY forever.
+    const cleaned = data
+      .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
+      .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, '')
+      .replace(/\x1b[()][A-Za-z0-9]/g, '')
+      .replace(/\x1b[=>]/g, '')
+    for (const ch of cleaned) {
       if (ch === '\r' || ch === '\n' || ch === '\x03' || ch === '\x15' || ch === '\x04') {
         this.pendingInputLine = ''
       } else if (ch === '\x7f' || ch === '\b') {
         this.pendingInputLine = this.pendingInputLine.slice(0, -1)
-      } else if (ch === '\x1b') {
-        // Arrow keys/history editing: conservatively treat as pending input.
-        this.pendingInputLine += 'x'
       } else if (ch >= ' ') {
         this.pendingInputLine += ch
       }

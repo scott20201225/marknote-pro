@@ -31,7 +31,8 @@ export class ShellSftpClient {
 
   public realpath(rawPath: string, callback: (err: any, resolved?: string) => void): void {
     const target = rawPath || '.'
-    this.execOk(`cd -- ${this.quote(target)} 2>/dev/null && pwd -P`, 15000).then(
+    // Run in a subshell so browsing SFTP never changes the interactive shell's cwd.
+    this.execOk(`( CDPATH='' cd -- ${this.quote(target)} 2>/dev/null && pwd -P )`, 15000).then(
       (output) => callback(null, output.trim()),
       (err) => callback(err)
     )
@@ -40,8 +41,10 @@ export class ShellSftpClient {
   public readdir(resolvedPath: string, callback: (err: any, list?: any[]) => void): void {
     const dir = resolvedPath || '.'
     const command =
+      `if [ -r ${this.quote(dir)} ] && [ -x ${this.quote(dir)} ]; then ` +
       `LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
-      `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'`
+      `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; ` +
+      `else printf '%s' 'Permission denied'; false; fi`
     this.execOk(command, 60000).then(
       (output) => {
         const decoded = Buffer.from(output.replace(/\s+/g, ''), 'base64').toString('utf8')
@@ -307,5 +310,136 @@ export class ShellSftpClient {
       stream.destroy()
       throw err
     }
+  }
+}
+
+type SftpCallback = (err: any, ...results: any[]) => void
+
+/**
+ * SFTP facade for direct bastion entries.
+ *
+ * - While the terminal is still on the bastion menu, use the native SFTP
+ *   subsystem on the SSH transport (the bastion host itself may allow SFTP
+ *   with limited permissions).
+ * - Once the user has entered a target shell, route operations through the
+ *   interactive shell so SFTP follows the active target host.
+ */
+export class BastionSftpClient {
+  private readonly shell: ShellSftpClient
+
+  constructor(
+    runner: ShellFileCommandRunner,
+    private readonly getNativeSftp: () => Promise<any>,
+    private readonly shouldUseNative: () => boolean,
+    private readonly closeNativeSftp: () => void
+  ) {
+    this.shell = new ShellSftpClient(runner)
+  }
+
+  public end(): void {
+    this.closeNativeSftp()
+  }
+
+  private dispatch(method: string, args: any[], callback: SftpCallback, forceNative = false): void {
+    const useNative = forceNative || this.shouldUseNative()
+    const clientPromise: Promise<any> = useNative ? this.getNativeSftp() : Promise.resolve(this.shell)
+    clientPromise.then(
+      (client) => {
+        try {
+          client[method](...args, (err: any, ...results: any[]) => {
+            if (!useNative && err?.code === 'BASTION' && !forceNative) {
+              this.dispatch(method, args, callback, true)
+              return
+            }
+            callback(err, ...results)
+          })
+        } catch (err) {
+          callback(err)
+        }
+      },
+      (err) => callback(err)
+    )
+  }
+
+  public realpath(rawPath: string, callback: SftpCallback): void {
+    this.dispatch('realpath', [rawPath], callback)
+  }
+
+  public readdir(resolvedPath: string, callback: SftpCallback): void {
+    this.dispatch('readdir', [resolvedPath], callback)
+  }
+
+  public fastPut(localPath: string, remotePath: string, options: any, callback: SftpCallback): void {
+    this.dispatch('fastPut', [localPath, remotePath, options], callback)
+  }
+
+  public fastGet(remotePath: string, localPath: string, options: any, callback: SftpCallback): void {
+    this.dispatch('fastGet', [remotePath, localPath, options], callback)
+  }
+
+  public mkdir(remotePath: string, callback: SftpCallback): void {
+    this.dispatch('mkdir', [remotePath], callback)
+  }
+
+  public rmdir(remotePath: string, callback: SftpCallback): void {
+    this.dispatch('rmdir', [remotePath], callback)
+  }
+
+  public unlink(remotePath: string, callback: SftpCallback): void {
+    this.dispatch('unlink', [remotePath], callback)
+  }
+
+  public rename(oldPath: string, newPath: string, callback: SftpCallback): void {
+    this.dispatch('rename', [oldPath, newPath], callback)
+  }
+
+  public writeFile(remotePath: string, content: string, encoding: string, callback: SftpCallback): void {
+    this.dispatch('writeFile', [remotePath, content, encoding], callback)
+  }
+
+  public createReadStream(remotePath: string): PassThrough {
+    const stream = new PassThrough()
+    const start = (forceNative: boolean): void => {
+      if (stream.destroyed) return
+      const useNative = forceNative || this.shouldUseNative()
+      const clientPromise: Promise<any> = useNative ? this.getNativeSftp() : Promise.resolve(this.shell)
+      clientPromise.then(
+        (client) => {
+          if (stream.destroyed) return
+          let inner: any
+          try {
+            inner = client.createReadStream(remotePath)
+          } catch (err) {
+            stream.destroy(err as Error)
+            return
+          }
+          inner.on('data', (chunk: Buffer) => {
+            if (!stream.destroyed) stream.write(chunk)
+          })
+          inner.on('end', () => {
+            if (!stream.destroyed) stream.end()
+          })
+          inner.on('error', (err: any) => {
+            if (!useNative && !forceNative && err?.code === 'BASTION') {
+              start(true)
+              return
+            }
+            if (!stream.destroyed) stream.destroy(err)
+          })
+          stream.once('close', () => {
+            try {
+              inner.destroy()
+            } catch {
+              // ignore
+            }
+          })
+        },
+        (err) => {
+          if (!stream.destroyed) stream.destroy(err)
+        }
+      )
+    }
+    start(false)
+    return stream
   }
 }

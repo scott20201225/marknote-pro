@@ -1957,7 +1957,8 @@
     "status": {},
     "twoFactor": {},
     "sftp": {
-      "bastionMenuHint": "Primeiro entre no host de destino no terminal e depois atualize o SFTP"
+      "bastionMenuHint": "Primeiro entre no host de destino no terminal e depois atualize o SFTP",
+      "permissionDenied": "A conta atual não tem permissão para acessar este diretório"
     },
     "zmodem": {},
     "stats": {
