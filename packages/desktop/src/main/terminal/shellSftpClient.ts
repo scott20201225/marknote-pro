@@ -54,6 +54,11 @@ const isZmodemFallbackError = (err: any): boolean => {
   return typeof code === 'string' && code.startsWith('ZMODEM_')
 }
 
+const isZmodemSessionDisableError = (err: any): boolean => {
+  const code = err?.code
+  return typeof code === 'string' && code.startsWith('ZMODEM_')
+}
+
 const isBusyError = (err: any): boolean => {
   const message = err?.message || String(err)
   return err?.code === 'BUSY' && !/timed out|interrupted|cancelled|disposed/i.test(message)
@@ -100,6 +105,8 @@ export class ShellSftpClient {
   private ddFullblockSupport: boolean | null = null
   private szCapability: ZmodemToolCapability | null = null
   private rzCapability: ZmodemToolCapability | null = null
+  private szSessionDisabled = false
+  private rzSessionDisabled = false
 
   constructor(
     private readonly runner: ShellFileCommandRunner,
@@ -111,6 +118,8 @@ export class ShellSftpClient {
     this.ddFullblockSupport = null
     this.szCapability = null
     this.rzCapability = null
+    this.szSessionDisabled = false
+    this.rzSessionDisabled = false
   }
 
   public end(): void {
@@ -372,6 +381,9 @@ export class ShellSftpClient {
   }
 
   private async probeZmodemTool(tool: 'sz' | 'rz'): Promise<ZmodemToolCapability> {
+    if (tool === 'sz' ? this.szSessionDisabled : this.rzSessionDisabled) {
+      return { available: false, args: '' }
+    }
     const cached = tool === 'sz' ? this.szCapability : this.rzCapability
     if (cached !== null) return cached
 
@@ -487,6 +499,9 @@ export class ShellSftpClient {
           } catch (zmodemErr: any) {
             if (this.aborted || signal?.aborted || !isZmodemFallbackError(zmodemErr)) {
               throw zmodemErr
+            }
+            if (isZmodemSessionDisableError(zmodemErr)) {
+              this.rzSessionDisabled = true
             }
             try {
               await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 5000, true)
@@ -617,6 +632,9 @@ export class ShellSftpClient {
           } catch (zmodemErr: any) {
             if (this.aborted || signal?.aborted || !isZmodemFallbackError(zmodemErr)) {
               throw zmodemErr
+            }
+            if (isZmodemSessionDisableError(zmodemErr)) {
+              this.szSessionDisabled = true
             }
             console.warn('[ShellSftpClient] ZMODEM sz download failed, falling back to shell chunks:', zmodemErr?.code || '', zmodemErr?.message || zmodemErr)
           }

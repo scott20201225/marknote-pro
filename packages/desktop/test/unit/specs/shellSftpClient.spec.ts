@@ -414,6 +414,20 @@ describe('ShellSftpClient ZMODEM priority, fallback, and bastion mode selection'
 
       expect(runDownload).toHaveBeenCalledTimes(1)
       expect(await fs.promises.readFile(localPath, 'utf8')).toBe('proto-ok!')
+
+      // Second download in the same shell session should skip ZMODEM immediately
+      // without waiting for another ZMODEM handshake/stall failure, until resetProbeCache().
+      await new Promise<void>((resolve, reject) => {
+        client.fastGet('/remote/proto2.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
+      })
+      expect(runDownload).toHaveBeenCalledTimes(1)
+      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('proto-ok!')
+
+      client.resetProbeCache()
+      await new Promise<void>((resolve, reject) => {
+        client.fastGet('/remote/proto3.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
+      })
+      expect(runDownload).toHaveBeenCalledTimes(2)
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true })
     }
