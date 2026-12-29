@@ -22,6 +22,26 @@ import { BastionSftpClient, quoteShellPath } from './shellSftpClient'
 import { ZModemSessionHandler } from './zmodemEngine'
 import { TerminalHostKeyStore } from './hostKeyStore'
 
+const BASTION_HOST_VERDICT_TTL_MS = 10000
+
+function isManualZmodemCommand(commandLine: string): boolean {
+  const segments = commandLine.split(/(?:&&|\|\||[;|()])/)
+  return segments.some((segment) => {
+    const trimmed = segment.trim()
+    if (!trimmed) return false
+    return /^(?:(?:[A-Za-z_][A-Za-z0-9_]*=\S*\s+)*)(?:sudo\s+)?(?:sz|rz)(?:\s|$)/.test(trimmed)
+  })
+}
+
+function isShellSessionSwitchCommand(commandLine: string): boolean {
+  const segments = commandLine.split(/(?:&&|\|\||[;|()])/)
+  return segments.some((segment) => {
+    const trimmed = segment.trim()
+    if (!trimmed) return false
+    return /^(?:exec\s+)?(?:exit|logout|ssh)(?:\s|$)/.test(trimmed)
+  })
+}
+
 /**
  * Proactively triggers macOS Local Network privacy permission check on macOS Sequoia / Sonoma
  * by sending an mDNS query so the application is registered in System Settings -> Privacy & Security -> Local Network.
@@ -1033,11 +1053,36 @@ export class SshEngineSession {
     if (this.zmodemHandler?.isSessionActive()) {
       return
     }
-    if (this.interactiveZmodemPending && /[\r\n]/.test(data)) {
-      // User manually submitted a terminal command while no ZMODEM session is
-      // active; clear any leftover launch lock and queued upload paths so a
-      // manual `rz` never reuses stale files from an unsuccessful UI trigger.
-      this.clearPendingZmodemState()
+    if (data.includes('\x04')) {
+      this.lastBastionHostVerdict = null
+      if (this.lastHardwareStats?.onBastionHost === false) {
+        this.lastHardwareStats = null
+      }
+    }
+    if (/[\r\n]/.test(data)) {
+      const firstBreakIdx = data.search(/[\r\n]/)
+      const beforeBreak = firstBreakIdx >= 0 ? data.slice(0, firstBreakIdx) : data
+      const submittedCommand = `${this.probeChannel?.getPendingInputLine?.() || ''}${beforeBreak}`
+
+      // Never allow manual terminal commands to pick up preset UI drag/drop paths.
+      this.zmodemHandler?.clearQueuedSendFilePaths?.()
+
+      if (isManualZmodemCommand(submittedCommand)) {
+        // Protect manual `sz`/`rz` between Enter and ZMODEM handshake detection so
+        // periodic monitor probes cannot slip in and corrupt the transfer stream.
+        this.setInteractiveZmodemPending(true)
+        this.zmodemLaunchAwaitingHandshake = true
+        this.zmodemLaunchSawOutput = false
+      } else if (this.interactiveZmodemPending) {
+        this.clearPendingZmodemState()
+      }
+
+      if (isShellSessionSwitchCommand(submittedCommand)) {
+        this.lastBastionHostVerdict = null
+        if (this.lastHardwareStats?.onBastionHost === false) {
+          this.lastHardwareStats = null
+        }
+      }
     }
     if (this.shellStream && this.shellStream.writable) {
       if (this.probeChannel) {
@@ -1176,6 +1221,15 @@ export class SshEngineSession {
     this.zmodemHandler?.clearQueuedSendFilePaths?.()
   }
 
+  private getValidBastionHostVerdict(ttlMs = BASTION_HOST_VERDICT_TTL_MS): boolean | null {
+    if (!this.lastBastionHostVerdict) return null
+    if (Date.now() - this.lastBastionHostVerdict.checkedAt >= ttlMs) {
+      this.lastBastionHostVerdict = null
+      return null
+    }
+    return this.lastBastionHostVerdict.onBastionHost
+  }
+
   public isNestedBastionShellActive(): boolean {
     return Boolean(this.config.isBastion && !(this.config.jumpHost || '').trim() && !this.shouldUseNativeBastionSftp())
   }
@@ -1257,11 +1311,8 @@ export class SshEngineSession {
     if (this.probeMode === 'bastion' && this.lastHardwareStats?.onBastionHost === false) {
       return true
     }
-    if (
-      this.lastBastionHostVerdict &&
-      !this.lastBastionHostVerdict.onBastionHost &&
-      Date.now() - this.lastBastionHostVerdict.checkedAt < 5000
-    ) {
+    const cachedOnBastion = this.getValidBastionHostVerdict(5000)
+    if (cachedOnBastion === false) {
       return true
     }
 
@@ -1280,7 +1331,7 @@ export class SshEngineSession {
       !this.probeChannel.isAtBastionMenu() &&
       this.probeChannel.isIdleAtPrompt(Date.now(), true) &&
       this.lastHardwareStats?.onBastionHost !== true &&
-      this.lastBastionHostVerdict?.onBastionHost !== true
+      this.getValidBastionHostVerdict() !== true
     ) {
       return true
     }
@@ -1466,8 +1517,9 @@ export class SshEngineSession {
     }
     // Unknown state (no probe verdict yet): conservatively stay on native SFTP
     // so we never inject shell commands into an unrecognized bastion menu.
-    if (this.lastBastionHostVerdict) {
-      return this.lastBastionHostVerdict.onBastionHost
+    const cachedOnBastion = this.getValidBastionHostVerdict()
+    if (cachedOnBastion !== null) {
+      return cachedOnBastion
     }
     return true
   }

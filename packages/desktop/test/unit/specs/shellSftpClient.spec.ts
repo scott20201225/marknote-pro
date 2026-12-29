@@ -710,12 +710,28 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
       await (sessionHandler as any).handleSend(fakeSession, (sessionHandler as any).sessionGeneration)
       expect(mockShowOpenDialog).toHaveBeenCalledTimes(1)
 
-      // 2) Verify manual command submission via session.write also clears any pending queue
+      // 2) Verify manual command submission via session.write clears any stale queue,
+      // protects manual `rz` against concurrent monitor probes, and resets on non-ZMODEM commands
       sessionHandler.setQueuedSendFilePaths([localSrc], 12000)
-      ;(session as any).interactiveZmodemPending = true
       session.write('rz\r')
       expect(sessionHandler.hasQueuedSendFilePaths()).toBe(false)
+      expect((session as any).interactiveZmodemPending).toBe(true)
+      await expect((session as any).runBastionMonitorProbe('echo race', 5000)).rejects.toMatchObject({
+        code: 'BUSY'
+      })
+
+      // Non-ZMODEM command clears interactiveZmodemPending and never leaves lock active
+      session.write('cat rz.txt\r')
       expect((session as any).interactiveZmodemPending).toBe(false)
+
+      // Char-by-char typing of `sz a.bin` followed by Enter also acquires launch lock
+      for (const ch of ['s', 'z', ' ', 'a', '.', 'b', 'i', 'n']) {
+        session.write(ch)
+      }
+      expect((session as any).interactiveZmodemPending).toBe(false)
+      session.write('\r')
+      expect((session as any).interactiveZmodemPending).toBe(true)
+      ;(session as any).clearPendingZmodemState()
       channel.dispose()
     } finally {
       vi.useRealTimers()
@@ -771,13 +787,28 @@ describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () 
       await expect(resolvePromise).resolves.toBe(true)
       expect(session.isNestedBastionShellActive()).toBe(true)
 
-      // 2) If quick probe fails while at a shell prompt (e.g. non-Linux or monitor error), falls back to prompt state
+      // 2) Once lastBastionHostVerdict expires (or session runs `exit`), sync check no longer pins to target forever
+      await vi.advanceTimersByTimeAsync(10001)
+      expect(session.isNestedBastionShellActive()).toBe(false)
+      expect((session as any).lastBastionHostVerdict).toBeNull()
+
+      // Fresh verdict invalidated immediately when user submits `exit`
+      ;(session as any).lastBastionHostVerdict = { onBastionHost: false, checkedAt: Date.now() }
+      ;(session as any).lastHardwareStats = { onBastionHost: false }
+      expect(session.isNestedBastionShellActive()).toBe(true)
+      session.write('exit\r')
+      expect((session as any).lastBastionHostVerdict).toBeNull()
+      expect((session as any).lastHardwareStats).toBeNull()
+      expect(session.isNestedBastionShellActive()).toBe(false)
+
+      // 3) If quick probe fails while at a shell prompt (e.g. non-Linux or monitor error), falls back to prompt state
+      channel.handleTerminalData('\r\n[root@target-db ~]$ ')
       ;(session as any).lastHardwareStats = null
       ;(session as any).lastBastionHostVerdict = null
       vi.spyOn(channel, 'runCommand').mockRejectedValueOnce(new Error('probe unavailable'))
       await expect(session.resolveNestedBastionShellActive()).resolves.toBe(true)
 
-      // 3) On bastion menu prompt (`Opt> `), resolves to false
+      // 4) On bastion menu prompt (`Opt> `), resolves to false
       channel.handleTerminalData('\r\nOpt> ')
       await expect(session.resolveNestedBastionShellActive()).resolves.toBe(false)
 

@@ -361,6 +361,10 @@ export class TerminalProbeChannel {
     return Boolean(this.capture || this.discardingUntilPrompt)
   }
 
+  public getPendingInputLine(): string {
+    return this.pendingInputLine
+  }
+
   public cancelActiveProbe(): void {
     if (!this.capture) return
     const capture = this.capture
