@@ -417,21 +417,35 @@ async function promoteRemoteTempFile(sftp: any, tempPath: string, remotePath: st
   try {
     await SftpManager.rename(sftp, tempPath, remotePath)
   } catch (renameErr) {
-    // Standard SFTPv3 rename fails when destination already exists; only replace existing target after temp upload finishes
+    // Standard SFTPv3 rename fails when destination already exists. Move the
+    // existing target to a backup name first so a failed replacement cannot
+    // destroy the previous file; restore it on failure.
     const exists = await statRemoteExists(sftp, remotePath)
     if (!exists) {
       await unlinkRemoteSafe(sftp, tempPath)
       throw renameErr
     }
+    const backupPath = buildTempUploadPath(remotePath)
     try {
-      await new Promise<void>((resolve, reject) => {
-        sftp.unlink(remotePath, (err: any) => (err ? reject(err) : resolve()))
-      })
+      await SftpManager.rename(sftp, remotePath, backupPath)
+    } catch (backupErr) {
+      await unlinkRemoteSafe(sftp, tempPath)
+      throw backupErr
+    }
+    try {
       await SftpManager.rename(sftp, tempPath, remotePath)
     } catch (replaceErr) {
+      try {
+        await SftpManager.rename(sftp, backupPath, remotePath)
+      } catch (restoreErr) {
+        // Leave the backup file in place if restoration also fails so data is recoverable.
+        await unlinkRemoteSafe(sftp, tempPath)
+        throw restoreErr
+      }
       await unlinkRemoteSafe(sftp, tempPath)
       throw replaceErr
     }
+    await unlinkRemoteSafe(sftp, backupPath)
   }
 }
 
@@ -908,7 +922,7 @@ export class SftpManager {
     })
   }
 
-  private static formatBytes(bytes: number): string {
+  public static formatBytes(bytes: number): string {
     if (bytes === 0) return '0 B'
     const k = 1024
     const sizes = ['B', 'KB', 'MB', 'GB', 'TB']
