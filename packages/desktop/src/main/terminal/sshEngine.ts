@@ -144,6 +144,7 @@ export class SshEngineSession {
   public probe: LinuxHardwareProbe | null = null
   private probeChannel: TerminalProbeChannel | null = null
   private probeMode: HardwareProbeMode = 'default'
+  private monitorProbePending = false
   private bastionIdentity: { hostname?: string; ips: string[] } | null = null
   public status: ITerminalSessionInfo['status'] = 'connecting'
   public has2fa = false
@@ -634,7 +635,7 @@ export class SshEngineSession {
               err.code = 'BASTION'
               return Promise.reject(err)
             }
-            return this.probeChannel.runCommand(command, options?.timeoutMs ?? 8000)
+            return this.runBastionMonitorProbe(command, options?.timeoutMs ?? 8000)
           }
         : (command: string, options?: { timeoutMs?: number }) => this.runExecProbeCommand(command, options?.timeoutMs)
 
@@ -820,7 +821,40 @@ export class SshEngineSession {
     }
   }
 
-  private runShellSftpCommand(command: string, timeoutMs = 15000): Promise<string> {
+  private async runBastionMonitorProbe(command: string, timeoutMs: number): Promise<string> {
+    if (!this.probeChannel) {
+      const err: any = new Error('Terminal is not ready')
+      err.code = 'BUSY'
+      throw err
+    }
+    this.monitorProbePending = true
+    const deadline = Date.now() + Math.min(Math.max(timeoutMs, 1500), 5000)
+    try {
+      for (;;) {
+        try {
+          return await this.probeChannel.runCommand(command, timeoutMs)
+        } catch (err: any) {
+          const message = err?.message || String(err)
+          const retryable =
+            err?.code === 'BUSY' && !/timed out|interrupted|cancelled|disposed/i.test(message)
+          if (retryable && Date.now() < deadline) {
+            await new Promise((resolve) => setTimeout(resolve, 120))
+            continue
+          }
+          throw err
+        }
+      }
+    } finally {
+      this.monitorProbePending = false
+    }
+  }
+
+  private async runShellSftpCommand(command: string, timeoutMs = 15000): Promise<string> {
+    // Let a pending monitor probe take the shared shell channel first; the
+    // SFTP caller retries after the probe completes.
+    while (this.monitorProbePending) {
+      await new Promise((resolve) => setTimeout(resolve, 50))
+    }
     if (this.status !== 'connected') {
       return Promise.reject(new Error(t('terminal.sftp.waitAuth')))
     }

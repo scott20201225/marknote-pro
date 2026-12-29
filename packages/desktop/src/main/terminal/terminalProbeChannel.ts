@@ -165,7 +165,8 @@ export class TerminalProbeChannel {
       const token = `MT${Date.now().toString(36)}${randomBytes(6).toString('hex')}`.toUpperCase()
       const begin = `__${token}_BEGIN__`
       const end = `__${token}_END__`
-      const wrapped = `printf '%s\\n' ${begin}; ${command}; printf '%s\\n' ${end}`
+      // Run injected commands in a subshell so probes/SFTP never mutate the interactive shell state.
+      const wrapped = `printf '%s\\n' ${begin}; ( ${command} ); printf '%s\\n' ${end}`
 
       const timer = setTimeout(() => {
         if (!this.capture || this.capture.begin !== begin) return
