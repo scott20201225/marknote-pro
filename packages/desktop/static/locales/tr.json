@@ -1975,7 +1975,12 @@
     "sftp": {
       "bastionMenuHint": "Lütfen önce terminalde hedef ana bilgisayara girin, ardından SFTP'yi yenileyin",
       "permissionDenied": "Mevcut hesabın bu dizine erişim izni yok",
-      "fileExists": "Dosya zaten var"
+      "fileExists": "Dosya zaten var",
+      "clearTransfers": "Temizle",
+      "hideTransfers": "Görev listesini gizle",
+      "showTransfers": "Görev listesini aç",
+      "dismissTransfer": "Görevi kapat",
+      "transferFailedBadge": "Başarısız"
     },
     "zmodem": {},
     "stats": {

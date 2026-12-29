@@ -43,7 +43,9 @@ export const useTerminalStore = defineStore('terminal', () => {
   type ITrackedSftpTransfer = ISftpTransferProgress & { sessionId?: string }
   const sftpDrawerOpenMap = ref<Record<string, boolean>>({})
   const sftpEverOpenedMap = ref<Record<string, boolean>>({})
+  const sftpTransferPanelVisibleMap = ref<Record<string, boolean>>({})
   const sftpTransfers = ref<ITrackedSftpTransfer[]>([])
+  const dismissedSftpTransferIds = new Set<string>()
 
   function isSftpOpen(sessionId: string): boolean {
     if (!sessionId) return false
@@ -84,6 +86,52 @@ export const useTerminalStore = defineStore('terminal', () => {
     }
   }
 
+  function isSftpTransfersVisible(sessionId: string): boolean {
+    if (!sessionId) return false
+    return sftpTransferPanelVisibleMap.value[sessionId] !== false
+  }
+
+  function setSftpTransfersVisible(sessionId: string, visible: boolean): void {
+    if (!sessionId) return
+    sftpTransferPanelVisibleMap.value = {
+      ...sftpTransferPanelVisibleMap.value,
+      [sessionId]: visible
+    }
+  }
+
+  function toggleSftpTransfersVisible(sessionId: string): void {
+    if (!sessionId) return
+    setSftpTransfersVisible(sessionId, !isSftpTransfersVisible(sessionId))
+  }
+
+  function dismissSftpTransfer(transferId: string): void {
+    if (!transferId) return
+    dismissedSftpTransferIds.add(transferId)
+    if (dismissedSftpTransferIds.size > 500) {
+      const first = dismissedSftpTransferIds.values().next().value
+      if (first) dismissedSftpTransferIds.delete(first)
+    }
+    sftpTransfers.value = sftpTransfers.value.filter((t) => t.id !== transferId)
+  }
+
+  function clearSftpTransfers(sessionId: string, mode: 'finished' | 'all' = 'all'): void {
+    if (!sessionId) return
+    const next: ITrackedSftpTransfer[] = []
+    for (const item of sftpTransfers.value) {
+      if (item.sessionId !== sessionId) {
+        next.push(item)
+        continue
+      }
+      const isFinished = item.status === 'completed' || item.status === 'error'
+      if (mode === 'all' || isFinished) {
+        dismissedSftpTransferIds.add(item.id)
+      } else {
+        next.push(item)
+      }
+    }
+    sftpTransfers.value = next
+  }
+
   // Data event listeners map: sessionId -> Set<(data: string) => void>
   const dataListeners = new Map<string, Set<(data: string) => void>>()
   const sessionDataBuffers = new Map<string, string[]>()
@@ -117,6 +165,18 @@ export const useTerminalStore = defineStore('terminal', () => {
             ? prev.config
             : info.config
         sessions.value[index] = { ...prev, ...info, config: nextConfig }
+      }
+      if (info.status === 'disconnected' || info.status === 'error') {
+        sftpTransfers.value = sftpTransfers.value.map((item) => {
+          if (item.sessionId === info.id && (item.status === 'pending' || item.status === 'transferring')) {
+            return {
+              ...item,
+              status: 'error',
+              error: info.error || item.error || 'Connection closed'
+            }
+          }
+          return item
+        })
       }
     })
 
@@ -154,12 +214,14 @@ export const useTerminalStore = defineStore('terminal', () => {
 
     // Listen for SFTP progress
     window.electron.ipcRenderer.on('mt::terminal:sftp-progress', (_event, { sessionId, progress }: { sessionId: string; progress: ISftpTransferProgress }) => {
+      if (dismissedSftpTransferIds.has(progress.id)) return
       const tracked: ITrackedSftpTransfer = { ...progress, sessionId }
       const existingIdx = sftpTransfers.value.findIndex((t) => t.id === progress.id)
       if (existingIdx >= 0) {
         sftpTransfers.value[existingIdx] = tracked
       } else {
         sftpTransfers.value.push(tracked)
+        setSftpTransfersVisible(sessionId, true)
       }
     })
   }
@@ -220,6 +282,7 @@ export const useTerminalStore = defineStore('terminal', () => {
     if (existingSessionId) {
       delete sessionStats.value[existingSessionId]
       delete sessionStatsStatus.value[existingSessionId]
+      clearSftpTransfers(existingSessionId, 'all')
       const idx = sessions.value.findIndex((s) => s.id === existingSessionId)
       if (idx >= 0) {
         sessions.value[idx] = {
@@ -283,6 +346,8 @@ export const useTerminalStore = defineStore('terminal', () => {
       }
       delete sftpDrawerOpenMap.value[sessionId]
       delete sftpEverOpenedMap.value[sessionId]
+      delete sftpTransferPanelVisibleMap.value[sessionId]
+      clearSftpTransfers(sessionId, 'all')
       hostKeyQueue.value = hostKeyQueue.value.filter((item) => item.sessionId !== sessionId)
       if (pendingHostKey.value?.sessionId === sessionId) {
         pendingHostKey.value = hostKeyQueue.value.shift() || null
@@ -377,6 +442,12 @@ export const useTerminalStore = defineStore('terminal', () => {
     toggleSftp,
     setSftpOpen,
     sftpTransfers,
+    sftpTransferPanelVisibleMap,
+    isSftpTransfersVisible,
+    setSftpTransfersVisible,
+    toggleSftpTransfersVisible,
+    dismissSftpTransfer,
+    clearSftpTransfers,
     initIpcListeners,
     registerDataListener,
     loadSavedServers,

@@ -2012,7 +2012,12 @@
     "sftp": {
       "bastionMenuHint": "請先在終端中進入目標主機後再重新整理 SFTP",
       "permissionDenied": "目前帳號沒有權限存取此目錄",
-      "fileExists": "檔案已存在"
+      "fileExists": "檔案已存在",
+      "clearTransfers": "清空",
+      "hideTransfers": "隱藏工作列表",
+      "showTransfers": "開啟工作列表",
+      "dismissTransfer": "關閉此工作",
+      "transferFailedBadge": "失敗"
     },
     "zmodem": {},
     "stats": {

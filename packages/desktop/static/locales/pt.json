@@ -1975,7 +1975,12 @@
     "sftp": {
       "bastionMenuHint": "Primeiro entre no host de destino no terminal e depois atualize o SFTP",
       "permissionDenied": "A conta atual não tem permissão para acessar este diretório",
-      "fileExists": "O arquivo já existe"
+      "fileExists": "O arquivo já existe",
+      "clearTransfers": "Limpar",
+      "hideTransfers": "Ocultar lista de tarefas",
+      "showTransfers": "Abrir lista de tarefas",
+      "dismissTransfer": "Fechar esta tarefa",
+      "transferFailedBadge": "Falhou"
     },
     "zmodem": {},
     "stats": {

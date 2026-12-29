@@ -5,7 +5,7 @@
 }
 
 .mu-format-picker {
-    width: 265px;
+    width: max-content;
     height: 28px;
 }
 
@@ -37,11 +37,13 @@
     background: var(--float-hover-color);
 }
 
-.mu-format-picker li.item:last-of-type {
+.mu-format-picker li.item.clear,
+.mu-format-picker li.item.block_code {
     margin-left: 6px;
 }
 
-.mu-format-picker li.item:last-of-type::before {
+.mu-format-picker li.item.clear::before,
+.mu-format-picker li.item.block_code::before {
     position: absolute;
     top: 6px;
     left: -3px;

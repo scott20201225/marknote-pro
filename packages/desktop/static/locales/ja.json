@@ -1975,7 +1975,12 @@
     "sftp": {
       "bastionMenuHint": "先にターミナルで対象ホストへ移動してから SFTP を更新してください",
       "permissionDenied": "現在のアカウントにはこのディレクトリへのアクセス権限がありません",
-      "fileExists": "ファイルはすでに存在します"
+      "fileExists": "ファイルはすでに存在します",
+      "clearTransfers": "クリア",
+      "hideTransfers": "タスクリストを隠す",
+      "showTransfers": "タスクリストを開く",
+      "dismissTransfer": "このタスクを閉じる",
+      "transferFailedBadge": "失敗"
     },
     "zmodem": {},
     "stats": {

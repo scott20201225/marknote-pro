@@ -114,22 +114,80 @@
     </div>
 
     <!-- Transfers Progress Bar -->
-    <div v-if="transfers.length > 0" class="sftp-transfers-panel">
+    <div v-if="transfers.length > 0 && isTransfersPanelVisible" class="sftp-transfers-panel">
       <div class="transfers-header">
-        <span>{{ t('terminal.sftp.transferTasks') }} ({{ transfers.length }})</span>
-      </div>
-      <div v-for="t in transfers" :key="t.id" class="transfer-row">
-        <div class="transfer-info">
-          <span class="transfer-name" :title="t.name">{{ t.name }}</span>
-          <span class="transfer-percent">{{ t.percent }}%</span>
+        <span class="transfers-title">{{ t('terminal.sftp.transferTasks') }} ({{ transfers.length }})</span>
+        <div class="transfers-actions">
+          <button
+            type="button"
+            class="transfers-action-btn"
+            :title="t('terminal.sftp.clearTransfers')"
+            @click="clearAllTransfers"
+          >
+            {{ t('terminal.sftp.clearTransfers') }}
+          </button>
+          <button
+            type="button"
+            class="transfers-icon-btn"
+            :title="t('terminal.sftp.hideTransfers')"
+            @click="hideTransfersPanel"
+          >
+            <el-icon><ArrowDown /></el-icon>
+          </button>
         </div>
-        <el-progress
-          :percentage="t.percent"
-          :status="t.status === 'error' ? 'exception' : t.status === 'completed' ? 'success' : ''"
-          :stroke-width="4"
-          :show-text="false"
-        />
       </div>
+      <div class="transfers-list">
+        <div v-for="item in transfers" :key="item.id" class="transfer-row" :class="`is-${item.status}`">
+          <div class="transfer-info">
+            <span class="transfer-name" :title="item.name">{{ item.name }}</span>
+            <div class="transfer-meta">
+              <span class="transfer-percent">
+                {{ item.status === 'error' ? t('terminal.sftp.transferFailedBadge') : item.status === 'completed' ? '100%' : `${item.percent}%` }}
+              </span>
+              <button
+                type="button"
+                class="transfer-dismiss-btn"
+                :title="t('terminal.sftp.dismissTransfer')"
+                @click="dismissTransfer(item.id)"
+              >
+                <el-icon><Close /></el-icon>
+              </button>
+            </div>
+          </div>
+          <el-progress
+            :percentage="item.percent"
+            :status="item.status === 'error' ? 'exception' : item.status === 'completed' ? 'success' : ''"
+            :stroke-width="4"
+            :show-text="false"
+          />
+          <div v-if="item.status === 'error' && item.error" class="transfer-error-text" :title="item.error">
+            {{ getSftpErrorMessage(item.error) }}
+          </div>
+        </div>
+      </div>
+    </div>
+    <div v-else-if="transfers.length > 0" class="sftp-transfers-collapsed-bar">
+      <button
+        type="button"
+        class="transfers-collapsed-toggle"
+        :title="t('terminal.sftp.showTransfers')"
+        @click="showTransfersPanel"
+      >
+        <span
+          class="transfers-status-dot"
+          :class="{ 'is-error': hasErrorTransfer, 'is-active': hasActiveTransfer }"
+        />
+        <span>{{ t('terminal.sftp.transferTasks') }} ({{ transfers.length }})</span>
+        <el-icon><ArrowUp /></el-icon>
+      </button>
+      <button
+        type="button"
+        class="transfers-action-btn"
+        :title="t('terminal.sftp.clearTransfers')"
+        @click="clearAllTransfers"
+      >
+        {{ t('terminal.sftp.clearTransfers') }}
+      </button>
     </div>
 
     <!-- Remote File Editor Dialog -->
@@ -192,6 +250,8 @@ import {
   Edit,
   Close,
   ArrowLeft,
+  ArrowUp,
+  ArrowDown,
   Location,
   Loading,
   Check,
@@ -256,6 +316,36 @@ const transfers = computed(() => {
   if (!sid) return []
   return terminalStore.sftpTransfers.filter((item) => item.sessionId === sid)
 })
+const isTransfersPanelVisible = computed(() => {
+  const sid = props.sessionId
+  if (!sid) return false
+  return terminalStore.isSftpTransfersVisible(sid)
+})
+const hasActiveTransfer = computed(() =>
+  transfers.value.some((item) => item.status === 'pending' || item.status === 'transferring')
+)
+const hasErrorTransfer = computed(() =>
+  transfers.value.some((item) => item.status === 'error')
+)
+
+function dismissTransfer(id: string): void {
+  terminalStore.dismissSftpTransfer(id)
+}
+
+function clearAllTransfers(): void {
+  if (!props.sessionId) return
+  terminalStore.clearSftpTransfers(props.sessionId, 'all')
+}
+
+function hideTransfersPanel(): void {
+  if (!props.sessionId) return
+  terminalStore.setSftpTransfersVisible(props.sessionId, false)
+}
+
+function showTransfersPanel(): void {
+  if (!props.sessionId) return
+  terminalStore.setSftpTransfersVisible(props.sessionId, true)
+}
 const fileInputRef = ref<HTMLInputElement | null>(null)
 const targetUploadDir = ref<string>('')
 
@@ -1173,23 +1263,147 @@ watch(
   padding: 8px 12px;
   border-top: 1px solid var(--itemBgColor, #333);
   background: rgba(0, 0, 0, 0.15);
+  max-height: 200px;
+  display: flex;
+  flex-direction: column;
 }
 
 .transfers-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
   font-weight: 600;
   margin-bottom: 6px;
   color: var(--editorColor, #aaa);
+  flex-shrink: 0;
+}
+
+.transfers-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfers-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.transfers-action-btn,
+.transfers-icon-btn,
+.transfer-dismiss-btn,
+.transfers-collapsed-toggle {
+  appearance: none;
+  border: none;
+  background: transparent;
+  color: var(--iconColor, #909399);
+  cursor: pointer;
+  padding: 2px 6px;
+  border-radius: 4px;
+  font-size: 11px;
+  line-height: 1.2;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.transfers-action-btn:hover,
+.transfers-icon-btn:hover,
+.transfer-dismiss-btn:hover,
+.transfers-collapsed-toggle:hover {
+  background: var(--sideBarItemHoverBgColor, rgba(255, 255, 255, 0.08));
+  color: var(--editorColor, #e0e0e0);
+}
+
+.transfers-icon-btn,
+.transfer-dismiss-btn {
+  padding: 2px;
+}
+
+.transfers-list {
+  overflow-y: auto;
+  padding-right: 2px;
 }
 
 .transfer-row {
   margin-bottom: 6px;
 }
 
+.transfer-row:last-child {
+  margin-bottom: 0;
+}
+
 .transfer-info {
   display: flex;
+  align-items: center;
   justify-content: space-between;
+  gap: 8px;
   margin-bottom: 2px;
   font-size: 11px;
+}
+
+.transfer-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.transfer-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-shrink: 0;
+}
+
+.transfer-row.is-error .transfer-percent {
+  color: #f56c6c;
+}
+
+.transfer-error-text {
+  margin-top: 2px;
+  font-size: 10px;
+  color: #f56c6c;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sftp-transfers-collapsed-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 12px;
+  border-top: 1px solid var(--itemBgColor, #333);
+  background: rgba(0, 0, 0, 0.15);
+  flex-shrink: 0;
+}
+
+.transfers-collapsed-toggle {
+  font-weight: 600;
+  padding: 2px 4px;
+}
+
+.transfers-status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #67c23a;
+  flex-shrink: 0;
+}
+
+.transfers-status-dot.is-active {
+  background: var(--themeColor, #409eff);
+}
+
+.transfers-status-dot.is-error {
+  background: #f56c6c;
 }
 
 .sftp-editor-dialog :deep(.el-dialog__body) {

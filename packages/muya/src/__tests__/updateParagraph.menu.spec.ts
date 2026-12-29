@@ -48,16 +48,28 @@ describe('updateParagraph same-block menu model', () => {
         });
     });
 
-    it('inserts a new code block BELOW a non-empty paragraph (non-convertible, original kept)', async () => {
+    it('converts a non-empty paragraph to a code block in place (convertible)', async () => {
         const muya = bootMuya('hello\n');
         placeCursorOnFirstBlock(muya);
-        muya.updateParagraph('pre'); // 'pre' -> code-block; not in canTurnIntoMenu(paragraph)
+        muya.updateParagraph('pre');
+        await vi.waitFor(() => {
+            const s = muya.getState();
+            expect(s.length).toBe(1);
+            expect(s[0].name).toBe('code-block');
+            expect((s[0] as { text: string }).text).toContain('hello');
+        });
+    });
+
+    it('inserts a new html block BELOW a non-empty paragraph (non-convertible, original kept)', async () => {
+        const muya = bootMuya('hello\n');
+        placeCursorOnFirstBlock(muya);
+        muya.updateParagraph('html'); // 'html' -> html-block; not in canTurnIntoMenu(paragraph)
         await vi.waitFor(() => {
             const s = muya.getState();
             expect(s.length).toBe(2);
             expect(s[0].name).toBe('paragraph');
             expect((s[0] as { text: string }).text).toBe('hello');
-            expect(s[1].name).toBe('code-block');
+            expect(s[1].name).toBe('html-block');
         });
     });
 
