@@ -37,6 +37,35 @@ export interface ITerminalConnectionConfig {
   kdbxEntryId?: string
 }
 
+export const SENSITIVE_SERVER_FIELDS = [
+  'password',
+  'privateKey',
+  'passphrase',
+  'totpSecret',
+  'jumpPassword',
+  'jumpPrivateKey',
+  'jumpPassphrase',
+  'jumpTotpSecret'
+] as const
+
+export function hasSensitiveServerFields(config: unknown): boolean {
+  if (!config || typeof config !== 'object' || Array.isArray(config)) return false
+  for (const key of SENSITIVE_SERVER_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(config, key)) return true
+  }
+  return false
+}
+
+export function stripSensitiveServerFields<T extends Record<string, any>>(config: T): T {
+  const clone = { ...config }
+  for (const key of SENSITIVE_SERVER_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(clone, key)) {
+      delete clone[key]
+    }
+  }
+  return clone
+}
+
 export type TerminalSessionStatus = 'connecting' | 'connected' | 'disconnected' | 'error'
 export type HardwareStatsStatus = 'collecting' | 'ready' | 'waiting' | 'bastion' | 'unsupported' | 'error'
 export type HardwareProbeMode = 'default' | 'bastion'

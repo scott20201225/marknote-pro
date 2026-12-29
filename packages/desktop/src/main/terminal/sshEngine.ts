@@ -4,16 +4,17 @@ import { StringDecoder } from 'string_decoder'
 import { Client, type ClientChannel, type ConnectConfig } from 'ssh2'
 import { t } from '../i18n'
 import { generateTotp } from '../../shared/totp'
-import type {
-  ITerminalConnectionConfig,
-  ITerminalSessionInfo,
-  IHardwareStats,
-  HardwareStatsStatus,
-  HardwareProbeMode,
-  ISftpItem,
-  ISftpTransferProgress,
-  HostKeyAction,
-  ITerminalHostKeyPrompt
+import {
+  stripSensitiveServerFields,
+  type ITerminalConnectionConfig,
+  type ITerminalSessionInfo,
+  type IHardwareStats,
+  type HardwareStatsStatus,
+  type HardwareProbeMode,
+  type ISftpItem,
+  type ISftpTransferProgress,
+  type HostKeyAction,
+  type ITerminalHostKeyPrompt
 } from '../../shared/types/terminal'
 import { LinuxHardwareProbe } from './probeEngine'
 import { TerminalProbeChannel } from './terminalProbeChannel'
@@ -1020,7 +1021,7 @@ export class SshEngineSession {
       port: this.config.port,
       username: this.config.username,
       kdbxEntryId: this.config.kdbxEntryId,
-      config: this.config
+      config: stripSensitiveServerFields(this.config)
     }
   }
 
@@ -1294,5 +1295,8 @@ export class SshEngineSession {
       }
     }
     this.cleanupJump()
+    // Release all in-memory sensitive credentials once the session is cleaned up.
+    this.has2fa = this.has2fa || Boolean(this.config.totpSecret)
+    this.config = stripSensitiveServerFields(this.config)
   }
 }

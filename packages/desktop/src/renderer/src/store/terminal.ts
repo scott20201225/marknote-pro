@@ -1,14 +1,16 @@
 import { defineStore } from 'pinia'
 import { ref, computed } from 'vue'
-import type {
-  ITerminalConnectionConfig,
-  ITerminalSessionInfo,
-  IHardwareStats,
-  HardwareStatsStatus,
-  HardwareProbeMode,
-  ISftpTransferProgress,
-  ITerminalHostKeyPrompt,
-  HostKeyAction
+import {
+  hasSensitiveServerFields,
+  stripSensitiveServerFields,
+  type ITerminalConnectionConfig,
+  type ITerminalSessionInfo,
+  type IHardwareStats,
+  type HardwareStatsStatus,
+  type HardwareProbeMode,
+  type ISftpTransferProgress,
+  type ITerminalHostKeyPrompt,
+  type HostKeyAction
 } from '@shared/types/terminal'
 
 export interface ITwoFactorPrompt {
@@ -109,7 +111,12 @@ export const useTerminalStore = defineStore('terminal', () => {
     window.electron.ipcRenderer.on('mt::terminal:status', (_event, info: ITerminalSessionInfo) => {
       const index = sessions.value.findIndex((s) => s.id === info.id)
       if (index >= 0) {
-        sessions.value[index] = { ...sessions.value[index], ...info }
+        const prev = sessions.value[index]
+        const nextConfig =
+          prev.config && hasSensitiveServerFields(prev.config) && !hasSensitiveServerFields(info.config)
+            ? prev.config
+            : info.config
+        sessions.value[index] = { ...prev, ...info, config: nextConfig }
       }
     })
 
@@ -180,17 +187,17 @@ export const useTerminalStore = defineStore('terminal', () => {
   async function loadSavedServers(): Promise<void> {
     try {
       const list = await window.electron.ipcRenderer.invoke('mt::terminal:get-stored-servers')
-      savedServers.value = list || []
+      savedServers.value = Array.isArray(list) ? list.map((item) => stripSensitiveServerFields(item)) : []
     } catch (e) {
       console.error('Failed to load saved servers:', e)
     }
   }
 
   async function saveServer(config: ITerminalConnectionConfig): Promise<ITerminalConnectionConfig> {
-    const cleanConfig = JSON.parse(JSON.stringify(config))
+    const cleanConfig = stripSensitiveServerFields(JSON.parse(JSON.stringify(config)))
     const saved = await window.electron.ipcRenderer.invoke('mt::terminal:save-stored-server', cleanConfig)
     await loadSavedServers()
-    return saved
+    return saved ? stripSensitiveServerFields(saved) : cleanConfig
   }
 
   async function deleteServer(id: string): Promise<void> {
@@ -215,12 +222,18 @@ export const useTerminalStore = defineStore('terminal', () => {
       delete sessionStatsStatus.value[existingSessionId]
       const idx = sessions.value.findIndex((s) => s.id === existingSessionId)
       if (idx >= 0) {
-        sessions.value[idx] = { ...sessions.value[idx], ...sessionInfo, status: 'connecting', error: undefined }
+        sessions.value[idx] = {
+          ...sessions.value[idx],
+          ...sessionInfo,
+          config: cleanConfig,
+          status: 'connecting',
+          error: undefined
+        }
       } else {
-        sessions.value.push(sessionInfo)
+        sessions.value.push({ ...sessionInfo, config: cleanConfig })
       }
     } else {
-      sessions.value.push(sessionInfo)
+      sessions.value.push({ ...sessionInfo, config: cleanConfig })
       activeSessionId.value = sessionInfo.id
     }
     return sessionInfo
@@ -252,6 +265,10 @@ export const useTerminalStore = defineStore('terminal', () => {
     } finally {
       const index = sessions.value.findIndex((s) => s.id === sessionId)
       if (index >= 0) {
+        const closed = sessions.value[index]
+        if (closed?.config && typeof closed.config === 'object') {
+          closed.config = stripSensitiveServerFields(closed.config)
+        }
         sessions.value.splice(index, 1)
       }
       delete sessionStats.value[sessionId]

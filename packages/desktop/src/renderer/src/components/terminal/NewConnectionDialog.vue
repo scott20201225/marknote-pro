@@ -241,7 +241,12 @@ import { Monitor, Connection, Cpu, Share, Refresh } from '@element-plus/icons-vu
 import { ElMessage } from 'element-plus'
 import { t } from '@/i18n'
 import { useTerminalStore } from '@/store/terminal'
-import type { ITerminalConnectionConfig, TerminalProtocolType } from '@shared/types/terminal'
+import {
+  SENSITIVE_SERVER_FIELDS,
+  stripSensitiveServerFields,
+  type ITerminalConnectionConfig,
+  type TerminalProtocolType
+} from '@shared/types/terminal'
 
 const emit = defineEmits<{
   (e: 'connect', config: ITerminalConnectionConfig): void
@@ -355,14 +360,14 @@ function buildConfig(): ITerminalConnectionConfig {
 
 async function handleSaveOnly(): Promise<void> {
   const config = buildConfig()
-  await terminalStore.saveServer(config)
+  await terminalStore.saveServer(stripSensitiveServerFields(config))
   ElMessage.success(t('terminal.dialog.saveSuccess'))
   visible.value = false
 }
 
 async function handleSaveAndConnect(): Promise<void> {
   const config = buildConfig()
-  await terminalStore.saveServer(config)
+  await terminalStore.saveServer(stripSensitiveServerFields(config))
   visible.value = false
   emit('connect', config)
 }
@@ -402,8 +407,17 @@ function open(config?: Partial<ITerminalConnectionConfig>): void {
   }
 }
 
+function clearSensitiveFields(): void {
+  for (const key of SENSITIVE_SERVER_FIELDS) {
+    if (Object.prototype.hasOwnProperty.call(form, key)) {
+      ;(form as any)[key] = ''
+    }
+  }
+}
+
 function handleClosed(): void {
   latencyResult.value = null
+  clearSensitiveFields()
 }
 
 defineExpose({

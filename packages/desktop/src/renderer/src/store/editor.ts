@@ -25,6 +25,7 @@ import { useMainStore } from '.'
 import { t } from '../i18n'
 import { debouncedSendBufferedState, sendBufferedState } from './bufferedState'
 import { addHeadingNumbersToToc } from '../util/titleNumbering'
+import { stripSensitiveServerFields } from '@shared/types/terminal'
 import type {
   BootstrapEditorConfig,
   IFileState,
@@ -1906,6 +1907,10 @@ export const useEditorStore = defineStore('editor', {
       }
 
       if (file.isTerminal) {
+        if (file.terminalConfig && typeof file.terminalConfig === 'object') {
+          file.terminalConfig = stripSensitiveServerFields(file.terminalConfig)
+          delete file.terminalConfig
+        }
         if (file.terminalSessionId) {
           const terminalStore = useTerminalStore()
           void terminalStore.disconnect(file.terminalSessionId)
@@ -2058,6 +2063,10 @@ export const useEditorStore = defineStore('editor', {
         }
 
         if (closed?.isTerminal) {
+          if (closed.terminalConfig && typeof closed.terminalConfig === 'object') {
+            closed.terminalConfig = stripSensitiveServerFields(closed.terminalConfig)
+            delete closed.terminalConfig
+          }
           if (closed.terminalSessionId) {
             const terminalStore = useTerminalStore()
             void terminalStore.disconnect(closed.terminalSessionId)
