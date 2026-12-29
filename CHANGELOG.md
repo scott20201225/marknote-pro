@@ -1,5 +1,21 @@
 # Changelog
 
+## [1.4.7] - 2026-12-29
+
+### 🔐 SSH / SFTP 与终端堡垒机增强 / SSH, SFTP & Bastion Terminal
+
+- **跳板机/堡垒机 SFTP 与 ZMODEM 双模式传输**：支持堡垒机间接跳转目标 Shell 自动探测与后台分片 / 主终端 ZMODEM（`sz`/`rz`）双模式按需选择；新增并发分片传输、原子替换写前备份、失败/进行中传输取消确认、任务列表清除与隐藏，以及命令执行与空闲状态防竞态锁、预选上传队列 TTL 与手动 `sz`/`rz` 保护机制。
+- **主机密钥校验与跨 Shell 适配**：新增 SSH Host Key TOFU 验证、敏感凭证纯内存隔离与启动清洗、隐藏终端 `resize` 防刷屏修复，以及 `fish` / `csh` / `tcsh` 终端探针自适应。
+
+### ✨ 编辑器与快捷笔记 / Editor & Quick Notes
+
+- **快速笔记入口与快捷键**：侧边栏新增快速笔记按钮并绑定 `Control+Shift+2` 快捷键，一键在 `Documents/FastNotes` 创建并打开笔记。
+- **贴图与选区体验优化**：放开贴图窗口宽高上限并在超屏时将工具栏安全限位在可视区内；分离行首功能按钮与文本选区浮动工具栏、相邻有序列表智能连续编号，并支持从行首/选区菜单将文本转为代码块与提示框（Admonition）。
+
+### 🚀 多平台发布与工程化 / Release Engineering
+
+- **云端分平台开关与本地补传合并**：支持通过 `RELEASE_SKIP_PLATFORMS` / `workflow_dispatch` 跳过指定云端平台构建，并配套 `scripts/upload-release-assets.sh` 实现本地产物（如 macOS Apple Silicon）增量上传及多架构 `latest*.yml`、`SHA256SUMS.txt` 自动合并。
+
 ## [1.4.6] - 2026-12-24
 
 ### 🔐 KDBX 与 SSH/Telnet 跳板机增强 / KDBX & SSH/Telnet Jump Host
