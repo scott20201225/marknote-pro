@@ -350,4 +350,241 @@ describe('SftpManager hardening', () => {
       await fs.promises.rm(dir, { recursive: true, force: true })
     }
   })
+
+  it('uploads multi-chunk files concurrently, throttles transferring events, and reassembles bytes cleanly', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-concurrent-up-'))
+    const payload = Buffer.alloc(160 * 1024)
+    for (let i = 0; i < payload.length; i++) payload[i] = (i * 31) & 0xff
+    const localFile = path.join(dir, 'large.bin')
+    await fs.promises.writeFile(localFile, payload)
+
+    const remoteFiles = new Map<string, Buffer>()
+    let openTempPath = ''
+    let inFlightWrites = 0
+    let maxInFlightWrites = 0
+    const pendingCallbacks: Array<() => void> = []
+    const events: any[] = []
+
+    try {
+      const fakeSftp = {
+        open: (remotePath: string, _flags: string, cb: (err: any, handle?: Buffer) => void) => {
+          openTempPath = remotePath
+          remoteFiles.set(remotePath, Buffer.alloc(payload.length))
+          cb(null, Buffer.from('up-handle'))
+        },
+        write: (_handle: Buffer, buf: Buffer, off: number, len: number, pos: number, cb: (err?: any) => void) => {
+          inFlightWrites++
+          maxInFlightWrites = Math.max(maxInFlightWrites, inFlightWrites)
+          const target = remoteFiles.get(openTempPath)!
+          buf.copy(target, pos, off, off + len)
+          pendingCallbacks.push(() => {
+            inFlightWrites--
+            cb(null)
+          })
+          if (pendingCallbacks.length >= 2) {
+            while (pendingCallbacks.length > 0) pendingCallbacks.shift()!()
+          } else {
+            setTimeout(() => {
+              while (pendingCallbacks.length > 0) pendingCallbacks.shift()!()
+            }, 2)
+          }
+        },
+        close: (_handle: Buffer, cb: (err?: any) => void) => cb(null),
+        ext_openssh_rename: (oldPath: string, newPath: string, cb: (err?: any) => void) => {
+          const buf = remoteFiles.get(oldPath)!
+          remoteFiles.delete(oldPath)
+          remoteFiles.set(newPath, buf)
+          cb(null)
+        },
+        rename: vi.fn(),
+        unlink: vi.fn((p: string, cb: () => void) => {
+          remoteFiles.delete(p)
+          cb()
+        })
+      }
+
+      const controller = new AbortController()
+      await SftpManager.uploadFile(fakeSftp, localFile, '/remote/large.bin', (p) => events.push(p), {
+        signal: controller.signal
+      })
+
+      expect(maxInFlightWrites).toBeGreaterThan(1)
+      expect(remoteFiles.has(openTempPath)).toBe(false)
+      expect(remoteFiles.get('/remote/large.bin')?.equals(payload)).toBe(true)
+      const transferring = events.filter((e) => e.status === 'transferring')
+      // 160 KB = 5 chunks, but 200ms throttling collapses synchronous bursts
+      expect(transferring.length).toBeLessThan(5)
+      expect(transferring.every((e) => e.percent <= 99)).toBe(true)
+      expect(events[events.length - 1]).toMatchObject({ status: 'completed', percent: 100 })
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('handles 0-byte concurrent upload cleanly', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-concurrent-empty-'))
+    const localFile = path.join(dir, 'empty.txt')
+    await fs.promises.writeFile(localFile, '')
+    const writtenPaths: string[] = []
+    const renamed: Array<[string, string]> = []
+    const events: any[] = []
+
+    try {
+      const fakeSftp = {
+        open: (remotePath: string, _flags: string, cb: (err: any, handle?: Buffer) => void) => {
+          writtenPaths.push(remotePath)
+          cb(null, Buffer.from('h0'))
+        },
+        write: vi.fn(),
+        close: (_handle: Buffer, cb: (err?: any) => void) => cb(null),
+        ext_openssh_rename: (oldPath: string, newPath: string, cb: (err?: any) => void) => {
+          renamed.push([oldPath, newPath])
+          cb(null)
+        },
+        rename: vi.fn(),
+        unlink: vi.fn((_p: string, cb: () => void) => cb())
+      }
+
+      await SftpManager.uploadFile(fakeSftp, localFile, '/remote/empty.txt', (p) => events.push(p), {
+        signal: new AbortController().signal
+      })
+
+      expect(fakeSftp.write).not.toHaveBeenCalled()
+      expect(renamed).toEqual([[writtenPaths[0], '/remote/empty.txt']])
+      expect(events[events.length - 1]).toMatchObject({ status: 'completed', percent: 100, totalBytes: 0 })
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('downloads concurrently with short reads and out-of-order chunks, and cleans temp on abort', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-concurrent-down-'))
+    const sourceData = Buffer.alloc(160 * 1024)
+    for (let i = 0; i < sourceData.length; i++) sourceData[i] = (i * 17 + 3) & 0xff
+    const localOut = path.join(dir, 'downloaded.bin')
+    const events: any[] = []
+    let inFlightReads = 0
+    let maxInFlightReads = 0
+    const queuedReads: Array<() => void> = []
+
+    try {
+      const fakeSftp = {
+        open: (_remotePath: string, _flags: string, cb: (err: any, handle?: Buffer) => void) => {
+          cb(null, Buffer.from('down-handle'))
+        },
+        fstat: (_handle: Buffer, cb: (err: any, stats?: { size: number }) => void) => {
+          cb(null, { size: sourceData.length })
+        },
+        read: (_handle: Buffer, buf: Buffer, off: number, len: number, pos: number, cb: (err: any, nb?: number) => void) => {
+          inFlightReads++
+          maxInFlightReads = Math.max(maxInFlightReads, inFlightReads)
+          // Simulate short read (max 10 KB) + reverse execution order
+          const n = Math.min(len, 10 * 1024, Math.max(0, sourceData.length - pos))
+          sourceData.copy(buf, off, pos, pos + n)
+          queuedReads.push(() => {
+            inFlightReads--
+            cb(null, n)
+          })
+          if (queuedReads.length >= 2) {
+            while (queuedReads.length > 0) queuedReads.pop()!()
+          } else {
+            setTimeout(() => {
+              while (queuedReads.length > 0) queuedReads.pop()!()
+            }, 2)
+          }
+        },
+        close: (_handle: Buffer, cb: (err?: any) => void) => cb(null)
+      }
+
+      await SftpManager.downloadFile(fakeSftp, '/remote/downloaded.bin', localOut, (p) => events.push(p), {
+        signal: new AbortController().signal
+      })
+
+      expect(maxInFlightReads).toBeGreaterThan(1)
+      const actual = await fs.promises.readFile(localOut)
+      expect(actual.equals(sourceData)).toBe(true)
+      const remainingFiles = await fs.promises.readdir(dir)
+      expect(remainingFiles).toEqual(['downloaded.bin'])
+      expect(events.filter((e) => e.status === 'transferring').every((e) => e.percent <= 99)).toBe(true)
+      expect(events[events.length - 1]).toMatchObject({ status: 'completed', percent: 100 })
+
+      // Verify abort mid-download cleans temp file and preserves existing target file
+      await fs.promises.writeFile(localOut, 'existing-content')
+      const abortController = new AbortController()
+      let closedOnAbort = false
+      const abortSftp = {
+        open: (_p: string, _f: string, cb: (err: any, h?: Buffer) => void) => cb(null, Buffer.from('abort-h')),
+        fstat: (_h: Buffer, cb: (err: any, s?: { size: number }) => void) => cb(null, { size: 128 * 1024 }),
+        read: (_h: Buffer, _b: Buffer, _o: number, _l: number, _pos: number, _cb: (err: any, nb?: number) => void) => {
+          abortController.abort()
+        },
+        close: (_h: Buffer, cb: (err?: any) => void) => {
+          closedOnAbort = true
+          cb(null)
+        }
+      }
+
+      await expect(
+        SftpManager.downloadFile(abortSftp, '/remote/downloaded.bin', localOut, () => {}, {
+          signal: abortController.signal
+        })
+      ).rejects.toMatchObject({
+        code: 'SFTP_TRANSFER_CANCELLED',
+        message: 'Transfer cancelled'
+      })
+
+      expect(closedOnAbort).toBe(true)
+      expect(await fs.promises.readFile(localOut, 'utf8')).toBe('existing-content')
+      expect(await fs.promises.readdir(dir)).toEqual(['downloaded.bin'])
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('unlinks remote temp file and closes handles on concurrent upload abort', async () => {
+    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-concurrent-up-abort-'))
+    const localFile = path.join(dir, 'abort-up.bin')
+    await fs.promises.writeFile(localFile, Buffer.alloc(128 * 1024, 9))
+    const controller = new AbortController()
+    let tempPath = ''
+    const unlinked: string[] = []
+    let closedHandle = false
+
+    try {
+      const fakeSftp = {
+        open: (remotePath: string, _f: string, cb: (err: any, h?: Buffer) => void) => {
+          tempPath = remotePath
+          cb(null, Buffer.from('up-abort-h'))
+        },
+        write: (_h: Buffer, _b: Buffer, _o: number, _l: number, _p: number, _cb: (err?: any) => void) => {
+          controller.abort()
+        },
+        close: (_h: Buffer, cb: (err?: any) => void) => {
+          closedHandle = true
+          cb(null)
+        },
+        rename: vi.fn(),
+        unlink: vi.fn((p: string, cb: () => void) => {
+          unlinked.push(p)
+          cb()
+        })
+      }
+
+      await expect(
+        SftpManager.uploadFile(fakeSftp, localFile, '/remote/target.bin', () => {}, {
+          signal: controller.signal
+        })
+      ).rejects.toMatchObject({
+        code: 'SFTP_TRANSFER_CANCELLED',
+        message: 'Transfer cancelled'
+      })
+
+      expect(closedHandle).toBe(true)
+      expect(tempPath).not.toBe('/remote/target.bin')
+      expect(unlinked).toEqual([tempPath])
+      expect(fakeSftp.rename).not.toHaveBeenCalled()
+    } finally {
+      await fs.promises.rm(dir, { recursive: true, force: true })
+    }
+  })
 })

@@ -5,6 +5,10 @@ import { pipeline } from 'stream/promises'
 import type { ISftpItem, ISftpTransferProgress } from '../../shared/types/terminal'
 
 const MAX_FILENAME_BYTES = 255
+const SFTP_CONCURRENT_WORKERS = 64
+const SFTP_CHUNK_SIZE = 32 * 1024
+const PROGRESS_EMIT_INTERVAL_MS = 200
+const SPEED_SAMPLE_INTERVAL_MS = 500
 
 function buildTempTransferPath(targetPath: string, pathImpl: typeof path | typeof path.posix): string {
   const dir = pathImpl.dirname(targetPath)
@@ -49,6 +53,299 @@ function createTransferCancelledError(): Error & { code: string } {
 function clampTransferringPercent(transferred: number, total: number): number {
   if (total <= 0) return 0
   return Math.min(99, Math.round((transferred / total) * 100))
+}
+
+interface TransferProgressReporter {
+  transferring: (transferredBytes: number, totalBytes: number, force?: boolean) => void
+  completed: (totalBytes: number) => void
+  error: (err: unknown, totalBytes: number, transferredBytes: number) => void
+}
+
+function createTransferProgressReporter(options: {
+  id: string
+  type: 'upload' | 'download'
+  localPath: string
+  remotePath: string
+  fileName: string
+  onProgress: (progress: ISftpTransferProgress) => void
+}): TransferProgressReporter {
+  const { id, type, localPath, remotePath, fileName, onProgress } = options
+  let lastEmitTime = 0
+  let lastSpeedTime = Date.now()
+  let lastSpeedBytes = 0
+  let speedStr = '0 B/s'
+
+  const base = {
+    id,
+    type,
+    localPath,
+    remotePath,
+    fileName,
+    name: fileName
+  }
+
+  return {
+    transferring(transferredBytes: number, totalBytes: number, force = false): void {
+      const now = Date.now()
+      const speedElapsed = (now - lastSpeedTime) / 1000
+      if (speedElapsed >= SPEED_SAMPLE_INTERVAL_MS / 1000) {
+        const byteDiff = Math.max(0, transferredBytes - lastSpeedBytes)
+        speedStr = `${SftpManager.formatBytes(byteDiff / speedElapsed)}/s`
+        lastSpeedTime = now
+        lastSpeedBytes = transferredBytes
+      }
+
+      if (!force && lastEmitTime !== 0 && now - lastEmitTime < PROGRESS_EMIT_INTERVAL_MS) {
+        return
+      }
+      lastEmitTime = now
+      onProgress({
+        ...base,
+        totalBytes,
+        transferredBytes,
+        percent: clampTransferringPercent(transferredBytes, totalBytes),
+        speedFormatted: speedStr,
+        status: 'transferring'
+      })
+    },
+    completed(totalBytes: number): void {
+      onProgress({
+        ...base,
+        totalBytes,
+        transferredBytes: totalBytes,
+        percent: 100,
+        speedFormatted: '完成',
+        status: 'completed'
+      })
+    },
+    error(err: unknown, totalBytes: number, transferredBytes: number): void {
+      const message = err instanceof Error ? err.message : String((err as any)?.message ?? err ?? 'Unknown error')
+      onProgress({
+        ...base,
+        totalBytes,
+        transferredBytes,
+        percent: 0,
+        speedFormatted: '0 B/s',
+        status: 'error',
+        error: message
+      })
+    }
+  }
+}
+
+async function sftpOpen(sftp: any, remotePath: string, flags: string): Promise<any> {
+  return new Promise((resolve, reject) => {
+    sftp.open(remotePath, flags, (err: any, handle: any) => {
+      if (err) return reject(err)
+      resolve(handle)
+    })
+  })
+}
+
+async function sftpClose(sftp: any, handle: any): Promise<void> {
+  return new Promise((resolve, reject) => {
+    sftp.close(handle, (err: any) => {
+      if (err) return reject(err)
+      resolve()
+    })
+  })
+}
+
+async function sftpCloseSafe(sftp: any, handle: any): Promise<void> {
+  if (!handle || typeof sftp?.close !== 'function') return
+  await new Promise<void>((resolve) => {
+    let settled = false
+    const done = (): void => {
+      if (settled) return
+      settled = true
+      clearTimeout(timer)
+      resolve()
+    }
+    const timer = setTimeout(done, 500)
+    try {
+      sftp.close(handle, done)
+    } catch {
+      done()
+    }
+  })
+}
+
+async function sftpStatSize(sftp: any, handle: any, remotePath: string): Promise<number | null> {
+  if (typeof sftp?.fstat === 'function') {
+    const size = await new Promise<number | null>((resolve) => {
+      try {
+        sftp.fstat(handle, (err: any, stats: any) => {
+          if (!err && stats && Number.isFinite(stats.size) && stats.size >= 0) {
+            return resolve(stats.size)
+          }
+          resolve(null)
+        })
+      } catch {
+        resolve(null)
+      }
+    })
+    if (size !== null) return size
+  }
+  if (typeof sftp?.stat === 'function') {
+    return new Promise<number | null>((resolve) => {
+      try {
+        sftp.stat(remotePath, (err: any, stats: any) => {
+          if (!err && stats && Number.isFinite(stats.size) && stats.size >= 0) {
+            return resolve(stats.size)
+          }
+          resolve(null)
+        })
+      } catch {
+        resolve(null)
+      }
+    })
+  }
+  return null
+}
+
+async function sftpReadExact(
+  sftp: any,
+  handle: any,
+  buf: Buffer,
+  len: number,
+  position: number,
+  isStopped: () => boolean
+): Promise<number> {
+  let totalRead = 0
+  while (totalRead < len) {
+    if (isStopped()) throw createTransferCancelledError()
+    const bytesRead = await new Promise<number>((resolve, reject) => {
+      sftp.read(handle, buf, totalRead, len - totalRead, position + totalRead, (err: any, nb: number, data?: Buffer) => {
+        if (err) return reject(err)
+        const n = typeof nb === 'number' ? nb : 0
+        if (n > 0 && Buffer.isBuffer(data) && data.buffer !== buf.buffer) {
+          data.copy(buf, totalRead, 0, n)
+        }
+        resolve(n)
+      })
+    })
+    if (bytesRead <= 0) {
+      throw new Error('Unexpected EOF during SFTP download')
+    }
+    totalRead += bytesRead
+  }
+  return totalRead
+}
+
+async function sftpWriteAll(
+  sftp: any,
+  handle: any,
+  buf: Buffer,
+  len: number,
+  position: number
+): Promise<void> {
+  await new Promise<void>((resolve, reject) => {
+    sftp.write(handle, buf, 0, len, position, (err: any) => {
+      if (err) return reject(err)
+      resolve()
+    })
+  })
+}
+
+async function readLocalExact(
+  handle: fs.promises.FileHandle,
+  buf: Buffer,
+  len: number,
+  position: number,
+  trackOp: <T>(promise: Promise<T>) => Promise<T>
+): Promise<number> {
+  let totalRead = 0
+  while (totalRead < len) {
+    const { bytesRead } = await trackOp(handle.read(buf, totalRead, len - totalRead, position + totalRead))
+    if (bytesRead <= 0) {
+      throw new Error('Unexpected EOF while reading local file')
+    }
+    totalRead += bytesRead
+  }
+  return totalRead
+}
+
+async function writeLocalExact(
+  handle: fs.promises.FileHandle,
+  buf: Buffer,
+  len: number,
+  position: number,
+  trackOp: <T>(promise: Promise<T>) => Promise<T>
+): Promise<void> {
+  let totalWritten = 0
+  while (totalWritten < len) {
+    const { bytesWritten } = await trackOp(handle.write(buf, totalWritten, len - totalWritten, position + totalWritten))
+    if (bytesWritten <= 0) {
+      throw new Error('Failed to write downloaded bytes to local temp file')
+    }
+    totalWritten += bytesWritten
+  }
+}
+
+async function drainPendingOps(pendingOps: Set<Promise<unknown>>): Promise<void> {
+  while (pendingOps.size > 0) {
+    await Promise.allSettled(Array.from(pendingOps))
+  }
+}
+
+async function runConcurrentTransferPool(options: {
+  totalBytes: number
+  chunkSize?: number
+  maxWorkers?: number
+  signal?: AbortSignal
+  processChunk: (offset: number, len: number, buf: Buffer, isStopped: () => boolean) => Promise<void>
+}): Promise<void> {
+  const { totalBytes, signal, processChunk } = options
+  const chunkSize = options.chunkSize ?? SFTP_CHUNK_SIZE
+  const maxWorkers = options.maxWorkers ?? SFTP_CONCURRENT_WORKERS
+
+  if (signal?.aborted) {
+    throw createTransferCancelledError()
+  }
+  if (totalBytes <= 0) return
+
+  const workerCount = Math.min(maxWorkers, Math.max(1, Math.ceil(totalBytes / chunkSize)))
+  let nextOffset = 0
+  let stopped = false
+  let abortReject: ((err: Error) => void) | null = null
+
+  const abortPromise = new Promise<never>((_resolve, reject) => {
+    abortReject = reject
+  })
+  const onAbort = (): void => {
+    stopped = true
+    abortReject?.(createTransferCancelledError())
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
+
+  const runWorker = async (): Promise<void> => {
+    const buf = Buffer.allocUnsafe(Math.min(chunkSize, totalBytes))
+    while (!stopped && !signal?.aborted) {
+      const offset = nextOffset
+      if (offset >= totalBytes) break
+      const len = Math.min(chunkSize, totalBytes - offset)
+      nextOffset = offset + len
+      await processChunk(offset, len, buf, () => stopped || Boolean(signal?.aborted))
+    }
+  }
+
+  const workersPromise = Promise.all(
+    Array.from({ length: workerCount }, () =>
+      runWorker().catch((err) => {
+        stopped = true
+        throw err
+      })
+    )
+  )
+  // Prevent unhandled rejection if a worker fails after abortPromise already rejected
+  workersPromise.catch(() => {})
+
+  try {
+    await Promise.race([workersPromise, abortPromise])
+  } finally {
+    stopped = true
+    signal?.removeEventListener('abort', onAbort)
+  }
 }
 
 async function closeStreamSafe(stream: any): Promise<void> {
@@ -205,6 +502,89 @@ export class SftpManager {
     const fileName = path.basename(localPath)
     const transferId = options?.transferId || `up_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
     const signal = options?.signal
+    const reporter = createTransferProgressReporter({
+      id: transferId,
+      type: 'upload',
+      localPath,
+      remotePath,
+      fileName,
+      onProgress
+    })
+    const canConcurrent =
+      !sftp?.isShellSftp
+      && typeof sftp?.open === 'function'
+      && typeof sftp?.write === 'function'
+      && typeof sftp?.close === 'function'
+
+    if (canConcurrent) {
+      if (signal?.aborted) {
+        const error = createTransferCancelledError()
+        reporter.error(error, totalBytes, 0)
+        throw error
+      }
+      const canRename = typeof sftp?.rename === 'function' || typeof sftp?.ext_openssh_rename === 'function'
+      const tempRemotePath = canRename ? buildTempUploadPath(remotePath) : remotePath
+      const pendingLocalOps = new Set<Promise<unknown>>()
+      const trackLocalOp = <T>(p: Promise<T>): Promise<T> => {
+        pendingLocalOps.add(p)
+        p.finally(() => pendingLocalOps.delete(p)).catch(() => {})
+        return p
+      }
+      let localHandle: fs.promises.FileHandle | null = null
+      let remoteHandle: any = null
+      let transferred = 0
+
+      try {
+        localHandle = await fs.promises.open(localPath, 'r')
+        remoteHandle = await sftpOpen(sftp, tempRemotePath, 'w')
+        reporter.transferring(0, totalBytes, true)
+
+        await runConcurrentTransferPool({
+          totalBytes,
+          signal,
+          processChunk: async (offset, len, buf, isStopped) => {
+            if (isStopped() || !localHandle) throw createTransferCancelledError()
+            const readLen = await readLocalExact(localHandle, buf, len, offset, trackLocalOp)
+            if (isStopped()) throw createTransferCancelledError()
+            await sftpWriteAll(sftp, remoteHandle, buf, readLen, offset)
+            if (isStopped()) throw createTransferCancelledError()
+            transferred += readLen
+            reporter.transferring(transferred, totalBytes)
+          }
+        })
+
+        await drainPendingOps(pendingLocalOps)
+        await localHandle.close()
+        localHandle = null
+        await sftpClose(sftp, remoteHandle)
+        remoteHandle = null
+
+        if (canRename) {
+          await promoteRemoteTempFile(sftp, tempRemotePath, remotePath)
+        }
+      } catch (err: any) {
+        const cancelled = signal?.aborted || /abort/i.test(String(err?.name || err?.message || '')) || err?.code === 'SFTP_TRANSFER_CANCELLED'
+        const error = cancelled ? createTransferCancelledError() : err
+        await drainPendingOps(pendingLocalOps)
+        if (localHandle) {
+          await localHandle.close().catch(() => {})
+          localHandle = null
+        }
+        if (remoteHandle) {
+          await sftpCloseSafe(sftp, remoteHandle)
+          remoteHandle = null
+        }
+        if (canRename || cancelled) {
+          await unlinkRemoteSafe(sftp, tempRemotePath)
+        }
+        reporter.error(error, totalBytes, transferred)
+        throw error
+      }
+
+      reporter.completed(totalBytes)
+      return
+    }
+
     const canStream =
       !sftp?.isShellSftp
       && typeof sftp?.createReadStream === 'function'
@@ -213,20 +593,7 @@ export class SftpManager {
     if (signal && canStream) {
       if (signal.aborted) {
         const error = createTransferCancelledError()
-        onProgress({
-          id: transferId,
-          type: 'upload',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes,
-          transferredBytes: 0,
-          percent: 0,
-          speedFormatted: '0 B/s',
-          status: 'error',
-          error: error.message
-        })
+        reporter.error(error, totalBytes, 0)
         throw error
       }
       const canRename = typeof sftp?.rename === 'function' || typeof sftp?.ext_openssh_rename === 'function'
@@ -234,33 +601,9 @@ export class SftpManager {
       const readStream = fs.createReadStream(localPath)
       const writeStream = sftp.createWriteStream(tempRemotePath)
       let transferred = 0
-      let lastTime = Date.now()
-      let lastBytes = 0
       readStream.on('data', (chunk: Buffer | string) => {
         transferred += Buffer.byteLength(chunk)
-        const now = Date.now()
-        const timeDiff = (now - lastTime) / 1000
-        let speedStr = '0 B/s'
-        if (timeDiff > 0.5) {
-          const byteDiff = transferred - lastBytes
-          speedStr = `${SftpManager.formatBytes(byteDiff / timeDiff)}/s`
-          lastTime = now
-          lastBytes = transferred
-        }
-        const percent = clampTransferringPercent(transferred, totalBytes)
-        onProgress({
-          id: transferId,
-          type: 'upload',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes,
-          transferredBytes: transferred,
-          percent,
-          speedFormatted: speedStr,
-          status: 'transferring'
-        })
+        reporter.transferring(transferred, totalBytes)
       })
       try {
         await pipeline(readStream, writeStream, { signal })
@@ -276,109 +619,31 @@ export class SftpManager {
         if (canRename || cancelled) {
           await unlinkRemoteSafe(sftp, tempRemotePath)
         }
-        onProgress({
-          id: transferId,
-          type: 'upload',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes,
-          transferredBytes: transferred,
-          percent: 0,
-          speedFormatted: '0 B/s',
-          status: 'error',
-          error: error?.message || String(error)
-        })
+        reporter.error(error, totalBytes, transferred)
         throw error
       }
-      onProgress({
-        id: transferId,
-        type: 'upload',
-        localPath,
-        remotePath,
-        fileName,
-        name: fileName,
-        totalBytes,
-        transferredBytes: totalBytes,
-        percent: 100,
-        speedFormatted: '完成',
-        status: 'completed'
-      })
+      reporter.completed(totalBytes)
       return
     }
 
     return new Promise((resolve, reject) => {
-      let lastTime = Date.now()
-      let lastBytes = 0
-
       sftp.fastPut(
         localPath,
         remotePath,
         {
           ...(signal ? { signal } : {}),
           step: (transferred: number, _chunk: number, total: number) => {
-            const now = Date.now()
-            const timeDiff = (now - lastTime) / 1000
-            let speedStr = '0 B/s'
-
-            if (timeDiff > 0.5) {
-              const byteDiff = transferred - lastBytes
-              speedStr = `${SftpManager.formatBytes(byteDiff / timeDiff)}/s`
-              lastTime = now
-              lastBytes = transferred
-            }
-
-            const percent = clampTransferringPercent(transferred, total)
-
-            onProgress({
-              id: transferId,
-              type: 'upload',
-              localPath,
-              remotePath,
-              fileName,
-              name: fileName,
-              totalBytes: total,
-              transferredBytes: transferred,
-              percent,
-              speedFormatted: speedStr,
-              status: 'transferring'
-            })
+            reporter.transferring(transferred, total)
           }
         },
         (err: any) => {
           if (err) {
             const error = signal?.aborted ? createTransferCancelledError() : err
-            onProgress({
-              id: transferId,
-              type: 'upload',
-              localPath,
-              remotePath,
-              fileName,
-              name: fileName,
-              totalBytes,
-              transferredBytes: 0,
-              percent: 0,
-              speedFormatted: '0 B/s',
-              status: 'error',
-              error: error?.message || String(error)
-            })
+            reporter.error(error, totalBytes, 0)
             return reject(error)
           }
 
-          onProgress({
-            id: transferId,
-            type: 'upload',
-            localPath,
-            remotePath,
-            fileName,
-            name: fileName,
-            totalBytes,
-            transferredBytes: totalBytes,
-            percent: 100,
-            speedFormatted: '完成',
-            status: 'completed'
-          })
+          reporter.completed(totalBytes)
           resolve()
         }
       )
@@ -397,6 +662,95 @@ export class SftpManager {
     const signal = options?.signal
     // Download into a sibling .tmp file first so failed/aborted transfers never overwrite existing files
     const tempPath = buildTempDownloadPath(localPath)
+    const reporter = createTransferProgressReporter({
+      id: transferId,
+      type: 'download',
+      localPath,
+      remotePath,
+      fileName,
+      onProgress
+    })
+    const canConcurrent =
+      !sftp?.isShellSftp
+      && typeof sftp?.open === 'function'
+      && typeof sftp?.read === 'function'
+      && typeof sftp?.close === 'function'
+      && (typeof sftp?.fstat === 'function' || typeof sftp?.stat === 'function')
+
+    if (canConcurrent) {
+      if (signal?.aborted) {
+        const error = createTransferCancelledError()
+        reporter.error(error, 0, 0)
+        throw error
+      }
+
+      const pendingLocalOps = new Set<Promise<unknown>>()
+      const trackLocalOp = <T>(p: Promise<T>): Promise<T> => {
+        pendingLocalOps.add(p)
+        p.finally(() => pendingLocalOps.delete(p)).catch(() => {})
+        return p
+      }
+      let remoteHandle: any = null
+      let localHandle: fs.promises.FileHandle | null = null
+      let total = 0
+      let transferred = 0
+      let fellBackToStream = false
+
+      try {
+        remoteHandle = await sftpOpen(sftp, remotePath, 'r')
+        const remoteSize = await sftpStatSize(sftp, remoteHandle, remotePath)
+        if (remoteSize === null) {
+          fellBackToStream = true
+          await sftpCloseSafe(sftp, remoteHandle)
+          remoteHandle = null
+        } else {
+          total = remoteSize
+          localHandle = await fs.promises.open(tempPath, 'w')
+          reporter.transferring(0, total, true)
+
+          await runConcurrentTransferPool({
+            totalBytes: total,
+            signal,
+            processChunk: async (offset, len, buf, isStopped) => {
+              if (isStopped() || !localHandle) throw createTransferCancelledError()
+              const readLen = await sftpReadExact(sftp, remoteHandle, buf, len, offset, isStopped)
+              if (isStopped() || !localHandle) throw createTransferCancelledError()
+              await writeLocalExact(localHandle, buf, readLen, offset, trackLocalOp)
+              if (isStopped()) throw createTransferCancelledError()
+              transferred += readLen
+              reporter.transferring(transferred, total)
+            }
+          })
+
+          await drainPendingOps(pendingLocalOps)
+          await localHandle.close()
+          localHandle = null
+          await sftpClose(sftp, remoteHandle)
+          remoteHandle = null
+
+          await fs.promises.rename(tempPath, localPath)
+          reporter.completed(total)
+          return
+        }
+      } catch (err: any) {
+        const cancelled = signal?.aborted || /abort/i.test(String(err?.name || err?.message || '')) || err?.code === 'SFTP_TRANSFER_CANCELLED'
+        const error = cancelled ? createTransferCancelledError() : err
+        await drainPendingOps(pendingLocalOps)
+        if (localHandle) {
+          await localHandle.close().catch(() => {})
+          localHandle = null
+        }
+        if (remoteHandle) {
+          await sftpCloseSafe(sftp, remoteHandle)
+          remoteHandle = null
+        }
+        await fs.promises.unlink(tempPath).catch(() => {})
+        reporter.error(error, total, transferred)
+        throw error
+      }
+      if (!fellBackToStream) return
+    }
+
     const canStream =
       !sftp?.isShellSftp
       && typeof sftp?.createReadStream === 'function'
@@ -405,20 +759,7 @@ export class SftpManager {
     if (signal && canStream) {
       if (signal.aborted) {
         const error = createTransferCancelledError()
-        onProgress({
-          id: transferId,
-          type: 'download',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes: 0,
-          transferredBytes: 0,
-          percent: 0,
-          speedFormatted: '0 B/s',
-          status: 'error',
-          error: error.message
-        })
+        reporter.error(error, 0, 0)
         throw error
       }
       const total = await new Promise<number>((resolve) => {
@@ -431,33 +772,9 @@ export class SftpManager {
       const readStream = sftp.createReadStream(remotePath)
       const writeStream = fs.createWriteStream(tempPath)
       let transferred = 0
-      let lastTime = Date.now()
-      let lastBytes = 0
       readStream.on('data', (chunk: Buffer | string) => {
         transferred += Buffer.byteLength(chunk)
-        const now = Date.now()
-        const timeDiff = (now - lastTime) / 1000
-        let speedStr = '0 B/s'
-        if (timeDiff > 0.5) {
-          const byteDiff = transferred - lastBytes
-          speedStr = `${SftpManager.formatBytes(byteDiff / timeDiff)}/s`
-          lastTime = now
-          lastBytes = transferred
-        }
-        const percent = clampTransferringPercent(transferred, total)
-        onProgress({
-          id: transferId,
-          type: 'download',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes: total,
-          transferredBytes: transferred,
-          percent,
-          speedFormatted: speedStr,
-          status: 'transferring'
-        })
+        reporter.transferring(transferred, total)
       })
       try {
         await pipeline(readStream, writeStream, { signal })
@@ -467,61 +784,21 @@ export class SftpManager {
         readStream.destroy()
         writeStream.destroy()
         await fs.promises.unlink(tempPath).catch(() => {})
-        onProgress({
-          id: transferId,
-          type: 'download',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes: total,
-          transferredBytes: transferred,
-          percent: 0,
-          speedFormatted: '0 B/s',
-          status: 'error',
-          error: error?.message || String(error)
-        })
+        reporter.error(error, total, transferred)
         throw error
       }
       try {
         await fs.promises.rename(tempPath, localPath)
       } catch (renameErr: any) {
         await fs.promises.unlink(tempPath).catch(() => {})
-        onProgress({
-          id: transferId,
-          type: 'download',
-          localPath,
-          remotePath,
-          fileName,
-          name: fileName,
-          totalBytes: total,
-          transferredBytes: transferred,
-          percent: 0,
-          speedFormatted: '0 B/s',
-          status: 'error',
-          error: renameErr?.message || String(renameErr)
-        })
+        reporter.error(renameErr, total, transferred)
         throw renameErr
       }
-      onProgress({
-        id: transferId,
-        type: 'download',
-        localPath,
-        remotePath,
-        fileName,
-        name: fileName,
-        totalBytes: total || transferred,
-        transferredBytes: total || transferred,
-        percent: 100,
-        speedFormatted: '完成',
-        status: 'completed'
-      })
+      reporter.completed(total || transferred)
       return
     }
 
     return new Promise((resolve, reject) => {
-      let lastTime = Date.now()
-      let lastBytes = 0
       let latestTotal = 0
       let latestTransferred = 0
 
@@ -531,34 +808,9 @@ export class SftpManager {
         {
           ...(signal ? { signal } : {}),
           step: (transferred: number, _chunk: number, total: number) => {
-            const now = Date.now()
-            const timeDiff = (now - lastTime) / 1000
-            let speedStr = '0 B/s'
-
-            if (timeDiff > 0.5) {
-              const byteDiff = transferred - lastBytes
-              speedStr = `${SftpManager.formatBytes(byteDiff / timeDiff)}/s`
-              lastTime = now
-              lastBytes = transferred
-            }
-
             latestTotal = total
             latestTransferred = transferred
-            const percent = clampTransferringPercent(transferred, total)
-
-            onProgress({
-              id: transferId,
-              type: 'download',
-              localPath,
-              remotePath,
-              fileName,
-              name: fileName,
-              totalBytes: total,
-              transferredBytes: transferred,
-              percent,
-              speedFormatted: speedStr,
-              status: 'transferring'
-            })
+            reporter.transferring(transferred, total)
           }
         },
         async (err: any) => {
@@ -567,20 +819,7 @@ export class SftpManager {
             if (err) {
               const error = signal?.aborted ? createTransferCancelledError() : err
               await fs.promises.unlink(tempPath).catch(() => {})
-              onProgress({
-                id: transferId,
-                type: 'download',
-                localPath,
-                remotePath,
-                fileName,
-                name: fileName,
-                totalBytes: latestTotal,
-                transferredBytes: latestTransferred,
-                percent: 0,
-                speedFormatted: '0 B/s',
-                status: 'error',
-                error: error?.message || String(error)
-              })
+              reporter.error(error, latestTotal, latestTransferred)
               return reject(error)
             }
 
@@ -589,37 +828,11 @@ export class SftpManager {
               renamed = true
             } catch (renameErr: any) {
               await fs.promises.unlink(tempPath).catch(() => {})
-              onProgress({
-                id: transferId,
-                type: 'download',
-                localPath,
-                remotePath,
-                fileName,
-                name: fileName,
-                totalBytes: latestTotal,
-                transferredBytes: latestTransferred,
-                percent: 0,
-                speedFormatted: '0 B/s',
-                status: 'error',
-                error: renameErr?.message || String(renameErr)
-              })
+              reporter.error(renameErr, latestTotal, latestTransferred)
               return reject(renameErr)
             }
 
-            onProgress({
-              id: transferId,
-              type: 'download',
-              localPath,
-              remotePath,
-              fileName,
-              name: fileName,
-              totalBytes: latestTotal,
-              transferredBytes: latestTotal,
-              percent: 100,
-              speedFormatted: '完成',
-              status: 'completed'
-            })
-
+            reporter.completed(latestTotal)
             resolve()
           } catch (callbackErr) {
             if (!renamed) {
