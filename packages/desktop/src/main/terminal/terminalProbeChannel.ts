@@ -156,10 +156,12 @@ export class TerminalProbeChannel {
     this.stream.write(data)
   }
 
-  public runCommand(command: string, timeoutMs = 5000): Promise<string> {
+  public runCommand(command: string, timeoutMs = 5000, options?: { fast?: boolean }): Promise<string> {
     if (this.disposed) return Promise.reject(busyError('Terminal channel disposed'))
     if (this.capture) return Promise.reject(busyError('Probe already running'))
-    if (!this.isIdleAtPrompt()) return Promise.reject(busyError('Terminal is busy'))
+    if (!this.isIdleAtPrompt(Date.now(), options?.fast === true)) {
+      return Promise.reject(busyError('Terminal is busy'))
+    }
 
     return new Promise<string>((resolve, reject) => {
       const token = `MT${Date.now().toString(36)}${randomBytes(6).toString('hex')}`.toUpperCase()
@@ -263,10 +265,12 @@ export class TerminalProbeChannel {
     return /^[A-Za-z0-9._-]+@[A-Za-z0-9._-]+(?:\s+[^>]*)?[>＞]\s*$/.test(last)
   }
 
-  public isIdleAtPrompt(now = Date.now()): boolean {
+  public isIdleAtPrompt(now = Date.now(), fast = false): boolean {
     if (this.disposed || this.capture || this.altScreen || this.discardingUntilPrompt) return false
-    if (now - this.lastOutputTime < 700) return false
-    if (now - this.lastInputTime < 500) return false
+    if (!fast) {
+      if (now - this.lastOutputTime < 700) return false
+      if (now - this.lastInputTime < 500) return false
+    }
     if (this.pendingInputLine.length > 0) return false
     if (this.awaitingCommandOutput) return false
 

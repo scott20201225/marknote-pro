@@ -270,7 +270,7 @@ export class SshEngineSession {
                 this.onDataCallback(msg)
               })
               if (code) {
-                console.log(`[Terminal/SSH] 自动提交 2FA 动态码: [${code}] for ${hostKey}`)
+                console.log(`[Terminal/SSH] 自动提交 2FA 动态码: [******] for ${hostKey}`)
                 responses.push(code)
                 continue
               }
@@ -873,7 +873,7 @@ export class SshEngineSession {
       err.code = 'BASTION'
       return Promise.reject(err)
     }
-    return this.probeChannel.runCommand(command, timeoutMs)
+    return this.probeChannel.runCommand(command, timeoutMs, { fast: true })
   }
 
   public async getSftpClient(): Promise<any> {

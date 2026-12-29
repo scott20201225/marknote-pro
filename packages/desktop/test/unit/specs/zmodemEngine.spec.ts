@@ -96,7 +96,8 @@ describe('ZModemSessionHandler', () => {
 
     const didAbort = handler.abort()
     expect(didAbort).toBe(true)
-    expect(handler.isSessionActive()).toBe(false)
+    // Post-abort drain keeps the session active until trailing ZMODEM noise settles.
+    expect(handler.isSessionActive()).toBe(true)
 
     // Sent exact 8 CAN + 10 BS abort sequence once
     expect(sentFrames.length).toBe(1)
@@ -113,10 +114,11 @@ describe('ZModemSessionHandler', () => {
 
     // None of the binary garbage should have hit the terminal or re-triggered ZMODEM lock
     expect(terminalChunks.join('')).toBe('')
-    expect(handler.isSessionActive()).toBe(false)
+    expect(handler.isSessionActive()).toBe(true)
 
     // Advance past quiet drain timer -> resets terminal state, prints notice, triggers prompt refresh
     vi.advanceTimersByTime(400)
+    expect(handler.isSessionActive()).toBe(false)
 
     const output = terminalChunks.join('')
     expect(output).toContain('\x1b\\\x0f\x1b[0m')

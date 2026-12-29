@@ -361,9 +361,9 @@ export interface IpcInvokeChannels {
   'mt::terminal:disconnect': { args: [sessionId: string]; ret: boolean }
   'mt::terminal:stats-refresh': { args: [sessionId: string, mode?: HardwareProbeMode]; ret: boolean }
   'mt::terminal:stats-set-active': { args: [sessionId: string, active: boolean, mode?: HardwareProbeMode]; ret: boolean }
-  'mt::terminal:sftp-list': { args: [sessionId: string, dirPath: string]; ret: ISftpItem[] }
+  'mt::terminal:sftp-list': { args: [sessionId: string, dirPath: string]; ret: { items: ISftpItem[]; currentPath: string } }
   'mt::terminal:sftp-upload': { args: [sessionId: string, localPath: string, remotePath: string]; ret: boolean }
-  'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath: string]; ret: boolean }
+  'mt::terminal:sftp-download': { args: [sessionId: string, remotePath: string, localPath?: string]; ret: boolean }
   'mt::terminal:sftp-read': { args: [sessionId: string, remotePath: string]; ret: string }
   'mt::terminal:sftp-write': { args: [sessionId: string, remotePath: string, content: string]; ret: boolean }
   'mt::terminal:sftp-mkdir': { args: [sessionId: string, remotePath: string]; ret: boolean }

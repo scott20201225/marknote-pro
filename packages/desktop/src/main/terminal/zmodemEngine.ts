@@ -320,7 +320,9 @@ export class ZModemSessionHandler {
     let tempPath: string | null = null
     try {
       const details = xfer.get_details()
-      const defaultName = details.name || 'download.bin'
+      const rawName = String(details.name || 'download.bin').replace(/\\/g, '/')
+      const baseName = path.posix.basename(rawName).replace(/[\x00-\x1f\x7f]/g, '')
+      const defaultName = baseName && baseName !== '.' && baseName !== '..' ? baseName : 'download.bin'
       const win = this.getWindow() || BrowserWindow.getFocusedWindow() || BrowserWindow.getAllWindows()[0]
 
       let defaultPath = defaultName

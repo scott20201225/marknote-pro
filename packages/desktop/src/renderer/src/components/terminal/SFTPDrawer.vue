@@ -807,7 +807,8 @@ function formatSize(bytes: number): string {
 
 function formatDate(timestamp: number): string {
   if (!timestamp) return ''
-  const d = new Date(timestamp * 1000)
+  // SFTP entries already provide milliseconds (SftpManager converts attrs.mtime seconds -> ms).
+  const d = new Date(timestamp)
   return d.toLocaleDateString() + ' ' + d.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
 }
 

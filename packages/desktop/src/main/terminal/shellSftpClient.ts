@@ -7,7 +7,7 @@ export type ShellFileCommandRunner = (command: string, timeoutMs: number) => Pro
 const READ_CHUNK_SIZE = 128 * 1024
 // Interactive shells are usually in canonical mode with a line limit around 4096
 // bytes, so each base64 upload chunk must stay well below that.
-const WRITE_CHUNK_BYTES = 1800
+const WRITE_CHUNK_BYTES = 2200
 const SENTINEL_PREFIX = '__MTRC_'
 
 const isBusyError = (err: any): boolean => {
@@ -22,10 +22,12 @@ const isBusyError = (err: any): boolean => {
  */
 export class ShellSftpClient {
   private queue: Promise<void> = Promise.resolve()
+  private aborted = false
 
   constructor(private readonly runner: ShellFileCommandRunner) {}
 
   public end(): void {
+    this.aborted = true
     // The adapter owns no transport; the terminal session owns the shell channel.
   }
 
@@ -41,10 +43,12 @@ export class ShellSftpClient {
   public readdir(resolvedPath: string, callback: (err: any, list?: any[]) => void): void {
     const dir = resolvedPath || '.'
     const command =
-      `if [ -r ${this.quote(dir)} ] && [ -x ${this.quote(dir)} ]; then ` +
-      `LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
-      `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; ` +
-      `else printf '%s' 'Permission denied'; false; fi`
+      `if [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
+      `printf '%s' 'Permission denied'; false; ` +
+      `elif ! find -- ${this.quote(dir)} -maxdepth 0 -printf '' >/dev/null 2>&1; then ` +
+      `printf '%s' 'Remote find does not support -printf'; false; ` +
+      `else LC_ALL=C find -- ${this.quote(dir)} -mindepth 1 -maxdepth 1 ` +
+      `-printf '%y\\t%s\\t%T@\\t%m\\t%f\\0' 2>/dev/null | base64 | tr -d '\\r\\n'; fi`
     this.execOk(command, 60000).then(
       (output) => {
         const decoded = Buffer.from(output.replace(/\s+/g, ''), 'base64').toString('utf8')
@@ -147,9 +151,9 @@ export class ShellSftpClient {
         let chunkIndex = 0
         while (offset < total) {
           if (stream.destroyed) return
-          const chunk = await this.readChunk(remotePath, chunkIndex)
+          const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
+          const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
           if (stream.destroyed) return
-          if (chunk.length === 0) throw new Error('读取远程文件时返回空数据')
           stream.write(chunk)
           offset += chunk.length
           chunkIndex++
@@ -163,6 +167,9 @@ export class ShellSftpClient {
   }
 
   private quote(value: string): string {
+    if (/[\r\n\0\x03\x04]/.test(value)) {
+      throw new Error('Invalid remote path: control characters are not allowed')
+    }
     return `'${value.replace(/'/g, `'\\''`)}'`
   }
 
@@ -205,7 +212,11 @@ export class ShellSftpClient {
       if (markerIndex < 0) {
         throw new Error('Shell file channel returned unexpected output')
       }
-      const exitCode = Number(lines[markerIndex].slice(`${SENTINEL_PREFIX}${token}:`.length)) || 0
+      const rawExitCode = lines[markerIndex].slice(`${SENTINEL_PREFIX}${token}:`.length).trim()
+      if (!/^\d+$/.test(rawExitCode)) {
+        throw new Error('Shell file channel returned invalid exit code')
+      }
+      const exitCode = Number(rawExitCode)
       const body = lines.slice(0, markerIndex).join('\n')
       if (exitCode !== 0) {
         const detail = body.trim()
@@ -222,12 +233,16 @@ export class ShellSftpClient {
     return size
   }
 
-  private async readChunk(remotePath: string, chunkIndex: number): Promise<Buffer> {
+  private async readChunk(remotePath: string, chunkIndex: number, expectedSize?: number): Promise<Buffer> {
     const output = await this.execOk(
       `dd if=${this.quote(remotePath)} bs=${READ_CHUNK_SIZE} skip=${chunkIndex} count=1 2>/dev/null | base64 | tr -d '\\r\\n'`,
       60000
     )
-    return Buffer.from(output.replace(/\s+/g, ''), 'base64')
+    const chunk = Buffer.from(output.replace(/\s+/g, ''), 'base64')
+    if (expectedSize !== undefined && chunk.length !== expectedSize) {
+      throw new Error(`Remote read returned ${chunk.length} bytes, expected ${expectedSize}`)
+    }
+    return chunk
   }
 
   private async uploadLocalFile(
@@ -235,8 +250,45 @@ export class ShellSftpClient {
     remotePath: string,
     step?: (transferred: number, chunk: number, total: number) => void
   ): Promise<void> {
-    const data = await fs.promises.readFile(localPath)
-    await this.writeBufferAtomic(remotePath, data, step)
+    const stats = await fs.promises.stat(localPath)
+    const total = stats.size
+    const tempPath = `${remotePath}.mt-upload-${randomBytes(4).toString('hex')}.tmp`
+    const fd = await fs.promises.open(localPath, 'r')
+    try {
+      if (total === 0) {
+        await this.execOk(`: > ${this.quote(tempPath)}`, 15000)
+        step?.(0, 0, 0)
+      } else {
+        const buffer = Buffer.allocUnsafe(WRITE_CHUNK_BYTES)
+        let offset = 0
+        let first = true
+        while (offset < total) {
+          if (this.aborted) throw new Error('SFTP session ended')
+          const { bytesRead } = await fd.read(buffer, 0, WRITE_CHUNK_BYTES, offset)
+          if (bytesRead <= 0) throw new Error('本地文件读取不完整')
+          const encoded = buffer.subarray(0, bytesRead).toString('base64')
+          const prefix = first ? `: > ${this.quote(tempPath)}; ` : ''
+          await this.execOk(
+            `${prefix}printf '%s' ${this.quote(encoded)} | base64 -d >> ${this.quote(tempPath)} 2>/dev/null`,
+            20000
+          )
+          first = false
+          offset += bytesRead
+          step?.(offset, bytesRead, total)
+        }
+      }
+      if (this.aborted) throw new Error('SFTP session ended')
+      await this.execOk(`mv -f -- ${this.quote(tempPath)} ${this.quote(remotePath)}`, 15000)
+    } catch (err) {
+      try {
+        await this.execOk(`rm -f -- ${this.quote(tempPath)}`, 5000, 2000)
+      } catch {
+        // ignore cleanup failure
+      }
+      throw err
+    } finally {
+      await fd.close().catch(() => {})
+    }
   }
 
   private async writeBufferAtomic(
@@ -281,9 +333,14 @@ export class ShellSftpClient {
   ): Promise<void> {
     const total = await this.fileSize(remotePath)
     const stream = fs.createWriteStream(localPath)
+    let streamError: Error | null = null
+    stream.on('error', (err) => {
+      streamError = err
+    })
     const writeChunk = (chunk: Buffer): Promise<void> =>
       new Promise((resolve, reject) => {
-        stream.write(chunk, (err) => (err ? reject(err) : resolve()))
+        if (streamError) return reject(streamError)
+        stream.write(chunk, (err) => (err || streamError ? reject(err || streamError) : resolve()))
       })
     const finish = (): Promise<void> =>
       new Promise((resolve, reject) => {
@@ -298,8 +355,9 @@ export class ShellSftpClient {
       let offset = 0
       let chunkIndex = 0
       while (offset < total) {
-        const chunk = await this.readChunk(remotePath, chunkIndex)
-        if (chunk.length === 0) throw new Error('读取远程文件时返回空数据')
+        if (streamError) throw streamError
+        const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
+        const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
         await writeChunk(chunk)
         offset += chunk.length
         chunkIndex++
@@ -337,6 +395,7 @@ export class BastionSftpClient {
   }
 
   public end(): void {
+    this.shell.end()
     this.closeNativeSftp()
   }
 
