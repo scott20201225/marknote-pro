@@ -1980,7 +1980,12 @@
       "hideTransfers": "タスクリストを隠す",
       "showTransfers": "タスクリストを開く",
       "dismissTransfer": "このタスクを閉じる",
-      "transferFailedBadge": "失敗"
+      "transferFailedBadge": "失敗",
+      "activeTransfersTitle": "進行中の転送",
+      "terminate": "終了",
+      "clearActiveConfirm": "{count} 件の転送が進行中です。終了すると元に戻せません。続行しますか？",
+      "dismissActiveConfirm": "この転送はまだ進行中です。終了しますか？",
+      "transferCancelled": "転送を終了しました"
     },
     "zmodem": {},
     "stats": {

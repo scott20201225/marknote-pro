@@ -2017,7 +2017,12 @@
       "hideTransfers": "隱藏工作列表",
       "showTransfers": "開啟工作列表",
       "dismissTransfer": "關閉此工作",
-      "transferFailedBadge": "失敗"
+      "transferFailedBadge": "失敗",
+      "activeTransfersTitle": "正在進行的傳輸",
+      "terminate": "終止",
+      "clearActiveConfirm": "目前有 {count} 個正在進行的傳輸，終止後無法恢復，是否繼續？",
+      "dismissActiveConfirm": "該傳輸仍在進行中，是否終止？",
+      "transferCancelled": "傳輸已終止"
     },
     "zmodem": {},
     "stats": {

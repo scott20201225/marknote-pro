@@ -50,6 +50,7 @@ export function buildAtomicReplaceCommand(tempPath: string, remotePath: string):
  * otherwise operate on the bastion itself instead of the nested target shell.
  */
 export class ShellSftpClient {
+  public readonly isShellSftp = true
   private queue: Promise<void> = Promise.resolve()
   private aborted = false
   private ddFullblockSupport: boolean | null = null
@@ -127,10 +128,10 @@ export class ShellSftpClient {
   public fastPut(
     localPath: string,
     remotePath: string,
-    options: { step?: (transferred: number, chunk: number, total: number) => void } | undefined,
+    options: { step?: (transferred: number, chunk: number, total: number) => void; signal?: AbortSignal } | undefined,
     callback: (err: any) => void
   ): void {
-    this.uploadLocalFile(localPath, remotePath, options?.step).then(
+    this.uploadLocalFile(localPath, remotePath, options?.step, options?.signal).then(
       () => callback(null),
       (err) => callback(err)
     )
@@ -139,10 +140,10 @@ export class ShellSftpClient {
   public fastGet(
     remotePath: string,
     localPath: string,
-    options: { step?: (transferred: number, chunk: number, total: number) => void } | undefined,
+    options: { step?: (transferred: number, chunk: number, total: number) => void; signal?: AbortSignal } | undefined,
     callback: (err: any) => void
   ): void {
-    this.downloadFile(remotePath, localPath, options?.step).then(
+    this.downloadFile(remotePath, localPath, options?.step, options?.signal).then(
       () => callback(null),
       (err) => callback(err)
     )
@@ -361,7 +362,8 @@ export class ShellSftpClient {
   private async uploadLocalFile(
     localPath: string,
     remotePath: string,
-    step?: (transferred: number, chunk: number, total: number) => void
+    step?: (transferred: number, chunk: number, total: number) => void,
+    signal?: AbortSignal
   ): Promise<void> {
     const stats = await fs.promises.stat(localPath)
     if (!stats.isFile()) throw new Error('Only regular files can be uploaded')
@@ -377,7 +379,7 @@ export class ShellSftpClient {
         const buffer = Buffer.allocUnsafe(WRITE_CHUNK_BYTES)
         let offset = 0
         while (offset < total) {
-          if (this.aborted) throw new Error('SFTP session ended')
+          if (this.aborted || signal?.aborted) throw new Error(signal?.aborted ? 'Transfer cancelled' : 'SFTP session ended')
           const { bytesRead } = await fd.read(buffer, 0, WRITE_CHUNK_BYTES, offset)
           if (bytesRead <= 0) throw new Error('Local file read was incomplete')
           const encoded = buffer.subarray(0, bytesRead).toString('base64')
@@ -391,7 +393,7 @@ export class ShellSftpClient {
           step?.(offset, bytesRead, total)
         }
       }
-      if (this.aborted) throw new Error('SFTP session ended')
+      if (this.aborted || signal?.aborted) throw new Error(signal?.aborted ? 'Transfer cancelled' : 'SFTP session ended')
       await this.execOk(this.atomicReplaceCommand(tempPath, remotePath), 30000)
     } catch (err) {
       if (!this.aborted) {
@@ -455,13 +457,14 @@ export class ShellSftpClient {
   private async downloadFile(
     remotePath: string,
     localPath: string,
-    step?: (transferred: number, chunk: number, total: number) => void
+    step?: (transferred: number, chunk: number, total: number) => void,
+    signal?: AbortSignal
   ): Promise<void> {
     this.onTransferActivity?.(1)
     let stream: fs.WriteStream | null = null
     try {
       const total = await this.fileSize(remotePath)
-      if (this.aborted) throw new Error('SFTP session ended')
+      if (this.aborted || signal?.aborted) throw new Error(signal?.aborted ? 'Transfer cancelled' : 'SFTP session ended')
       stream = fs.createWriteStream(localPath)
       const activeStream = stream
       let streamError: Error | null = null
@@ -485,11 +488,11 @@ export class ShellSftpClient {
       let offset = 0
       let chunkIndex = 0
       while (offset < total) {
-        if (this.aborted) throw new Error('SFTP session ended')
+        if (this.aborted || signal?.aborted) throw new Error(signal?.aborted ? 'Transfer cancelled' : 'SFTP session ended')
         if (streamError) throw streamError
         const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
         const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
-        if (this.aborted) throw new Error('SFTP session ended')
+        if (this.aborted || signal?.aborted) throw new Error(signal?.aborted ? 'Transfer cancelled' : 'SFTP session ended')
         await writeChunk(chunk)
         offset += chunk.length
         chunkIndex++

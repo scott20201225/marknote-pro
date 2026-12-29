@@ -34,6 +34,23 @@ export class TerminalManager {
   private sessions = new Map<string, AnySession>()
   private serverStore = new TerminalServerStore()
   private hostKeyStore = new TerminalHostKeyStore()
+  private sftpTransferControllers = new Map<string, { sessionId: string; controller: AbortController }>()
+
+  private cancelSftpTransfers(sessionId: string, transferIds?: string[]): boolean {
+    const ids = Array.isArray(transferIds) && transferIds.length > 0
+      ? transferIds
+      : Array.from(this.sftpTransferControllers.entries())
+          .filter(([, entry]) => entry.sessionId === sessionId)
+          .map(([id]) => id)
+    let cancelled = false
+    for (const id of ids) {
+      const entry = this.sftpTransferControllers.get(id)
+      if (!entry || entry.sessionId !== sessionId) continue
+      entry.controller.abort()
+      cancelled = true
+    }
+    return cancelled
+  }
   private pending2faResolvers = new Map<
     string,
     { resolve: (val: string) => void; sessionId: string; senderId: number }
@@ -272,6 +289,7 @@ export class TerminalManager {
 
     // 3. Disconnect
     ipcMain.handle('mt::terminal:disconnect', async (_event, sessionId: string) => {
+      this.cancelSftpTransfers(sessionId)
       this.clearPending2faForSession(sessionId)
       this.clearPendingHostKeyForSession(sessionId)
       const s = this.sessions.get(sessionId)
@@ -340,11 +358,18 @@ export class TerminalManager {
       const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       const sender = _event.sender
-      return SftpManager.uploadFile(sftp, localPath, remotePath, (progress) => {
-        if (sender && !sender.isDestroyed()) {
-          sender.send('mt::terminal:sftp-progress', { sessionId, progress })
-        }
-      })
+      const transferId = `up_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const controller = new AbortController()
+      this.sftpTransferControllers.set(transferId, { sessionId, controller })
+      try {
+        return await SftpManager.uploadFile(sftp, localPath, remotePath, (progress) => {
+          if (sender && !sender.isDestroyed()) {
+            sender.send('mt::terminal:sftp-progress', { sessionId, progress })
+          }
+        }, { transferId, signal: controller.signal })
+      } finally {
+        this.sftpTransferControllers.delete(transferId)
+      }
     })
 
     ipcMain.handle('mt::terminal:sftp-download', async (_event, sessionId: string, remotePath: string, targetLocalPath?: string) => {
@@ -394,11 +419,18 @@ export class TerminalManager {
 
       const sftp = await s.getSftpClient()
       const sender = _event.sender
-      await SftpManager.downloadFile(sftp, remotePath, localPath, (progress) => {
-        if (sender && !sender.isDestroyed()) {
-          sender.send('mt::terminal:sftp-progress', { sessionId, progress })
-        }
-      })
+      const transferId = `down_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`
+      const controller = new AbortController()
+      this.sftpTransferControllers.set(transferId, { sessionId, controller })
+      try {
+        await SftpManager.downloadFile(sftp, remotePath, localPath, (progress) => {
+          if (sender && !sender.isDestroyed()) {
+            sender.send('mt::terminal:sftp-progress', { sessionId, progress })
+          }
+        }, { transferId, signal: controller.signal })
+      } finally {
+        this.sftpTransferControllers.delete(transferId)
+      }
       return { canceled: false, localPath }
     })
 
@@ -424,6 +456,10 @@ export class TerminalManager {
       const s = this.getSshSessionOrThrow(sessionId)
       const sftp = await s.getSftpClient()
       return SftpManager.readFile(sftp, remotePath)
+    })
+
+    ipcMain.handle('mt::terminal:sftp-cancel', async (_event, sessionId: string, transferIds?: string[]) => {
+      return this.cancelSftpTransfers(sessionId, transferIds)
     })
 
     ipcMain.handle('mt::terminal:sftp-write', async (_event, sessionId: string, remotePath: string, content: string) => {

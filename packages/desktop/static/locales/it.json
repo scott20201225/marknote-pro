@@ -1980,7 +1980,12 @@
       "hideTransfers": "Nascondi elenco attività",
       "showTransfers": "Apri elenco attività",
       "dismissTransfer": "Chiudi attività",
-      "transferFailedBadge": "Fallito"
+      "transferFailedBadge": "Fallito",
+      "activeTransfersTitle": "Trasferimenti attivi",
+      "terminate": "Termina",
+      "clearActiveConfirm": "Ci sono {count} trasferimento/i attivo/i. Terminarli non è reversibile. Continuare?",
+      "dismissActiveConfirm": "Questo trasferimento è ancora in corso. Terminarlo?",
+      "transferCancelled": "Trasferimento terminato"
     },
     "zmodem": {},
     "stats": {

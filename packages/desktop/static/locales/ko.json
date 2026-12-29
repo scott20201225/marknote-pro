@@ -1980,7 +1980,12 @@
       "hideTransfers": "작업 목록 숨기기",
       "showTransfers": "작업 목록 열기",
       "dismissTransfer": "이 작업 닫기",
-      "transferFailedBadge": "실패"
+      "transferFailedBadge": "실패",
+      "activeTransfersTitle": "진행 중인 전송",
+      "terminate": "종료",
+      "clearActiveConfirm": "진행 중인 전송이 {count}개 있습니다. 종료하면 되돌릴 수 없습니다. 계속하시겠습니까?",
+      "dismissActiveConfirm": "이 전송이 아직 진행 중입니다. 종료하시겠습니까?",
+      "transferCancelled": "전송이 종료되었습니다"
     },
     "zmodem": {},
     "stats": {

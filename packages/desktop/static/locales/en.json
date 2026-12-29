@@ -1767,7 +1767,12 @@
       "deleteFailed": "Failed to delete: {error}",
       "bastionMenuHint": "Please enter the target host in the terminal first, then refresh SFTP",
       "permissionDenied": "The current account does not have permission to access this directory",
-      "fileExists": "File already exists"
+      "fileExists": "File already exists",
+      "activeTransfersTitle": "Active Transfers",
+      "terminate": "Terminate",
+      "clearActiveConfirm": "There are {count} active transfer(s). Terminating them cannot be undone. Continue?",
+      "dismissActiveConfirm": "This transfer is still in progress. Terminate it?",
+      "transferCancelled": "Transfer terminated"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM Download: {name}",

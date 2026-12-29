@@ -1980,7 +1980,12 @@
       "hideTransfers": "Görev listesini gizle",
       "showTransfers": "Görev listesini aç",
       "dismissTransfer": "Görevi kapat",
-      "transferFailedBadge": "Başarısız"
+      "transferFailedBadge": "Başarısız",
+      "activeTransfersTitle": "Aktif Transferler",
+      "terminate": "Sonlandır",
+      "clearActiveConfirm": "{count} aktif transfer var. Sonlandırmak geri alınamaz. Devam edilsin mi?",
+      "dismissActiveConfirm": "Bu transfer hâlâ devam ediyor. Sonlandırılsın mı?",
+      "transferCancelled": "Transfer sonlandırıldı"
     },
     "zmodem": {},
     "stats": {

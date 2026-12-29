@@ -1980,7 +1980,12 @@
       "hideTransfers": "Ocultar lista de tarefas",
       "showTransfers": "Abrir lista de tarefas",
       "dismissTransfer": "Fechar esta tarefa",
-      "transferFailedBadge": "Falhou"
+      "transferFailedBadge": "Falhou",
+      "activeTransfersTitle": "Transferências ativas",
+      "terminate": "Encerrar",
+      "clearActiveConfirm": "Há {count} transferência(s) ativa(s). Encerrá-las não pode ser desfeito. Continuar?",
+      "dismissActiveConfirm": "Esta transferência ainda está em andamento. Encerrá-la?",
+      "transferCancelled": "Transferência encerrada"
     },
     "zmodem": {},
     "stats": {

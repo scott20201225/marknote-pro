@@ -148,7 +148,7 @@
                 type="button"
                 class="transfer-dismiss-btn"
                 :title="t('terminal.sftp.dismissTransfer')"
-                @click="dismissTransfer(item.id)"
+                @click="dismissTransfer(item)"
               >
                 <el-icon><Close /></el-icon>
               </button>
@@ -283,6 +283,11 @@ const loading = ref(false)
 const directoryError = ref('')
 const selectedItem = ref<ISftpFileItem | null>(null)
 
+function isCancelledTransferError(input: unknown): boolean {
+  const message = input instanceof Error ? input.message : String((input as any)?.message ?? input ?? '')
+  return /transfer cancelled|aborted|cancelled/i.test(message)
+}
+
 function getSftpErrorMessage(input: unknown): string {
   let message = input instanceof Error ? input.message : typeof input === 'string' ? input : String((input as any)?.message ?? input ?? '')
   for (let i = 0; i < 3; i++) {
@@ -328,12 +333,55 @@ const hasErrorTransfer = computed(() =>
   transfers.value.some((item) => item.status === 'error')
 )
 
-function dismissTransfer(id: string): void {
-  terminalStore.dismissSftpTransfer(id)
+function isActiveTransfer(item: { status?: string }): boolean {
+  return item.status === 'pending' || item.status === 'transferring'
 }
 
-function clearAllTransfers(): void {
+async function dismissTransfer(item: { id: string; status?: string }): Promise<void> {
   if (!props.sessionId) return
+  if (isActiveTransfer(item)) {
+    try {
+      await ElMessageBox.confirm(
+        t('terminal.sftp.dismissActiveConfirm'),
+        t('terminal.sftp.activeTransfersTitle'),
+        {
+          confirmButtonText: t('terminal.sftp.terminate'),
+          cancelButtonText: t('terminal.sftp.cancel'),
+          type: 'warning'
+        }
+      )
+    } catch {
+      return
+    }
+    await terminalStore.cancelSftpTransfers(props.sessionId, [item.id])
+    ElMessage.info(t('terminal.sftp.transferCancelled'))
+  }
+  terminalStore.dismissSftpTransfer(item.id)
+}
+
+async function clearAllTransfers(): Promise<void> {
+  if (!props.sessionId) return
+  const active = transfers.value.filter(isActiveTransfer)
+  if (active.length > 0) {
+    try {
+      await ElMessageBox.confirm(
+        t('terminal.sftp.clearActiveConfirm', { count: active.length }),
+        t('terminal.sftp.activeTransfersTitle'),
+        {
+          confirmButtonText: t('terminal.sftp.terminate'),
+          cancelButtonText: t('terminal.sftp.cancel'),
+          type: 'warning'
+        }
+      )
+    } catch {
+      return
+    }
+    await terminalStore.cancelSftpTransfers(
+      props.sessionId,
+      active.map((item) => item.id)
+    )
+    ElMessage.info(t('terminal.sftp.transferCancelled'))
+  }
   terminalStore.clearSftpTransfers(props.sessionId, 'all')
 }
 
@@ -545,6 +593,7 @@ async function onFilesSelected(event: Event): Promise<void> {
       )
       ElMessage.success(t('terminal.sftp.uploadSuccess', { name: file.name }))
     } catch (e: any) {
+      if (isCancelledTransferError(e)) break
       ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: getSftpErrorMessage(e) }))
     }
   }
@@ -573,6 +622,7 @@ async function handleDrop(e: DragEvent): Promise<void> {
       )
       ElMessage.success(t('terminal.sftp.uploadSuccess', { name: file.name }))
     } catch (err: any) {
+      if (isCancelledTransferError(err)) break
       ElMessage.error(t('terminal.sftp.uploadFailed', { name: file.name, error: getSftpErrorMessage(err) }))
     }
   }
@@ -594,7 +644,9 @@ async function downloadFile(item: ISftpFileItem): Promise<void> {
     }
     ElMessage.success(t('terminal.sftp.downloadComplete', { name: item.name }))
   } catch (err: any) {
-    ElMessage.error(t('terminal.sftp.downloadFailed', { error: getSftpErrorMessage(err) }))
+    if (!isCancelledTransferError(err)) {
+      ElMessage.error(t('terminal.sftp.downloadFailed', { error: getSftpErrorMessage(err) }))
+    }
   }
 }
 

@@ -114,6 +114,17 @@ export const useTerminalStore = defineStore('terminal', () => {
     sftpTransfers.value = sftpTransfers.value.filter((t) => t.id !== transferId)
   }
 
+  async function cancelSftpTransfers(sessionId: string, transferIds?: string[]): Promise<boolean> {
+    if (!sessionId) return false
+    try {
+      return Boolean(
+        await window.electron.ipcRenderer.invoke('mt::terminal:sftp-cancel', sessionId, transferIds)
+      )
+    } catch {
+      return false
+    }
+  }
+
   function clearSftpTransfers(sessionId: string, mode: 'finished' | 'all' = 'all'): void {
     if (!sessionId) return
     const next: ITrackedSftpTransfer[] = []
@@ -447,6 +458,7 @@ export const useTerminalStore = defineStore('terminal', () => {
     setSftpTransfersVisible,
     toggleSftpTransfersVisible,
     dismissSftpTransfer,
+    cancelSftpTransfers,
     clearSftpTransfers,
     initIpcListeners,
     registerDataListener,

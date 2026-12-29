@@ -2344,7 +2344,12 @@
       "deleteFailed": "删除失败: {error}",
       "bastionMenuHint": "请先在终端中进入目标主机后再刷新 SFTP",
       "permissionDenied": "当前账号没有权限访问该目录",
-      "fileExists": "文件已存在"
+      "fileExists": "文件已存在",
+      "activeTransfersTitle": "正在进行的传输",
+      "terminate": "终止",
+      "clearActiveConfirm": "当前有 {count} 个正在进行的传输，终止后无法恢复，是否继续？",
+      "dismissActiveConfirm": "该传输仍在进行中，是否终止？",
+      "transferCancelled": "传输已终止"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM 下载文件: {name}",
