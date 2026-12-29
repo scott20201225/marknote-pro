@@ -1985,7 +1985,12 @@
       "terminate": "Sonlandır",
       "clearActiveConfirm": "{count} aktif transfer var. Sonlandırmak geri alınamaz. Devam edilsin mi?",
       "dismissActiveConfirm": "Bu transfer hâlâ devam ediyor. Sonlandırılsın mı?",
-      "transferCancelled": "Transfer sonlandırıldı"
+      "transferCancelled": "Transfer sonlandırıldı",
+      "chooseDownloadModeTitle": "İndirme Modunu Seç",
+      "chooseDownloadModeMessage": "Dolaylı bastion kabuğu üzerinden hedef ana bilgisayara bağlısınız. \"{name}\" indirme yöntemini seçin: ZMODEM modu ana terminalde doğrudan `sz` çalıştırır (daha hızlı, terminali kullanır); SFTP modu arka planda aktarır.",
+      "zmodemMode": "ZMODEM Modu (sz)",
+      "sftpMode": "SFTP Modu",
+      "zmodemStarted": "Terminalde ZMODEM (sz) indirmesi başlatıldı: {name}"
     },
     "zmodem": {},
     "stats": {

@@ -2022,7 +2022,12 @@
       "terminate": "終止",
       "clearActiveConfirm": "目前有 {count} 個正在進行的傳輸，終止後無法恢復，是否繼續？",
       "dismissActiveConfirm": "該傳輸仍在進行中，是否終止？",
-      "transferCancelled": "傳輸已終止"
+      "transferCancelled": "傳輸已終止",
+      "chooseDownloadModeTitle": "選擇下載方式",
+      "chooseDownloadModeMessage": "目前處於跳板機間接登入的目標主機，請選擇下載「{name}」的方式：ZMODEM 模式直接在主終端執行 sz（較快，會佔用主終端）；SFTP 模式背景分片傳輸（較穩定，不佔用主終端）。",
+      "zmodemMode": "ZMODEM 模式 (sz)",
+      "sftpMode": "SFTP 模式",
+      "zmodemStarted": "已在主終端執行 sz 下載: {name}"
     },
     "zmodem": {},
     "stats": {

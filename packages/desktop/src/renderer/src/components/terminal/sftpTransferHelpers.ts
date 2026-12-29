@@ -76,3 +76,19 @@ export async function confirmAndClearTransfers<T extends ActiveTransferCheckItem
 
   clearTransfers(sessionId)
 }
+
+export type SftpDownloadMode = 'sftp' | 'zmodem'
+
+export async function resolveDownloadModeWithChoice(options: {
+  sessionId: string
+  getDownloadOptions: (sessionId: string) => Promise<{ isNestedBastionShell?: boolean } | null | undefined>
+  promptMode: () => Promise<SftpDownloadMode | 'cancel'>
+}): Promise<SftpDownloadMode | 'cancel'> {
+  const { sessionId, getDownloadOptions, promptMode } = options
+  if (!sessionId) return 'cancel'
+  const info = await getDownloadOptions(sessionId)
+  if (!info?.isNestedBastionShell) {
+    return 'sftp'
+  }
+  return promptMode()
+}

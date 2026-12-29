@@ -1985,7 +1985,12 @@
       "terminate": "Termina",
       "clearActiveConfirm": "Ci sono {count} trasferimento/i attivo/i. Terminarli non è reversibile. Continuare?",
       "dismissActiveConfirm": "Questo trasferimento è ancora in corso. Terminarlo?",
-      "transferCancelled": "Trasferimento terminato"
+      "transferCancelled": "Trasferimento terminato",
+      "chooseDownloadModeTitle": "Scegli modalità di download",
+      "chooseDownloadModeMessage": "Connesso a un host di destinazione tramite shell bastion indiretta. Scegli come scaricare \"{name}\": ZMODEM esegue `sz` nel terminale principale (più veloce, occupa il terminale); SFTP trasferisce in background (più compatibile).",
+      "zmodemMode": "Modalità ZMODEM (sz)",
+      "sftpMode": "Modalità SFTP",
+      "zmodemStarted": "Download ZMODEM (sz) avviato nel terminale: {name}"
     },
     "zmodem": {},
     "stats": {

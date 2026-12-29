@@ -372,8 +372,18 @@ export class TerminalManager {
       }
     })
 
-    ipcMain.handle('mt::terminal:sftp-download', async (_event, sessionId: string, remotePath: string, targetLocalPath?: string) => {
+    ipcMain.handle('mt::terminal:sftp-download-options', async (_event, sessionId: string) => {
       const s = this.getSshSessionOrThrow(sessionId)
+      return { isNestedBastionShell: s.isNestedBastionShellActive() }
+    })
+
+    ipcMain.handle('mt::terminal:sftp-download', async (_event, sessionId: string, remotePath: string, targetLocalPath?: string, mode?: 'sftp' | 'zmodem') => {
+      const s = this.getSshSessionOrThrow(sessionId)
+
+      if (mode === 'zmodem') {
+        s.triggerZmodemDownload(remotePath)
+        return { canceled: false, mode: 'zmodem' }
+      }
 
       let localPath = targetLocalPath
       if (!localPath) {

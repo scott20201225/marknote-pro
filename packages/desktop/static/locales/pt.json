@@ -1985,7 +1985,12 @@
       "terminate": "Encerrar",
       "clearActiveConfirm": "Há {count} transferência(s) ativa(s). Encerrá-las não pode ser desfeito. Continuar?",
       "dismissActiveConfirm": "Esta transferência ainda está em andamento. Encerrá-la?",
-      "transferCancelled": "Transferência encerrada"
+      "transferCancelled": "Transferência encerrada",
+      "chooseDownloadModeTitle": "Escolher modo de download",
+      "chooseDownloadModeMessage": "Conectado a um host de destino por shell indireto de bastion. Escolha como baixar \"{name}\": o modo ZMODEM executa `sz` no terminal principal (mais rápido, ocupa o terminal); o modo SFTP transfere em segundo plano (mais compatível).",
+      "zmodemMode": "Modo ZMODEM (sz)",
+      "sftpMode": "Modo SFTP",
+      "zmodemStarted": "Download ZMODEM (sz) iniciado no terminal: {name}"
     },
     "zmodem": {},
     "stats": {

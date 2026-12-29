@@ -2349,7 +2349,12 @@
       "terminate": "终止",
       "clearActiveConfirm": "当前有 {count} 个正在进行的传输，终止后无法恢复，是否继续？",
       "dismissActiveConfirm": "该传输仍在进行中，是否终止？",
-      "transferCancelled": "传输已终止"
+      "transferCancelled": "传输已终止",
+      "chooseDownloadModeTitle": "选择下载方式",
+      "chooseDownloadModeMessage": "当前处于跳板机间接登录的目标主机，请选择下载「{name}」的方式：ZMODEM 模式直接在主终端执行 sz（更快，会占用主终端）；SFTP 模式后台分片传输（更稳定，不占用主终端）。",
+      "zmodemMode": "ZMODEM 模式 (sz)",
+      "sftpMode": "SFTP 模式",
+      "zmodemStarted": "已在主终端执行 sz 下载: {name}"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM 下载文件: {name}",

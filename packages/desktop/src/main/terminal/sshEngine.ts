@@ -17,8 +17,8 @@ import {
   type ITerminalHostKeyPrompt
 } from '../../shared/types/terminal'
 import { LinuxHardwareProbe } from './probeEngine'
-import { TerminalProbeChannel } from './terminalProbeChannel'
-import { BastionSftpClient } from './shellSftpClient'
+import { TerminalProbeChannel, quoteForCsh, quoteForFish } from './terminalProbeChannel'
+import { BastionSftpClient, quoteShellPath } from './shellSftpClient'
 import { ZModemSessionHandler } from './zmodemEngine'
 import { TerminalHostKeyStore } from './hostKeyStore'
 
@@ -503,24 +503,6 @@ export class SshEngineSession {
               if (this.shellStream && this.shellStream.writable) {
                 this.shellStream.write('\x03')
               }
-            },
-            waitForWritable: () => {
-              const stream = this.shellStream
-              if (!stream || !stream.writable || !(stream as any).writableNeedDrain) {
-                return Promise.resolve()
-              }
-              return new Promise<void>((resolve) => {
-                let settled = false
-                const done = (): void => {
-                  if (settled) return
-                  settled = true
-                  clearTimeout(timer)
-                  stream.removeListener('drain', done)
-                  resolve()
-                }
-                const timer = setTimeout(done, 1500)
-                stream.once('drain', done)
-              })
             }
           })
 
@@ -1084,7 +1066,11 @@ export class SshEngineSession {
     }
   }
 
-  private async waitForShellTransferChannelReady(): Promise<void> {
+  private async runShellSftpCommand(
+    command: string,
+    timeoutMs = 15000,
+    options?: { fast?: boolean }
+  ): Promise<string> {
     // Let a pending monitor probe take the shared shell channel first; bound
     // the wait so disconnects or stuck probes can never block SFTP forever.
     const waitDeadline = Date.now() + 10000
@@ -1117,43 +1103,34 @@ export class SshEngineSession {
       err.code = 'BASTION'
       return Promise.reject(err)
     }
+    return this.probeChannel.runCommand(command, timeoutMs, options)
   }
 
-  private async runShellSftpCommand(
-    command: string,
-    timeoutMs = 15000,
-    options?: { fast?: boolean }
-  ): Promise<string> {
-    await this.waitForShellTransferChannelReady()
-    return this.probeChannel!.runCommand(command, timeoutMs, options)
+  public isNestedBastionShellActive(): boolean {
+    return Boolean(this.config.isBastion && !(this.config.jumpHost || '').trim() && !this.shouldUseNativeBastionSftp())
   }
 
-  private async runShellZmodemTransfer(options: {
-    mode: 'receive' | 'send'
-    command: string
-    localPath: string
-    remoteName?: string
-    remoteSize?: number
-    onProgress?: (transferredBytes: number, totalBytes: number) => void
-    signal?: AbortSignal
-  }): Promise<void> {
-    await this.waitForShellTransferChannelReady()
-    if (!this.zmodemHandler || !this.probeChannel) {
-      const err: any = new Error('ZMODEM handler is unavailable')
-      err.code = 'ZMODEM_UNAVAILABLE'
-      throw err
+  public triggerZmodemDownload(remotePath: string): void {
+    if (this.status !== 'connected' || !this.shellStream || !this.shellStream.writable) {
+      throw new Error('SSH 连接未就绪或已断开')
     }
-    await this.zmodemHandler.runProgrammaticTransfer(
-      {
-        mode: options.mode,
-        localPath: options.localPath,
-        remoteName: options.remoteName,
-        remoteSize: options.remoteSize,
-        onProgress: options.onProgress,
-        signal: options.signal
-      },
-      () => this.probeChannel!.launchCommandForTransfer(options.command, { fast: true })
-    )
+    if (this.probeChannel?.isAtBastionMenu()) {
+      throw new Error(t('terminal.sftp.bastionMenuHint'))
+    }
+    if (this.zmodemHandler?.isSessionActive()) {
+      throw new Error('Terminal is busy with a file transfer')
+    }
+    // Validate control characters regardless of shell dialect before quoting
+    const posixQuoted = quoteShellPath(remotePath)
+    const dialect = this.probeChannel?.getShellDialect() ?? 'posix'
+    const quoted = dialect === 'fish'
+      ? quoteForFish(remotePath)
+      : dialect === 'csh'
+        ? quoteForCsh(remotePath)
+        : posixQuoted
+
+    this.probeChannel?.cancelActiveProbe()
+    this.shellStream.write(`sz ${quoted}\r`)
   }
 
   public async getSftpClient(): Promise<any> {
@@ -1201,32 +1178,6 @@ export class SshEngineSession {
         () => this.closeNativeSftpClient(),
         (delta) => {
           this.activeSftpTransfers = Math.max(0, this.activeSftpTransfers + delta)
-        },
-        {
-          canUseZmodem: () =>
-            this.status === 'connected' &&
-            Boolean(this.probeChannel) &&
-            Boolean(this.zmodemHandler) &&
-            !this.zmodemHandler!.isSessionActive() &&
-            !this.probeChannel!.isAtBastionMenu(),
-          runDownload: (opts) =>
-            this.runShellZmodemTransfer({
-              mode: 'receive',
-              command: opts.command,
-              localPath: opts.localPath,
-              remoteSize: opts.remoteSize,
-              onProgress: opts.onProgress,
-              signal: opts.signal
-            }),
-          runUpload: (opts) =>
-            this.runShellZmodemTransfer({
-              mode: 'send',
-              command: opts.command,
-              localPath: opts.localPath,
-              remoteName: opts.remoteName,
-              onProgress: opts.onProgress,
-              signal: opts.signal
-            })
         }
       )
       return this.sftpClient

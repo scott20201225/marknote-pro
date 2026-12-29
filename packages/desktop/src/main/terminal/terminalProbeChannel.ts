@@ -117,9 +117,6 @@ export class TerminalProbeChannel {
   private queuedInput: string[] = []
   private pendingClearLine = false
   private awaitingCommandOutput = false
-  private suppressTransferEcho = false
-  private pendingTransferEcho = ''
-  private suppressTransferEchoTimer: NodeJS.Timeout | null = null
   private discardingUntilPrompt = false
   private discardTimer: NodeJS.Timeout | null = null
   private discardIdleTimer: NodeJS.Timeout | null = null
@@ -211,40 +208,6 @@ export class TerminalProbeChannel {
     }
 
     this.stream.write(data)
-  }
-
-  public launchCommandForTransfer(command: string, options?: { fast?: boolean }): Promise<void> {
-    if (this.disposed) return Promise.reject(busyError('Terminal channel disposed'))
-    if (this.capture) return Promise.reject(busyError('Probe already running'))
-    if (!this.isIdleAtPrompt(Date.now(), options?.fast === true)) {
-      return Promise.reject(busyError('Terminal is busy'))
-    }
-
-    let wrappedCommand = `( ${command} )`
-    if (this.shellDialect === 'fish') {
-      wrappedCommand = `sh -c ${quoteForFish(command)}`
-    } else if (this.shellDialect === 'csh') {
-      wrappedCommand = `sh -c ${quoteForCsh(command)}`
-    }
-
-    if (this.suppressTransferEchoTimer) {
-      clearTimeout(this.suppressTransferEchoTimer)
-      this.suppressTransferEchoTimer = null
-    }
-    this.suppressTransferEcho = true
-    this.pendingTransferEcho = ''
-    this.suppressTransferEchoTimer = setTimeout(() => {
-      this.suppressTransferEchoTimer = null
-      if (this.suppressTransferEcho) {
-        this.suppressTransferEcho = false
-        const leftover = this.pendingTransferEcho
-        this.pendingTransferEcho = ''
-        if (leftover) this.onTerminalData(leftover)
-      }
-    }, 1200)
-
-    this.stream.write(' ' + wrappedCommand + '\r')
-    return Promise.resolve()
   }
 
   public runCommand(command: string, timeoutMs = 5000, options?: { fast?: boolean }): Promise<string> {
@@ -414,12 +377,6 @@ export class TerminalProbeChannel {
     this.queuedInput = []
     this.inputEscapeCarry = ''
     this.inputEscapeCarryTime = 0
-    this.suppressTransferEcho = false
-    this.pendingTransferEcho = ''
-    if (this.suppressTransferEchoTimer) {
-      clearTimeout(this.suppressTransferEchoTimer)
-      this.suppressTransferEchoTimer = null
-    }
     this.discardingUntilPrompt = false
     this.discardEndMarker = null
     this.discardTail = ''
@@ -486,34 +443,6 @@ export class TerminalProbeChannel {
 
   private forwardToTerminal(text: string): void {
     if (!text) return
-    if (this.suppressTransferEcho) {
-      this.pendingTransferEcho += text
-      const nlIdx = this.pendingTransferEcho.indexOf('\n')
-      if (nlIdx !== -1) {
-        const remainder = this.pendingTransferEcho.slice(nlIdx + 1)
-        this.suppressTransferEcho = false
-        this.pendingTransferEcho = ''
-        if (this.suppressTransferEchoTimer) {
-          clearTimeout(this.suppressTransferEchoTimer)
-          this.suppressTransferEchoTimer = null
-        }
-        if (remainder) {
-          this.onTerminalData(remainder)
-        }
-        return
-      }
-      if (this.pendingTransferEcho.length > 512) {
-        const flushed = this.pendingTransferEcho
-        this.suppressTransferEcho = false
-        this.pendingTransferEcho = ''
-        if (this.suppressTransferEchoTimer) {
-          clearTimeout(this.suppressTransferEchoTimer)
-          this.suppressTransferEchoTimer = null
-        }
-        this.onTerminalData(flushed)
-      }
-      return
-    }
     if (this.pendingClearLine) {
       this.pendingClearLine = false
       // Replace the old prompt line with the new prompt/output produced after

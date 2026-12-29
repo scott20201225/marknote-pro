@@ -1985,7 +1985,12 @@
       "terminate": "Arrêter",
       "clearActiveConfirm": "Il y a {count} transfert(s) actif(s). Les arrêter est irréversible. Continuer ?",
       "dismissActiveConfirm": "Ce transfert est toujours en cours. L’arrêter ?",
-      "transferCancelled": "Transfert arrêté"
+      "transferCancelled": "Transfert arrêté",
+      "chooseDownloadModeTitle": "Choisir le mode de téléchargement",
+      "chooseDownloadModeMessage": "Connecté à un hôte cible via un shell rebond indirect. Choisissez comment télécharger « {name} » : ZMODEM lance `sz` directement dans le terminal principal (plus rapide, occupe le terminal) ; SFTP transfère en arrière-plan (plus compatible).",
+      "zmodemMode": "Mode ZMODEM (sz)",
+      "sftpMode": "Mode SFTP",
+      "zmodemStarted": "Téléchargement ZMODEM (sz) lancé dans le terminal : {name}"
     },
     "zmodem": {},
     "stats": {

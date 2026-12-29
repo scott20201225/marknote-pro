@@ -1985,7 +1985,12 @@
       "terminate": "Finalizar",
       "clearActiveConfirm": "Hay {count} transferencia(s) activa(s). Finalizarlas no se puede deshacer. ¿Continuar?",
       "dismissActiveConfirm": "Esta transferencia sigue en curso. ¿Finalizarla?",
-      "transferCancelled": "Transferencia finalizada"
+      "transferCancelled": "Transferencia finalizada",
+      "chooseDownloadModeTitle": "Elegir modo de descarga",
+      "chooseDownloadModeMessage": "Conectado a un host destino mediante shell indirecta de bastión. Elija cómo descargar \"{name}\": ZMODEM ejecuta `sz` en el terminal principal (más rápido, ocupa el terminal); SFTP transfiere en segundo plano (más compatible).",
+      "zmodemMode": "Modo ZMODEM (sz)",
+      "sftpMode": "Modo SFTP",
+      "zmodemStarted": "Descarga ZMODEM (sz) iniciada en el terminal: {name}"
     },
     "zmodem": {},
     "stats": {

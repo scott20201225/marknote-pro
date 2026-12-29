@@ -1772,7 +1772,12 @@
       "terminate": "Terminate",
       "clearActiveConfirm": "There are {count} active transfer(s). Terminating them cannot be undone. Continue?",
       "dismissActiveConfirm": "This transfer is still in progress. Terminate it?",
-      "transferCancelled": "Transfer terminated"
+      "transferCancelled": "Transfer terminated",
+      "chooseDownloadModeTitle": "Choose Download Mode",
+      "chooseDownloadModeMessage": "Connected to a target host through an indirect bastion shell. Choose how to download \"{name}\": ZMODEM runs `sz` directly in the main terminal (faster, uses the terminal), while SFTP transfers in the background (more compatible, keeps terminal free).",
+      "zmodemMode": "ZMODEM Mode (sz)",
+      "sftpMode": "SFTP Mode",
+      "zmodemStarted": "Triggered ZMODEM (sz) download in terminal: {name}"
     },
     "zmodem": {
       "downloadTitle": "ZMODEM Download: {name}",

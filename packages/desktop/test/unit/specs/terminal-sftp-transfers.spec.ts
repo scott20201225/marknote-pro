@@ -226,4 +226,38 @@ describe('terminal store SFTP transfer tasks lifecycle', () => {
     expect(notifyClearFalse).not.toHaveBeenCalled()
     expect(clearSpy).toHaveBeenCalledWith('s1')
   })
+
+  it('skips download mode prompt outside nested bastion shells and respects user choice inside nested shells', async () => {
+    const { resolveDownloadModeWithChoice } = await import('@/components/terminal/sftpTransferHelpers')
+
+    const promptSpy = vi.fn(async () => 'zmodem' as const)
+    const directMode = await resolveDownloadModeWithChoice({
+      sessionId: 's1',
+      getDownloadOptions: async () => ({ isNestedBastionShell: false }),
+      promptMode: promptSpy
+    })
+    expect(directMode).toBe('sftp')
+    expect(promptSpy).not.toHaveBeenCalled()
+
+    const zmodemChosen = await resolveDownloadModeWithChoice({
+      sessionId: 's1',
+      getDownloadOptions: async () => ({ isNestedBastionShell: true }),
+      promptMode: async () => 'zmodem'
+    })
+    expect(zmodemChosen).toBe('zmodem')
+
+    const sftpChosen = await resolveDownloadModeWithChoice({
+      sessionId: 's1',
+      getDownloadOptions: async () => ({ isNestedBastionShell: true }),
+      promptMode: async () => 'sftp'
+    })
+    expect(sftpChosen).toBe('sftp')
+
+    const closedDialog = await resolveDownloadModeWithChoice({
+      sessionId: 's1',
+      getDownloadOptions: async () => ({ isNestedBastionShell: true }),
+      promptMode: async () => 'cancel'
+    })
+    expect(closedDialog).toBe('cancel')
+  })
 })

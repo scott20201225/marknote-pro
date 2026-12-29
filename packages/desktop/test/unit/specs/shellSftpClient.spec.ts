@@ -21,7 +21,6 @@ vi.mock('../../../src/main/i18n', () => ({
 import { BastionSftpClient, ShellSftpClient, buildAtomicReplaceCommand } from '../../../src/main/terminal/shellSftpClient'
 import { SftpManager } from '../../../src/main/terminal/sftpEngine'
 import { SshEngineSession } from '../../../src/main/terminal/sshEngine'
-import { ZModemSessionHandler } from '../../../src/main/terminal/zmodemEngine'
 
 const execFileAsync = promisify(execFile)
 
@@ -267,216 +266,8 @@ describe('SftpManager.downloadFile async callback error handling', () => {
   })
 })
 
-describe('ShellSftpClient ZMODEM priority, fallback, and bastion mode selection', () => {
-  it('uses sz first for shell download when available and skips dd/base64', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-sz-ok-'))
-    const localPath = path.join(dir, 'out.bin')
-    const seenCommands: string[] = []
-    const runDownload = vi.fn(async (opts: any) => {
-      await fs.promises.writeFile(opts.localPath, 'fast-zmodem-bytes')
-      opts.onProgress?.(17, 17)
-    })
-
-    try {
-      const client = new ShellSftpClient(
-        async (command) => {
-          seenCommands.push(command)
-          if (command.includes('wc -c')) return wrapSentinel(command, '17')
-          if (command.includes('command -v sz')) {
-            return wrapSentinel(command, 'sz (lrzsz) 0.12.20\n  -b, --binary\n  -e, --escape\n  -q, --quiet')
-          }
-          throw new Error(`Unexpected fallback command: ${command}`)
-        },
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload,
-          runUpload: vi.fn()
-        }
-      )
-
-      const steps: number[] = []
-      await new Promise<void>((resolve, reject) => {
-        client.fastGet(
-          '/remote/out.bin',
-          localPath,
-          { step: (transferred: number) => steps.push(transferred) },
-          (err) => (err ? reject(err) : resolve())
-        )
-      })
-
-      expect(runDownload).toHaveBeenCalledTimes(1)
-      expect(runDownload.mock.calls[0][0].command).toBe("sz -q -b -e '/remote/out.bin'")
-      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('fast-zmodem-bytes')
-      expect(steps).toEqual([17])
-      expect(seenCommands.some((cmd) => cmd.includes('dd if='))).toBe(false)
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  it('falls back to dd+base64 when sz is absent or handshake times out, but aborts on cancel', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-sz-fallback-'))
-    const localPath = path.join(dir, 'fallback.bin')
-    const runDownload = vi.fn(async () => {
-      const err: any = new Error('ZMODEM handshake timed out')
-      err.code = 'ZMODEM_HANDSHAKE_TIMEOUT'
-      throw err
-    })
-
-    try {
-      const client = new ShellSftpClient(
-        async (command) => {
-          if (command.includes('wc -c')) return wrapSentinel(command, '5')
-          if (command.includes('command -v sz')) return wrapSentinel(command, 'sz --binary')
-          if (command.includes('dd if=/dev/null')) return wrapSentinel(command, '')
-          return wrapSentinel(command, Buffer.from('hello').toString('base64'))
-        },
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload,
-          runUpload: vi.fn()
-        }
-      )
-
-      await new Promise<void>((resolve, reject) => {
-        client.fastGet('/remote/fallback.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
-      })
-
-      expect(runDownload).toHaveBeenCalledTimes(1)
-      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('hello')
-
-      // Cancellation must NOT fall back to dd+base64
-      const controller = new AbortController()
-      const ddSpy = vi.fn()
-      const cancelClient = new ShellSftpClient(
-        async (command) => {
-          if (command.includes('wc -c')) return wrapSentinel(command, '10')
-          if (command.includes('command -v sz')) return wrapSentinel(command, 'sz -b')
-          ddSpy(command)
-          return wrapSentinel(command, '')
-        },
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload: async () => {
-            controller.abort()
-            const err: any = new Error('Transfer cancelled')
-            err.code = 'SFTP_TRANSFER_CANCELLED'
-            throw err
-          },
-          runUpload: vi.fn()
-        }
-      )
-
-      await expect(
-        new Promise<void>((resolve, reject) => {
-          cancelClient.fastGet('/remote/a.bin', localPath, { signal: controller.signal }, (err) =>
-            err ? reject(err) : resolve()
-          )
-        })
-      ).rejects.toThrow('Transfer cancelled')
-      expect(ddSpy).not.toHaveBeenCalled()
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  it('falls back to dd+base64 when a mid-transfer ZMODEM protocol error occurs, and still logs real error', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-sz-proto-fallback-'))
-    const localPath = path.join(dir, 'proto-fallback.bin')
-    const runDownload = vi.fn(async () => {
-      const err: any = new Error('ZMODEM transfer failed: ZEOF offset mismatch')
-      err.code = 'ZMODEM_PROTOCOL_ERROR'
-      throw err
-    })
-
-    try {
-      const client = new ShellSftpClient(
-        async (command) => {
-          if (command.includes('wc -c')) return wrapSentinel(command, '9')
-          if (command.includes('command -v sz')) return wrapSentinel(command, 'sz --binary')
-          if (command.includes('dd if=/dev/null')) return wrapSentinel(command, '')
-          return wrapSentinel(command, Buffer.from('proto-ok!').toString('base64'))
-        },
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload,
-          runUpload: vi.fn()
-        }
-      )
-
-      await new Promise<void>((resolve, reject) => {
-        client.fastGet('/remote/proto.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
-      })
-
-      expect(runDownload).toHaveBeenCalledTimes(1)
-      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('proto-ok!')
-
-      // Second download in the same shell session should skip ZMODEM immediately
-      // without waiting for another ZMODEM handshake/stall failure, until resetProbeCache().
-      await new Promise<void>((resolve, reject) => {
-        client.fastGet('/remote/proto2.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
-      })
-      expect(runDownload).toHaveBeenCalledTimes(1)
-      expect(await fs.promises.readFile(localPath, 'utf8')).toBe('proto-ok!')
-
-      client.resetProbeCache()
-      await new Promise<void>((resolve, reject) => {
-        client.fastGet('/remote/proto3.bin', localPath, undefined, (err) => (err ? reject(err) : resolve()))
-      })
-      expect(runDownload).toHaveBeenCalledTimes(2)
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  it('uses rz first for shell upload and atomically replaces destination', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-rz-ok-'))
-    const localPath = path.join(dir, 'up.bin')
-    await fs.promises.writeFile(localPath, 'upload-payload')
-    const seenCommands: string[] = []
-    const runUpload = vi.fn(async (opts: any) => {
-      opts.onProgress?.(14, 14)
-    })
-
-    try {
-      const client = new ShellSftpClient(
-        async (command) => {
-          seenCommands.push(command)
-          if (command.includes('command -v rz')) {
-            return wrapSentinel(command, 'rz (lrzsz) 0.12.20\n  -b, --binary\n  -e, --escape\n  -y, --overwrite\n  -q, --quiet')
-          }
-          if (command.includes('mv -f')) {
-            return wrapSentinel(command, '')
-          }
-          throw new Error(`Unexpected command: ${command}`)
-        },
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload: vi.fn(),
-          runUpload
-        }
-      )
-
-      await new Promise<void>((resolve, reject) => {
-        client.fastPut(localPath, '/remote/dir/up.bin', undefined, (err) => (err ? reject(err) : resolve()))
-      })
-
-      expect(runUpload).toHaveBeenCalledTimes(1)
-      expect(runUpload.mock.calls[0][0].command).toBe("cd -- '/remote/dir' && rz -q -b -e -y")
-      expect(runUpload.mock.calls[0][0].remoteName).toMatch(/^up\.bin\.mt-upload-[a-f0-9]+\.tmp$/)
-      expect(seenCommands.some((cmd) => cmd.includes('base64 -d'))).toBe(false)
-      expect(seenCommands.some((cmd) => cmd.includes('mv -f'))).toBe(true)
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
-    }
-  })
-
-  it('routes BastionSftpClient between concurrent native SFTP and shell sz based on host state', async () => {
+describe('BastionSftpClient mode routing & SshEngineSession ZMODEM trigger', () => {
+  it('routes BastionSftpClient between concurrent native SFTP and shell chunk download based on host state', async () => {
     const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-bastion-route-'))
     const nativePayload = Buffer.from('native-fast-bytes')
     const nativeOut = path.join(dir, 'native.bin')
@@ -494,172 +285,104 @@ describe('ShellSftpClient ZMODEM priority, fallback, and bastion mode selection'
       close: (_h: Buffer, cb: any) => cb(null)
     }
 
-    const zmodemDownload = vi.fn(async (opts: any) => {
-      await fs.promises.writeFile(opts.localPath, 'shell-sz-bytes')
-    })
-
+    const shellCommands: string[] = []
     try {
       const bastion = new BastionSftpClient(
         async (command) => {
-          if (command.includes('wc -c')) return wrapSentinel(command, '14')
-          if (command.includes('command -v sz')) return wrapSentinel(command, 'sz -b -e')
-          throw new Error(`Unexpected shell fallback: ${command}`)
+          shellCommands.push(command)
+          if (command.includes('wc -c')) return wrapSentinel(command, '15')
+          if (command.includes('dd if=/dev/null')) return wrapSentinel(command, '')
+          return wrapSentinel(command, Buffer.from('shell-dd-bytes!').toString('base64'))
         },
         async () => nativeSftp,
         () => useNative,
-        () => {},
-        undefined,
-        {
-          canUseZmodem: () => true,
-          runDownload: zmodemDownload,
-          runUpload: vi.fn()
-        }
+        () => {}
       )
 
-      // 1) On bastion host: pins native SFTP concurrent engine
+      // 1) On bastion host: pins native SFTP concurrent engine without running shell commands
       await SftpManager.downloadFile(bastion, '/bastion/file.bin', nativeOut, () => {}, {
         signal: new AbortController().signal
       })
       expect(await fs.promises.readFile(nativeOut, 'utf8')).toBe('native-fast-bytes')
-      expect(zmodemDownload).not.toHaveBeenCalled()
+      expect(shellCommands).toHaveLength(0)
 
-      // 2) After entering target shell: switches to ShellSftpClient -> ZMODEM sz
+      // 2) Inside nested target shell: pins ShellSftpClient chunk transfer
       useNative = false
       await SftpManager.downloadFile(bastion, '/target/file.bin', shellOut, () => {}, {
         signal: new AbortController().signal
       })
-      expect(zmodemDownload).toHaveBeenCalledTimes(1)
-      expect(await fs.promises.readFile(shellOut, 'utf8')).toBe('shell-sz-bytes')
+      expect(await fs.promises.readFile(shellOut, 'utf8')).toBe('shell-dd-bytes!')
+      expect(shellCommands.some((cmd) => cmd.includes('dd if='))).toBe(true)
     } finally {
       await fs.promises.rm(dir, { recursive: true, force: true })
     }
   })
 
-  it('completes programmatic ZMODEM receive over a real zmodem.js loopback', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-zmodem-loop-'))
-    const tempOut = path.join(dir, 'rx.bin.tmp')
-    const payload = Buffer.alloc(64 * 1024, 0x5a)
-
-    try {
-      const ZModem = await import('zmodem.js')
-      let senderSentry: any
-      let receiverHandler: ZModemSessionHandler
-
-      receiverHandler = new ZModemSessionHandler({
-        onTerminalData: () => {},
-        sendToSession: (data) => senderSentry.consume(Buffer.from(data)),
-        getWindow: () => null
-      })
-
-      const senderDone = new Promise<void>((resolve, reject) => {
-        senderSentry = new ZModem.Sentry({
-          to_terminal: () => {},
-          sender: (octets: number[]) => receiverHandler.consume(Buffer.from(octets)),
-          on_detect: async (detection: any) => {
-            try {
-              const zsession = detection.confirm()
-              const xfer = await zsession.send_offer({ name: 'rx.bin', size: payload.length })
-              for (let off = 0; off < payload.length; off += 8192) {
-                xfer.send(payload.subarray(off, off + 8192))
-              }
-              await xfer.end()
-              await zsession.close()
-              resolve()
-            } catch (err) {
-              reject(err)
-            }
-          },
-          on_retract: () => {}
-        })
-      })
-
-      const progressEvents: number[] = []
-      await receiverHandler.runProgrammaticTransfer(
-        {
-          mode: 'receive',
-          localPath: tempOut,
-          remoteSize: payload.length,
-          onProgress: (received) => progressEvents.push(received),
-          signal: new AbortController().signal
-        },
-        () => {
-          // Simulate remote `sz` sending initial ZRQINIT frame
-          senderSentry.consume(Buffer.from('rz\r'))
-          receiverHandler.consume(Buffer.from('**\x18B00000000000000\r\n\x11'))
-        }
-      )
-
-      await senderDone
-      expect((await fs.promises.readFile(tempOut)).equals(payload)).toBe(true)
-      expect(progressEvents[progressEvents.length - 1]).toBe(payload.length)
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
+  it('detects nested bastion shell state and writes sz command to main shell on triggerZmodemDownload', () => {
+    const callbacks = {
+      onData: () => {},
+      onStatus: () => {},
+      onStats: () => {},
+      onStatsStatus: () => {},
+      on2faPrompt: async () => '',
+      onTransferProgress: () => {}
     }
-  })
 
-  it('completes programmatic ZMODEM send over a real zmodem.js loopback', async () => {
-    const dir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'sftp-zmodem-send-'))
-    const localSrc = path.join(dir, 'tx.bin')
-    const payload = Buffer.alloc(48 * 1024, 0x3c)
-    await fs.promises.writeFile(localSrc, payload)
+    const directSession = new SshEngineSession(
+      'direct',
+      { id: 'c1', name: 'direct', type: 'ssh', host: '1.2.3.4', port: 22, isBastion: false },
+      callbacks
+    )
+    expect(directSession.isNestedBastionShellActive()).toBe(false)
 
-    try {
-      const ZModem = await import('zmodem.js')
-      let receiverSentry: any
-      let senderHandler: ZModemSessionHandler
-      let receivedOfferName = ''
-      const receivedChunks: Buffer[] = []
+    const proxyJumpSession = new SshEngineSession(
+      'jump',
+      { id: 'c2', name: 'jump', type: 'ssh', host: '1.2.3.4', port: 22, isBastion: true, jumpHost: '5.6.7.8' },
+      callbacks
+    )
+    expect(proxyJumpSession.isNestedBastionShellActive()).toBe(false)
 
-      senderHandler = new ZModemSessionHandler({
-        onTerminalData: () => {},
-        sendToSession: (data) => receiverSentry.consume(Buffer.from(data)),
-        getWindow: () => null
-      })
+    const bastionSession = new SshEngineSession(
+      'bastion',
+      { id: 'c3', name: 'bastion', type: 'ssh', host: '10.0.0.1', port: 22, isBastion: true },
+      callbacks
+    )
+    expect(bastionSession.isNestedBastionShellActive()).toBe(false)
 
-      const receiverDone = new Promise<void>((resolve, reject) => {
-        receiverSentry = new ZModem.Sentry({
-          to_terminal: () => {},
-          sender: (octets: number[]) => senderHandler.consume(Buffer.from(octets)),
-          on_detect: async (detection: any) => {
-            try {
-              const zsession = detection.confirm()
-              zsession.on('offer', (xfer: any) => {
-                receivedOfferName = xfer.get_details().name
-                void xfer.accept({
-                  on_input: (chunk: Uint8Array) => receivedChunks.push(Buffer.from(chunk))
-                })
-              })
-              zsession.on('session_end', () => resolve())
-              zsession.start()
-            } catch (err) {
-              reject(err)
-            }
-          },
-          on_retract: () => {}
-        })
-      })
+    ;(bastionSession as any).probeMode = 'bastion'
+    ;(bastionSession as any).lastHardwareStats = { onBastionHost: true }
+    expect(bastionSession.isNestedBastionShellActive()).toBe(false)
 
-      const progressEvents: number[] = []
-      await senderHandler.runProgrammaticTransfer(
-        {
-          mode: 'send',
-          localPath: localSrc,
-          remoteName: 'tx.bin.tmp',
-          onProgress: (sent) => progressEvents.push(sent),
-          signal: new AbortController().signal
-        },
-        () => {
-          // Simulate remote `rz` protocol loop: ZRQINIT into receiver triggers ZRINIT -> senderHandler
-          receiverSentry.consume(Buffer.from('rz\r**\x18B00000000000000\r\n\x11'))
-        }
-      )
+    ;(bastionSession as any).lastHardwareStats = { onBastionHost: false }
+    expect(bastionSession.isNestedBastionShellActive()).toBe(true)
 
-      await receiverDone
-      expect(receivedOfferName).toBe('tx.bin.tmp')
-      expect(Buffer.concat(receivedChunks).equals(payload)).toBe(true)
-      expect(progressEvents[progressEvents.length - 1]).toBe(payload.length)
-    } finally {
-      await fs.promises.rm(dir, { recursive: true, force: true })
+    const writes: string[] = []
+    const cancelActiveProbe = vi.fn()
+    ;(bastionSession as any).status = 'connected'
+    ;(bastionSession as any).shellStream = {
+      writable: true,
+      write: (data: string) => writes.push(data)
     }
+    ;(bastionSession as any).probeChannel = {
+      isAtBastionMenu: () => false,
+      getShellDialect: () => 'posix',
+      cancelActiveProbe
+    }
+    ;(bastionSession as any).zmodemHandler = {
+      isSessionActive: () => false
+    }
+
+    bastionSession.triggerZmodemDownload("/var/log/app's file.log")
+    expect(cancelActiveProbe).toHaveBeenCalledTimes(1)
+    expect(writes).toEqual(["sz '/var/log/app'\\''s file.log'\r"])
+
+    expect(() => bastionSession.triggerZmodemDownload('/tmp/bad\nfile')).toThrow(
+      'Invalid remote path: control characters are not allowed'
+    )
+
+    ;(bastionSession as any).zmodemHandler = { isSessionActive: () => true }
+    expect(() => bastionSession.triggerZmodemDownload('/tmp/ok.log')).toThrow(
+      'Terminal is busy with a file transfer'
+    )
   })
 })

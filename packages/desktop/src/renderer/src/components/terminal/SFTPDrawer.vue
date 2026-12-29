@@ -262,7 +262,9 @@ import {
   confirmAndClearTransfers,
   confirmAndDismissTransfer,
   isActiveSftpTransfer,
-  isCancelledTransferError as matchCancelledTransferError
+  isCancelledTransferError as matchCancelledTransferError,
+  resolveDownloadModeWithChoice,
+  type SftpDownloadMode
 } from './sftpTransferHelpers'
 import { popupContextMenu, type ContextMenuItem } from '@/contextMenu/popupMenu'
 import { t } from '@/i18n'
@@ -634,11 +636,50 @@ async function downloadFile(item: ISftpFileItem): Promise<void> {
   if (!props.sessionId || item.isDirectory) return
 
   try {
+    const mode = await resolveDownloadModeWithChoice({
+      sessionId: props.sessionId,
+      getDownloadOptions: (sessionId) =>
+        window.electron.ipcRenderer.invoke('mt::terminal:sftp-download-options', sessionId),
+      promptMode: async (): Promise<SftpDownloadMode | 'cancel'> => {
+        try {
+          await ElMessageBox.confirm(
+            t('terminal.sftp.chooseDownloadModeMessage', { name: item.name }),
+            t('terminal.sftp.chooseDownloadModeTitle'),
+            {
+              confirmButtonText: t('terminal.sftp.zmodemMode'),
+              cancelButtonText: t('terminal.sftp.sftpMode'),
+              distinguishCancelAndClose: true,
+              type: 'info'
+            }
+          )
+          return 'zmodem'
+        } catch (action) {
+          return action === 'cancel' ? 'sftp' : 'cancel'
+        }
+      }
+    })
+
+    if (mode === 'cancel') return
+
+    if (mode === 'zmodem') {
+      await window.electron.ipcRenderer.invoke(
+        'mt::terminal:sftp-download',
+        props.sessionId,
+        item.path,
+        undefined,
+        'zmodem'
+      )
+      ElMessage.info(t('terminal.sftp.zmodemStarted', { name: item.name }))
+      return
+    }
+
     ElMessage.info(t('terminal.sftp.downloading', { name: item.name }))
     const res: any = await window.electron.ipcRenderer.invoke(
       'mt::terminal:sftp-download',
       props.sessionId,
-      item.path
+      item.path,
+      undefined,
+      'sftp'
     )
     if (res?.canceled) {
       return

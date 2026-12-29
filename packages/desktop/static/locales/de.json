@@ -1986,7 +1986,12 @@
       "terminate": "Beenden",
       "clearActiveConfirm": "Es gibt {count} aktive Übertragung(en). Ein Beenden kann nicht rückgängig gemacht werden. Fortfahren?",
       "dismissActiveConfirm": "Diese Übertragung läuft noch. Beenden?",
-      "transferCancelled": "Übertragung beendet"
+      "transferCancelled": "Übertragung beendet",
+      "chooseDownloadModeTitle": "Download-Modus wählen",
+      "chooseDownloadModeMessage": "Mit Zielhost über eine indirekte Bastion-Shell verbunden. Modus für \"{name}\" wählen: ZMODEM führt `sz` direkt im Hauptterminal aus (schneller, belegt das Terminal); SFTP überträgt im Hintergrund (kompatibler).",
+      "zmodemMode": "ZMODEM-Modus (sz)",
+      "sftpMode": "SFTP-Modus",
+      "zmodemStarted": "ZMODEM-Download (sz) im Terminal gestartet: {name}"
     },
     "zmodem": {},
     "stats": {

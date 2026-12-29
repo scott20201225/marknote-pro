@@ -1985,7 +1985,12 @@
       "terminate": "종료",
       "clearActiveConfirm": "진행 중인 전송이 {count}개 있습니다. 종료하면 되돌릴 수 없습니다. 계속하시겠습니까?",
       "dismissActiveConfirm": "이 전송이 아직 진행 중입니다. 종료하시겠습니까?",
-      "transferCancelled": "전송이 종료되었습니다"
+      "transferCancelled": "전송이 종료되었습니다",
+      "chooseDownloadModeTitle": "다운로드 방식 선택",
+      "chooseDownloadModeMessage": "배스천 간접 셸을 통해 대상 호스트에 연결되었습니다. \"{name}\" 다운로드 방식을 선택하세요: ZMODEM 모드는 메인 터미널에서 `sz`를 직접 실행하며(빠름, 터미널 사용), SFTP 모드는 백그라운드에서 전송합니다(호환성 우수).",
+      "zmodemMode": "ZMODEM 모드 (sz)",
+      "sftpMode": "SFTP 모드",
+      "zmodemStarted": "메인 터미널에서 ZMODEM (sz) 다운로드를 시작했습니다: {name}"
     },
     "zmodem": {},
     "stats": {
