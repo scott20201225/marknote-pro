@@ -56,7 +56,7 @@
         v-model="currentPath"
         size="small"
         :placeholder="t('terminal.sftp.pathPlaceholder')"
-        @keyup.enter="loadDir(currentPath)"
+        @keyup.enter="onPathEnter"
       >
         <template #prefix>
           <el-icon><Location /></el-icon>
@@ -290,9 +290,15 @@ const editorDialog = ref<{
   originalContent: ''
 })
 
+function onPathEnter(): void {
+  void loadDir(currentPath.value).catch(() => {})
+}
+
+let loadRequestId = 0
 async function loadDir(path: string, silentError = false): Promise<void> {
   if (!props.sessionId) return
   if (props.sessionStatus && props.sessionStatus !== 'connected') return
+  const requestId = ++loadRequestId
   loading.value = true
   if (!silentError) directoryError.value = ''
   try {
@@ -301,6 +307,7 @@ async function loadDir(path: string, silentError = false): Promise<void> {
       props.sessionId,
       path
     )
+    if (requestId !== loadRequestId) return
     const list = Array.isArray(result) ? result : result?.items
     const resolvedPath = Array.isArray(result)
       ? (result as any).currentPath
@@ -315,12 +322,13 @@ async function loadDir(path: string, silentError = false): Promise<void> {
     }
     directoryError.value = ''
   } catch (err: any) {
+    if (requestId !== loadRequestId) return
     if (!silentError) {
       directoryError.value = getSftpErrorMessage(err)
     }
     throw err
   } finally {
-    loading.value = false
+    if (requestId === loadRequestId) loading.value = false
   }
 }
 
@@ -373,10 +381,11 @@ async function promptNewFolder(): Promise<void> {
         confirmButtonText: t('terminal.sftp.create'),
         cancelButtonText: t('terminal.sftp.cancel'),
         inputValidator: (val) => {
-          if (!val || !val.trim()) {
+          const trimmed = (val || '').trim()
+          if (!trimmed) {
             return t('terminal.sftp.newFolderPrompt')
           }
-          if (/[\\/]|[\x00-\x1f\x7f]/.test(val) || val === '.' || val === '..') {
+          if (/[\\/]|[\x00-\x1f\x7f]/.test(trimmed) || trimmed === '.' || trimmed === '..') {
             return t('terminal.sftp.invalidName')
           }
           return true
@@ -553,7 +562,16 @@ function handleContextRefresh(): void {
 
 async function createFile(dirPath: string, fileName: string): Promise<void> {
   if (!props.sessionId || !fileName || !fileName.trim()) return
-  const fullPath = `${dirPath.replace(/\/$/, '')}/${fileName.trim()}`
+  const trimmedName = fileName.trim()
+  if (/[\\/]|[\x00-\x1f\x7f]/.test(trimmedName) || trimmedName === '.' || trimmedName === '..') {
+    ElMessage.error(t('terminal.sftp.invalidName'))
+    return
+  }
+  if (dirPath === currentPath.value && fileList.value.some((item) => item.name === trimmedName)) {
+    ElMessage.error(t('terminal.sftp.fileExists'))
+    return
+  }
+  const fullPath = `${dirPath.replace(/\/$/, '')}/${trimmedName}`
   try {
     await window.electron.ipcRenderer.invoke(
       'mt::terminal:sftp-write',
@@ -593,7 +611,8 @@ async function promptNewFileWithTemplate(tpl: { label: string; ext: string; defa
           if (!val || !val.trim()) {
             return t('terminal.sftp.nameCannotBeEmpty')
           }
-          if (/[/\\:\*\?"<>\|]/.test(val)) {
+          const trimmed = (val || '').trim()
+          if (/[/\\:\*\?"<>\|]|[\x00-\x1f\x7f]/.test(trimmed) || trimmed === '.' || trimmed === '..') {
             return t('terminal.sftp.invalidName')
           }
           return true
@@ -626,7 +645,8 @@ async function promptNewFileCustom(inFolder?: ISftpFileItem | null): Promise<voi
           if (!val || !val.trim()) {
             return t('terminal.sftp.nameCannotBeEmpty')
           }
-          if (/[/\\:\*\?"<>\|]/.test(val)) {
+          const trimmed = (val || '').trim()
+          if (/[/\\:\*\?"<>\|]|[\x00-\x1f\x7f]/.test(trimmed) || trimmed === '.' || trimmed === '..') {
             return t('terminal.sftp.invalidName')
           }
           return true
@@ -660,7 +680,8 @@ async function handleContextRename(item: ISftpFileItem): Promise<void> {
           if (val.trim() === item.name) {
             return t('terminal.sftp.nameUnchanged')
           }
-          if (/[/\\:\*\?"<>\|]/.test(val)) {
+          const trimmed = (val || '').trim()
+          if (/[/\\:\*\?"<>\|]|[\x00-\x1f\x7f]/.test(trimmed) || trimmed === '.' || trimmed === '..') {
             return t('terminal.sftp.invalidName')
           }
           return true
@@ -897,6 +918,11 @@ watch(
   (newSessionId, oldSessionId) => {
     if (newSessionId && newSessionId !== oldSessionId) {
       fileList.value = []
+      directoryError.value = ''
+      selectedItem.value = null
+      currentPath.value = ''
+      pathHistory.value = ['']
+      lastStatsHostKey = ''
       if (props.visible && (!props.sessionStatus || props.sessionStatus === 'connected')) {
         tryLoadInitialDir()
       }

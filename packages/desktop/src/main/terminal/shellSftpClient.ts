@@ -48,7 +48,9 @@ export class ShellSftpClient {
     try {
       const dir = resolvedPath || '.'
       const command =
-        `if [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
+        `if [ ! -e ${this.quote(dir)} ]; then printf '%s' 'No such file or directory'; false; ` +
+        `elif [ ! -d ${this.quote(dir)} ]; then printf '%s' 'Not a directory'; false; ` +
+        `elif [ ! -r ${this.quote(dir)} ] || [ ! -x ${this.quote(dir)} ]; then ` +
         `printf '%s' 'Permission denied'; false; ` +
         `elif ! find -- ${this.quote(dir)} -maxdepth 0 -printf '' >/dev/null 2>&1; then ` +
         `printf '%s' 'Remote find does not support -printf'; false; ` +
@@ -177,7 +179,7 @@ export class ShellSftpClient {
           if (stream.destroyed || this.aborted) return
           const expectedSize = Math.min(READ_CHUNK_SIZE, total - offset)
           const chunk = await this.readChunk(remotePath, chunkIndex, expectedSize)
-          if (stream.destroyed) return
+          if (stream.destroyed || this.aborted) return
           stream.write(chunk)
           offset += chunk.length
           chunkIndex++
@@ -188,6 +190,15 @@ export class ShellSftpClient {
       }
     })()
     return stream
+  }
+
+  private atomicReplaceCommand(tempPath: string, remotePath: string): string {
+    const temp = this.quote(tempPath)
+    const target = this.quote(remotePath)
+    // Preserve existing file permissions / ownership / symlink target when overwriting.
+    return `if [ -d ${target} ] && [ ! -L ${target} ]; then printf '%s' 'Is a directory'; false; ` +
+      `elif [ -e ${target} ] || [ -L ${target} ]; then cat -- ${temp} > ${target} && rm -f -- ${temp}; ` +
+      `else mv -f -- ${temp} ${target}; fi`
   }
 
   private quote(value: string): string {
@@ -306,7 +317,7 @@ export class ShellSftpClient {
         }
       }
       if (this.aborted) throw new Error('SFTP session ended')
-      await this.execOk(`mv -f -- ${this.quote(tempPath)} ${this.quote(remotePath)}`, 15000)
+      await this.execOk(this.atomicReplaceCommand(tempPath, remotePath), 30000)
     } catch (err) {
       if (!this.aborted) {
         try {
@@ -349,7 +360,7 @@ export class ShellSftpClient {
         }
       }
       if (this.aborted) throw new Error('SFTP session ended')
-      await this.execOk(`mv -f -- ${this.quote(tempPath)} ${this.quote(remotePath)}`, 15000)
+      await this.execOk(this.atomicReplaceCommand(tempPath, remotePath), 30000)
     } catch (err) {
       if (!this.aborted) {
         try {
@@ -368,6 +379,7 @@ export class ShellSftpClient {
     step?: (transferred: number, chunk: number, total: number) => void
   ): Promise<void> {
     const total = await this.fileSize(remotePath)
+    if (this.aborted) throw new Error('SFTP session ended')
     const stream = fs.createWriteStream(localPath)
     let streamError: Error | null = null
     stream.on('error', (err) => {

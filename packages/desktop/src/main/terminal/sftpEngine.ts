@@ -53,7 +53,7 @@ export class SftpManager {
     remotePath: string,
     onProgress: (progress: ISftpTransferProgress) => void
   ): Promise<void> {
-    const stats = fs.statSync(localPath)
+    const stats = await fs.promises.stat(localPath)
     const totalBytes = stats.size
     const fileName = path.basename(localPath)
     const transferId = `up_${Date.now()}_${Math.random().toString(36).substr(2, 5)}`
@@ -91,7 +91,7 @@ export class SftpManager {
               transferredBytes: transferred,
               percent,
               speedFormatted: speedStr,
-              status: percent >= 100 ? 'completed' : 'transferring'
+              status: 'transferring'
             })
           }
         },
@@ -147,6 +147,8 @@ export class SftpManager {
     return new Promise((resolve, reject) => {
       let lastTime = Date.now()
       let lastBytes = 0
+      let latestTotal = 0
+      let latestTransferred = 0
 
       sftp.fastGet(
         remotePath,
@@ -164,6 +166,8 @@ export class SftpManager {
               lastBytes = transferred
             }
 
+            latestTotal = total
+            latestTransferred = transferred
             const percent = total > 0 ? Math.round((transferred / total) * 100) : 0
 
             onProgress({
@@ -177,13 +181,13 @@ export class SftpManager {
               transferredBytes: transferred,
               percent,
               speedFormatted: speedStr,
-              status: percent >= 100 ? 'completed' : 'transferring'
+              status: 'transferring'
             })
           }
         },
-        (err: any) => {
+        async (err: any) => {
           if (err) {
-            void fs.promises.unlink(tempPath).catch(() => {})
+            await fs.promises.unlink(tempPath).catch(() => {})
             onProgress({
               id: transferId,
               type: 'download',
@@ -191,8 +195,8 @@ export class SftpManager {
               remotePath,
               fileName,
               name: fileName,
-              totalBytes: 0,
-              transferredBytes: 0,
+              totalBytes: latestTotal,
+              transferredBytes: latestTransferred,
               percent: 0,
               speedFormatted: '0 B/s',
               status: 'error',
@@ -210,8 +214,8 @@ export class SftpManager {
                 remotePath,
                 fileName,
                 name: fileName,
-                totalBytes: 0,
-                transferredBytes: 0,
+                totalBytes: latestTotal,
+                transferredBytes: latestTotal,
                 percent: 100,
                 speedFormatted: '完成',
                 status: 'completed'
@@ -219,8 +223,8 @@ export class SftpManager {
 
               resolve()
             },
-            (renameErr: any) => {
-              void fs.promises.unlink(tempPath).catch(() => {})
+            async (renameErr: any) => {
+              await fs.promises.unlink(tempPath).catch(() => {})
               onProgress({
                 id: transferId,
                 type: 'download',
@@ -228,8 +232,8 @@ export class SftpManager {
                 remotePath,
                 fileName,
                 name: fileName,
-                totalBytes: 0,
-                transferredBytes: 0,
+                totalBytes: latestTotal,
+                transferredBytes: latestTransferred,
                 percent: 0,
                 speedFormatted: '0 B/s',
                 status: 'error',

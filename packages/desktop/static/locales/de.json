@@ -1959,7 +1959,8 @@
     "twoFactor": {},
     "sftp": {
       "bastionMenuHint": "Bitte wechseln Sie zuerst im Terminal zum Zielhost und aktualisieren Sie dann SFTP",
-      "permissionDenied": "Das aktuelle Konto hat keine Berechtigung für dieses Verzeichnis"
+      "permissionDenied": "Das aktuelle Konto hat keine Berechtigung für dieses Verzeichnis",
+      "fileExists": "Datei existiert bereits"
     },
     "zmodem": {},
     "stats": {

@@ -189,6 +189,24 @@ export class SshEngineSession {
       this.currentRows = rows
     }
     this.cleanupJump()
+    if (this.sftpClient) {
+      try {
+        this.sftpClient.end()
+      } catch {
+        // ignore
+      }
+      this.sftpClient = null
+    }
+    this.closeNativeSftpClient()
+    if (this.shellStream) {
+      this.shellStream.removeAllListeners()
+      try {
+        this.shellStream.end()
+      } catch {
+        // ignore
+      }
+      this.shellStream = null
+    }
     if (this.client) {
       try {
         this.client.removeAllListeners()
@@ -862,7 +880,9 @@ export class SshEngineSession {
         return Promise.reject(new Error(t('terminal.sftp.waitAuth')))
       }
       if (Date.now() >= waitDeadline) {
-        return Promise.reject(new Error('Timed out waiting for monitor probe'))
+        const err: any = new Error('Timed out waiting for monitor probe')
+        err.code = 'BUSY'
+        return Promise.reject(err)
       }
       await new Promise((resolve) => setTimeout(resolve, 50))
     }
@@ -956,12 +976,30 @@ export class SshEngineSession {
     if (!this.client || this.status !== 'connected') {
       return Promise.reject(new Error('SSH 连接未就绪或已断开'))
     }
+    const activeClient = this.client
     this.sftpPromise = new Promise((resolve, reject) => {
-      this.client.sftp((err: any, sftp: any) => {
-        if (err) {
-          console.error(`[Terminal/SSH] Failed to open SFTP channel:`, err)
+      let settled = false
+      const timer = setTimeout(() => {
+        if (settled) return
+        settled = true
+        this.sftpPromise = null
+        reject(new Error('打开 SFTP 通道超时'))
+      }, 10000)
+      activeClient.sftp((err: any, sftp: any) => {
+        if (settled) {
+          try {
+            sftp?.end?.()
+          } catch {
+            // ignore
+          }
+          return
+        }
+        settled = true
+        clearTimeout(timer)
+        if (err || activeClient !== this.client || this.status !== 'connected') {
+          if (err) console.error(`[Terminal/SSH] Failed to open SFTP channel:`, err)
           this.sftpPromise = null
-          return reject(err)
+          return reject(err || new Error('SSH 连接未就绪或已断开'))
         }
         this.nativeSftpClient = sftp
         sftp.on('close', () => {

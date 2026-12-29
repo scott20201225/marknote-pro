@@ -91,7 +91,7 @@ export class TerminalManager {
           },
           on2faPrompt: async (prompt: string, instruction?: string) => {
             return new Promise<string>((resolve) => {
-              const promptId = `2fa_${Date.now()}`
+              const promptId = `2fa_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`
               this.pending2faResolvers.set(promptId, resolve)
               if (sender && !sender.isDestroyed()) {
                 sender.send('mt::terminal:2fa-prompt', {

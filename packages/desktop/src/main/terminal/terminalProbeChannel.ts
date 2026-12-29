@@ -404,14 +404,25 @@ export class TerminalProbeChannel {
     // so real keyboard keys (arrows/Home/End/Delete) still count as pending input.
     const cleaned = data
       .replace(/\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)/g, '')
-      .replace(/\x1b\[(?:[?>][0-9;]*c|[0-9]+;[0-9]+R|[0-9;]*t)/g, '')
+      .replace(/\x1b\[(?:[?>=][0-9;]*c|[0-9]+;[0-9]+R|[0-9;]*t)/g, '')
       .replace(/\x1b[=>]/g, '')
-    for (const ch of cleaned) {
+    for (let i = 0; i < cleaned.length; i++) {
+      const ch = cleaned[i]
       if (ch === '\r' || ch === '\n' || ch === '\x03' || ch === '\x15' || ch === '\x04') {
         this.pendingInputLine = ''
       } else if (ch === '\x7f' || ch === '\b') {
         this.pendingInputLine = this.pendingInputLine.slice(0, -1)
       } else if (ch === '\x1b') {
+        // Collapse a non-query escape sequence (arrows/Home/End/Delete...) to a
+        // single pending marker so one Backspace clears it.
+        if (cleaned[i + 1] === '[') {
+          i += 2
+          while (i < cleaned.length && /[0-9;?=> ]/.test(cleaned[i])) i++
+          if (i < cleaned.length) i++
+          i--
+        } else if (i + 1 < cleaned.length) {
+          i++
+        }
         this.pendingInputLine += 'x'
       } else if (ch >= ' ') {
         this.pendingInputLine += ch

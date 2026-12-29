@@ -1958,7 +1958,8 @@
     "twoFactor": {},
     "sftp": {
       "bastionMenuHint": "먼저 터미널에서 대상 호스트로 이동한 후 SFTP를 새로 고치세요",
-      "permissionDenied": "현재 계정에 이 디렉터리에 접근할 권한이 없습니다"
+      "permissionDenied": "현재 계정에 이 디렉터리에 접근할 권한이 없습니다",
+      "fileExists": "파일이 이미 존재합니다"
     },
     "zmodem": {},
     "stats": {
