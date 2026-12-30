@@ -36,6 +36,13 @@ export class AppTheme extends React.PureComponent<IAppThemeProps> {
   }
 
   private async ensureTheme() {
+    if (
+      document.body.classList.contains('marktextpro-theme-adapted') ||
+      document.body.classList.contains('marknotepro-theme-adapted')
+    ) {
+      return
+    }
+
     let themeToDisplay = this.props.theme
 
     if (this.props.theme === ApplicationTheme.System) {

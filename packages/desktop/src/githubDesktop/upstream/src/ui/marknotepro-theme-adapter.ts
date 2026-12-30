@@ -270,6 +270,11 @@ body.theme-dark {
   --diff-delete-hover-background-color: ${payload.isDark ? 'rgba(248, 81, 73, 0.26)' : 'rgba(207, 34, 46, 0.20)'};
   --box-overflow-shadow-background: transparent;
   --box-overflow-shadow-background-two: none;
+  --tooltip-background-color: ${floatPanelBg};
+  --tooltip-color: ${textStrong};
+  --tooltip-shadow-color: ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
+  --toolbar-tooltip-background-color: ${floatPanelBg};
+  --toolbar-tooltip-shadow-color: ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
 }
 
 html,
@@ -285,8 +290,8 @@ body.marknotepro-theme-adapted {
 }
 
 body.marknotepro-theme-adapted #desktop-app-toolbar,
-body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-dropdown:not(.open) > .toolbar-button > button:not(:hover):not(:focus),
-body.marknotepro-theme-adapted #desktop-app-toolbar .push-pull-button:not(.open) > button:not(:hover):not(:focus),
+body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-dropdown:not(.open) > .toolbar-button > button:not(:hover):not(:focus-visible),
+body.marknotepro-theme-adapted #desktop-app-toolbar .push-pull-button:not(.open) > button:not(:hover):not(:focus-visible),
 body.marknotepro-theme-adapted #repository,
 body.marknotepro-theme-adapted #repository-sidebar,
 body.marknotepro-theme-adapted .sidebar,
@@ -404,6 +409,8 @@ body.marknotepro-theme-adapted #desktop-app-title-bar {
 }
 
 body.marknotepro-theme-adapted #desktop-app-toolbar {
+  position: relative;
+  z-index: 12;
   border-bottom: 1px solid ${hairlineBorder} !important;
 }
 
@@ -413,7 +420,7 @@ body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-button > button {
 }
 
 body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-dropdown.open > .toolbar-button > button,
-body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-button > button:focus,
+body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-button > button:focus-visible,
 body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-button > button:not(:disabled):hover,
 body.marknotepro-theme-adapted #desktop-app-toolbar .push-pull-button > button:not(:disabled):hover {
   background: ${hoverTranslucent} !important;
@@ -529,6 +536,160 @@ body.marknotepro-theme-adapted #desktop-app-contents #foldout-container .foldout
 
 body.marknotepro-theme-adapted .list.popover-list {
   background: transparent !important;
+}
+
+body.marknotepro-theme-adapted select {
+  background-color: ${input} !important;
+  color: ${textStrong} !important;
+  border-color: ${hairlineBorder} !important;
+}
+
+body.marknotepro-theme-adapted select option,
+body.marknotepro-theme-adapted select optgroup {
+  background-color: ${floatBgBase} !important;
+  color: ${textStrong} !important;
+}
+
+body.marknotepro-theme-adapted .tooltip,
+body.marknotepro-theme-adapted .tooltip-host > .tooltip {
+  z-index: 60 !important;
+  border-radius: 8px !important;
+  border: 1px solid ${payload.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.12)'} !important;
+  background: ${floatPanelBg} !important;
+  background-color: ${floatPanelBg} !important;
+  color: ${textStrong} !important;
+  ${floatBackdropCss}
+  box-shadow: ${payload.isDark ? '0 8px 24px rgba(0, 0, 0, 0.36), 0 1px 3px rgba(0, 0, 0, 0.2)' : '0 8px 24px rgba(0, 0, 0, 0.14), 0 1px 3px rgba(0, 0, 0, 0.08)'} !important;
+}
+
+body.marknotepro-theme-adapted .tooltip::before,
+body.marknotepro-theme-adapted .tooltip-host > .tooltip::before {
+  display: none !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .tooltip,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .tooltip-host > .tooltip {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+}
+
+body.marknotepro-theme-adapted #configure-git-user .commit-list-example {
+  background: ${layerBg} !important;
+  background-color: ${layerBg} !important;
+  border: 1px solid ${hairlineBorder} !important;
+  border-radius: 10px !important;
+  overflow: hidden;
+}
+
+body.marknotepro-theme-adapted #configure-git-user .commit-list-example .header {
+  background: ${hoverTranslucent} !important;
+  background-color: ${hoverTranslucent} !important;
+  border-bottom: 1px solid ${hairlineBorder} !important;
+  color: ${textStrong} !important;
+}
+
+body.marknotepro-theme-adapted #configure-git-user .commit-list-example .commit,
+body.marknotepro-theme-adapted #configure-git-user .commit-list-example #commit-list .commit {
+  background: transparent !important;
+  color: ${text} !important;
+}
+
+body.marknotepro-theme-adapted:not(.marknotepro-embedded-drawer) #welcome {
+  position: fixed !important;
+  z-index: 2;
+  top: ${isMac ? '0px' : '8px'};
+  right: 8px;
+  bottom: 8px;
+  left: calc(var(--marktextpro-github-action-rail-width) + 1px);
+  width: auto !important;
+  height: auto !important;
+  border-radius: 12px;
+  border: 1px solid ${cardBorder};
+  background: ${surfaceBg} !important;
+  overflow: hidden;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome {
+  position: fixed !important;
+  z-index: 2;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--marktextpro-github-action-rail-width);
+  width: auto !important;
+  height: auto !important;
+  border-radius: 0;
+  border: none;
+  border-left: 1px solid ${hairlineBorder};
+  background: transparent !important;
+  overflow: hidden;
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-left {
+  height: 100% !important;
+  min-height: 0 !important;
+  background: transparent !important;
+  color: ${text} !important;
+  overflow-y: auto !important;
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-content > :not(.welcome-graphic-top):not(.welcome-graphic-bottom) {
+  position: relative;
+  z-index: 1;
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-graphic-top,
+body.marknotepro-theme-adapted #welcome .welcome-graphic-bottom {
+  z-index: 0 !important;
+  opacity: ${payload.isDark ? '0.24' : '0.85'};
+  pointer-events: none;
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-right {
+  background: ${layerBg} !important;
+  background-color: ${layerBg} !important;
+  border-left: 1px solid ${hairlineBorder};
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-title {
+  color: ${textStrong} !important;
+}
+
+body.marknotepro-theme-adapted #welcome .welcome-text,
+body.marknotepro-theme-adapted #welcome .start-footer {
+  color: ${textSecondary} !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome .welcome-left {
+  align-items: flex-start !important;
+  padding: 18px 24px !important;
+  width: 68% !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome .welcome-right {
+  width: 32% !important;
+  padding: 16px 0 0 16px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome #start {
+  min-height: auto !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome #start .start-content {
+  margin-top: 8px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome .welcome-title {
+  font-size: 20px !important;
+  margin-bottom: 8px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome #configure-git-user .form-component {
+  margin: 12px 0 !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #welcome #configure-git-user .form-component .sign-in-form-inputs {
+  min-height: auto !important;
 }
 
 body.marknotepro-theme-adapted .panel,

@@ -24,6 +24,7 @@ const rendererConfig: webpack.Configuration = {
   externals: ['7zip'],
   entry: { renderer: path.resolve(__dirname, 'src/ui/index') },
   output: {
+    clean: true,
     filename: '[name].js',
     path: path.resolve(__dirname, '..', 'out'),
     library: {
