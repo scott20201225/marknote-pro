@@ -153,6 +153,7 @@ import { usePreferencesStore } from '@/store/preferences'
 
 import { sideBarIcons, sideBarBottomIcons, type SideBarIconEntry } from './help'
 import Tree from './tree.vue'
+import { createDeadlineTimer } from '@/util/deadlineTimer'
 import SideBarSearch from './search.vue'
 import SideBarLanShare from './lanShare.vue'
 import SideBarMarkShare from './markShare.vue'
@@ -284,7 +285,7 @@ const tooltipLeft = ref(0)
 const activeIconId = ref('')
 const useNativeTooltip = computed(() => !rightColumn.value)
 
-const syncNativeTooltipOverlay = (): void => {
+const syncNativeTooltipOverlay = (duration?: number): void => {
   if (!tooltipVisible.value || !useNativeTooltip.value || !tooltipText.value) {
     window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
     return
@@ -296,8 +297,28 @@ const syncNativeTooltipOverlay = (): void => {
     x: Math.round(tooltipLeft.value * zoomFactor),
     y: Math.round(tooltipTop.value * zoomFactor),
     isDark: document.body.classList.contains('dark'),
-    frostedOpaque: document.body.classList.contains('frosted-opaque')
+    frostedOpaque: document.body.classList.contains('frosted-opaque'),
+    duration
   })
+}
+
+const workbenchTooltipTimer = createDeadlineTimer(
+  () => {
+    if (activeIconId.value === 'git') {
+      hideSidebarTooltip()
+    }
+  },
+  {
+    onDeactivate: () => {
+      if (tooltipVisible.value) hideSidebarTooltip()
+    }
+  }
+)
+
+const handleTooltipVisibilityChange = (): void => {
+  if (document.hidden && tooltipVisible.value) {
+    hideSidebarTooltip()
+  }
 }
 
 const getIconTooltip = (icon: SideBarIconEntry): string => {
@@ -320,6 +341,7 @@ watch(rightColumn, () => {
 })
 
 const showSidebarTooltip = (event: MouseEvent, text: string, id = ''): void => {
+  workbenchTooltipTimer.cancel()
   if (!text) {
     tooltipVisible.value = false
     syncNativeTooltipOverlay()
@@ -337,6 +359,7 @@ const showSidebarTooltip = (event: MouseEvent, text: string, id = ''): void => {
 }
 
 const hideSidebarTooltip = (): void => {
+  workbenchTooltipTimer.cancel()
   tooltipVisible.value = false
   activeIconId.value = ''
   window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
@@ -355,7 +378,8 @@ const handleWorkbenchSwitch = (event: Event): void => {
         tooltipText.value = gitIcon ? gitIcon.name() : t('sideBar.icons.git')
         activeIconId.value = 'git'
         tooltipVisible.value = true
-        syncNativeTooltipOverlay()
+        syncNativeTooltipOverlay(2500)
+        workbenchTooltipTimer.arm(2500)
       }
     })
   }
@@ -381,12 +405,17 @@ const handleGlobalMouseMove = (event: MouseEvent): void => {
 onMounted(() => {
   window.addEventListener('marknotepro:switch-workbench', handleWorkbenchSwitch)
   window.addEventListener('mousemove', handleGlobalMouseMove)
+  window.addEventListener('blur', hideSidebarTooltip)
+  document.addEventListener('visibilitychange', handleTooltipVisibilityChange)
 })
 
 onBeforeUnmount(() => {
+  workbenchTooltipTimer.dispose()
   window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
   window.removeEventListener('marknotepro:switch-workbench', handleWorkbenchSwitch)
   window.removeEventListener('mousemove', handleGlobalMouseMove)
+  window.removeEventListener('blur', hideSidebarTooltip)
+  document.removeEventListener('visibilitychange', handleTooltipVisibilityChange)
 })
 
 const handleLeftIconClick = (name: string): void => {

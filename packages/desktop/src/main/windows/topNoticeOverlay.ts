@@ -18,6 +18,7 @@ export interface TopTooltipOptions {
   y?: number
   isDark?: boolean
   frostedOpaque?: boolean
+  duration?: number
 }
 
 interface ActiveNoticeItem {
@@ -37,6 +38,8 @@ interface TooltipState {
   y: number
   isDark?: boolean
   frostedOpaque?: boolean
+  expiresAt: number
+  timer: ReturnType<typeof setTimeout> | null
 }
 
 interface OwnerNoticeSession {
@@ -434,13 +437,26 @@ export class TopNoticeOverlayManager {
     if (!owner || !this.canShowOverOwner(owner)) return
 
     const session = this.ensureSession(owner)
+    if (session.tooltip.timer) {
+      clearTimeout(session.tooltip.timer)
+      session.tooltip.timer = null
+    }
+    const durationMs = typeof options.duration === 'number' && options.duration > 0 ? options.duration : 0
+    const expiresAt = durationMs > 0 ? Date.now() + durationMs : 0
     session.tooltip = {
       visible: true,
       text,
       x: typeof options.x === 'number' ? options.x : 53,
       y: typeof options.y === 'number' ? options.y : 100,
       isDark: options.isDark,
-      frostedOpaque: options.frostedOpaque
+      frostedOpaque: options.frostedOpaque,
+      expiresAt,
+      timer: null
+    }
+    if (expiresAt > 0) {
+      session.tooltip.timer = setTimeout(() => {
+        this.clearSessionTooltip(session)
+      }, durationMs)
     }
     if (typeof options.isDark === 'boolean') {
       session.isDark = options.isDark
@@ -456,22 +472,12 @@ export class TopNoticeOverlayManager {
     if (ownerWindow && !ownerWindow.isDestroyed()) {
       const session = this.sessions.get(ownerWindow.id)
       if (!session) return
-      session.tooltip.visible = false
-      session.tooltip.text = ''
-      if (session.tooltipWin && !session.tooltipWin.isDestroyed()) {
-        this.flushTooltipState(session)
-        session.tooltipWin.hide()
-      }
+      this.clearSessionTooltip(session)
       return
     }
 
     for (const session of this.sessions.values()) {
-      session.tooltip.visible = false
-      session.tooltip.text = ''
-      if (session.tooltipWin && !session.tooltipWin.isDestroyed()) {
-        this.flushTooltipState(session)
-        session.tooltipWin.hide()
-      }
+      this.clearSessionTooltip(session)
     }
   }
 
@@ -492,14 +498,17 @@ export class TopNoticeOverlayManager {
       tooltipWin: null,
       tooltipReady: false,
       notices: [],
-      tooltip: { visible: false, text: '', x: 53, y: 100 },
+      tooltip: { visible: false, text: '', x: 53, y: 100, expiresAt: 0, timer: null },
       isDark: null,
       onBoundsOrState: () => this.syncSessionVisibilityAndBounds(session),
       onFullScreenChanged: () => {
         this.destroySessionWindows(session)
         this.syncSessionVisibilityAndBounds(session)
       },
-      onHidden: () => this.hideSessionWindows(session),
+      onHidden: () => {
+        this.clearSessionTooltip(session)
+        this.hideSessionWindows(session)
+      },
       onClosed: () => this.disposeSession(owner.id)
     }
 
@@ -525,7 +534,10 @@ export class TopNoticeOverlayManager {
     this.sessions.delete(ownerId)
     this.clearNoticeTimers(session)
     session.notices = []
+    this.clearTooltipTimer(session)
     session.tooltip.visible = false
+    session.tooltip.text = ''
+    session.tooltip.expiresAt = 0
 
     const owner = session.ownerWin
     if (owner && !owner.isDestroyed()) {
@@ -686,6 +698,16 @@ export class TopNoticeOverlayManager {
     win.webContents.once('did-finish-load', () => {
       if (session.tooltipWin !== win) return
       session.tooltipReady = true
+      if (
+        !session.tooltip.visible ||
+        !session.tooltip.text ||
+        (session.tooltip.expiresAt > 0 && Date.now() >= session.tooltip.expiresAt) ||
+        !this.canShowOverOwner(session.ownerWin) ||
+        !session.ownerWin.isFocused()
+      ) {
+        this.clearSessionTooltip(session)
+        return
+      }
       this.flushTooltipState(session)
     })
 
@@ -719,6 +741,7 @@ export class TopNoticeOverlayManager {
     if (!owner || owner.isDestroyed()) return
     this.pruneExpiredNotices(session)
     if (!this.canShowOverOwner(owner)) {
+      this.clearSessionTooltip(session)
       this.hideSessionWindows(session)
       return
     }
@@ -734,9 +757,34 @@ export class TopNoticeOverlayManager {
       session.noticeWin.hide()
     }
     if (session.tooltip.visible && session.tooltip.text) {
-      const win = this.ensureTooltipWindow(session)
-      this.syncTooltipBounds(session, win)
-      if (!win.isVisible()) win.showInactive()
+      if (
+        !owner.isFocused() ||
+        (session.tooltip.expiresAt > 0 && Date.now() >= session.tooltip.expiresAt)
+      ) {
+        this.clearSessionTooltip(session)
+      } else {
+        const win = this.ensureTooltipWindow(session)
+        this.syncTooltipBounds(session, win)
+        if (!win.isVisible()) win.showInactive()
+      }
+    }
+  }
+
+  private clearTooltipTimer(session: OwnerNoticeSession): void {
+    if (session.tooltip.timer) {
+      clearTimeout(session.tooltip.timer)
+      session.tooltip.timer = null
+    }
+  }
+
+  private clearSessionTooltip(session: OwnerNoticeSession): void {
+    this.clearTooltipTimer(session)
+    session.tooltip.visible = false
+    session.tooltip.text = ''
+    session.tooltip.expiresAt = 0
+    if (session.tooltipWin && !session.tooltipWin.isDestroyed()) {
+      this.flushTooltipState(session)
+      if (session.tooltipWin.isVisible()) session.tooltipWin.hide()
     }
   }
 

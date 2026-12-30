@@ -19,6 +19,7 @@ export interface NoticeTooltipPayload {
   y?: number
   isDark?: boolean
   frostedOpaque?: boolean
+  duration?: number
 }
 
 let noticeHandlersRegistered = false
@@ -67,7 +68,8 @@ export const registerNoticeHandlers = (): void => {
       x: payload.x,
       y: payload.y,
       isDark: payload.isDark,
-      frostedOpaque: payload.frostedOpaque
+      frostedOpaque: payload.frostedOpaque,
+      duration: payload.duration
     })
   })
 }

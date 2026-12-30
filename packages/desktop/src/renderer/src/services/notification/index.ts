@@ -2,6 +2,7 @@ import template from './index.html?raw'
 import { getUniqueId } from '../../util'
 import { sanitize, EXPORT_DOMPURIFY_CONFIG } from '../../util/dompurify'
 import { hasVisibleNativeEditorSurface, showTopNotice } from '../../util/topNotice'
+import { createDeadlineTimer } from '../../util/deadlineTimer'
 import './index.css'
 
 export type NotificationType = 'primary' | 'error' | 'warning' | 'info'
@@ -71,7 +72,9 @@ const notification: NotificationService = {
     }
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
-    let timer: ReturnType<typeof setTimeout> | null = null
+    let isRemoved = false
+    let isPausedByHover = false
+    const hasTimedClose = typeof time === 'number' && time > 0
     const id = getUniqueId()
 
     const fragment = document.createElement('div')
@@ -97,11 +100,28 @@ const notification: NotificationService = {
     fluent.style.height = offsetHeight * 2 + 'px'
     fluent.style.width = offsetHeight * 2 + 'px'
 
+    const closeTimer = createDeadlineTimer(() => {
+      remove()
+    })
+
     const setCloseTimer = (): void => {
-      if (typeof time === 'number' && time > 0) {
-        timer = setTimeout(() => {
-          remove()
-        }, time)
+      if (hasTimedClose && !isRemoved && !isPausedByHover) {
+        closeTimer.arm(time)
+      }
+    }
+
+    // Release hover pause if the window loses focus or is minimized while hovered;
+    // otherwise mouseleave will never fire and the notification would stick forever.
+    const handleWindowDeactivate = (): void => {
+      if (isRemoved || !isPausedByHover) return
+      isPausedByHover = false
+      fluent.style.opacity = '0'
+      setCloseTimer()
+    }
+
+    const handleVisibilityChange = (): void => {
+      if (document.hidden) {
+        handleWindowDeactivate()
       }
     }
 
@@ -115,7 +135,10 @@ const notification: NotificationService = {
       fluent.style.height = noticeContainer.offsetHeight * 2 + 'px'
       fluent.style.width = noticeContainer.offsetHeight * 2 + 'px'
 
-      if (timer) clearTimeout(timer)
+      if (hasTimedClose) {
+        isPausedByHover = true
+        closeTimer.pause()
+      }
     }
 
     const mouseleaveHandler = (_event: MouseEvent): void => {
@@ -123,7 +146,7 @@ const notification: NotificationService = {
       fluent.style.height = noticeContainer.offsetHeight * 4 + 'px'
       fluent.style.width = noticeContainer.offsetHeight * 4 + 'px'
 
-      if (timer) clearTimeout(timer)
+      isPausedByHover = false
       setCloseTimer()
     }
 
@@ -155,6 +178,11 @@ const notification: NotificationService = {
     }
 
     const remove = (): void => {
+      if (isRemoved) return
+      isRemoved = true
+      closeTimer.dispose()
+      window.removeEventListener('blur', handleWindowDeactivate)
+      document.removeEventListener('visibilitychange', handleVisibilityChange)
       fluent.style.filter = 'blur(10px)'
       fluent.style.opacity = '0'
       fluent.style.height = noticeContainer.offsetHeight * 5 + 'px'
@@ -182,6 +210,10 @@ const notification: NotificationService = {
     noticeContainer.addEventListener('mouseleave', mouseleaveHandler)
     target.addEventListener('click', clickHandler)
     close.addEventListener('click', closeHandler)
+    if (hasTimedClose) {
+      window.addEventListener('blur', handleWindowDeactivate)
+      document.addEventListener('visibilitychange', handleVisibilityChange)
+    }
 
     setTimeout(() => {
       bgNotice.style.width = noticeContainer.offsetWidth * 3.5 + 'px'
