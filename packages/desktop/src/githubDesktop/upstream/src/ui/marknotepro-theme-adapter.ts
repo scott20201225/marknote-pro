@@ -2347,17 +2347,59 @@ const createActionButton = (
   return button
 }
 
-const getToggleModeTooltipText = (embeddedDrawer: boolean): string => {
-  const isZhTw = currentLanguage === 'zh-TW'
-  const isZhCn = currentLanguage === 'zh-CN'
-  if (embeddedDrawer) {
-    if (isZhTw) return '切換為獨立全螢幕模式'
-    if (isZhCn) return '切换为独立全屏模式'
-    return 'Switch to Standalone Fullscreen Mode'
+const TOGGLE_MODE_TOOLTIPS: Record<
+  SupportedLanguage,
+  { fullscreen: string; drawer: string }
+> = {
+  'zh-CN': {
+    fullscreen: '切换为独立全屏模式',
+    drawer: '切换为工作区底栏模式'
+  },
+  'zh-TW': {
+    fullscreen: '切換為獨立全螢幕模式',
+    drawer: '切換為工作區底欄模式'
+  },
+  en: {
+    fullscreen: 'Switch to Standalone Fullscreen Mode',
+    drawer: 'Switch to Bottom Panel Mode'
+  },
+  ja: {
+    fullscreen: 'スタンドアロン全画面モードに切り替え',
+    drawer: 'ボトムパネルモードに切り替え'
+  },
+  ko: {
+    fullscreen: '독립 전체 화면 모드로 전환',
+    drawer: '하단 패널 모드로 전환'
+  },
+  de: {
+    fullscreen: 'Zum eigenständigen Vollbildmodus wechseln',
+    drawer: 'Zum unteren Panelmodus wechseln'
+  },
+  fr: {
+    fullscreen: 'Passer en mode plein écran autonome',
+    drawer: 'Passer en mode panneau inférieur'
+  },
+  es: {
+    fullscreen: 'Cambiar al modo de pantalla completa independiente',
+    drawer: 'Cambiar al modo de panel inferior'
+  },
+  it: {
+    fullscreen: 'Passa alla modalità a schermo intero autonoma',
+    drawer: 'Passa alla modalità pannello inferiore'
+  },
+  pt: {
+    fullscreen: 'Alternar para o modo de tela cheia independente',
+    drawer: 'Alternar para o modo de painel inferior'
+  },
+  tr: {
+    fullscreen: 'Bağımsız Tam Ekran Moduna geç',
+    drawer: 'Alt Panel Moduna geç'
   }
-  if (isZhTw) return '切換為工作區底欄模式'
-  if (isZhCn) return '切换为工作区底栏模式'
-  return 'Switch to Bottom Panel Mode'
+}
+
+const getToggleModeTooltipText = (embeddedDrawer: boolean): string => {
+  const entry = TOGGLE_MODE_TOOLTIPS[currentLanguage] ?? TOGGLE_MODE_TOOLTIPS.en
+  return embeddedDrawer ? entry.fullscreen : entry.drawer
 }
 
 const syncToggleModeActionButton = (): void => {

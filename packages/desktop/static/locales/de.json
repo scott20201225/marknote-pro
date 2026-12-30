@@ -578,6 +578,11 @@
           "newestFirst": "Neueste zuerst",
           "smallestFirst": "Kleinste zuerst",
           "largestFirst": "Größte zuerst"
+        },
+        "gitPanelMode": {
+          "title": "Git-Panel-Anzeigemodus",
+          "drawer": "Unteres Panel (Angedockt)",
+          "fullscreen": "Eigenständiger Vollbildmodus"
         }
       },
       "misc": {

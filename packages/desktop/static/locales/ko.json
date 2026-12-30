@@ -578,6 +578,11 @@
           "newestFirst": "최신 순",
           "smallestFirst": "작은 순",
           "largestFirst": "큰 순"
+        },
+        "gitPanelMode": {
+          "title": "Git 패널 표시 모드",
+          "drawer": "하단 패널 모드(도킹)",
+          "fullscreen": "독립 전체 화면 모드"
         }
       },
       "misc": {

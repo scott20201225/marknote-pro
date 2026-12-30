@@ -578,6 +578,11 @@
           "newestFirst": "新しい順",
           "smallestFirst": "小さい順",
           "largestFirst": "大きい順"
+        },
+        "gitPanelMode": {
+          "title": "Git パネル表示モード",
+          "drawer": "ボトムパネルモード（ワークスペース下部）",
+          "fullscreen": "スタンドアロン全画面モード"
         }
       },
       "misc": {

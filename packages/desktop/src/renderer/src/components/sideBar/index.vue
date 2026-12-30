@@ -352,7 +352,7 @@ const handleWorkbenchSwitch = (event: Event): void => {
         tooltipTop.value = Math.round(rect.top + rect.height / 2)
         tooltipLeft.value = Math.round(rect.right + 8)
         const gitIcon = sideBarBottomIcons.find(item => item.id === 'git')
-        tooltipText.value = gitIcon ? gitIcon.name() : 'Git管理'
+        tooltipText.value = gitIcon ? gitIcon.name() : t('sideBar.icons.git')
         activeIconId.value = 'git'
         tooltipVisible.value = true
         syncNativeTooltipOverlay()

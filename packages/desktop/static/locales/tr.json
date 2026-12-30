@@ -578,6 +578,11 @@
           "newestFirst": "Önce En Yeni",
           "smallestFirst": "Önce Küçük",
           "largestFirst": "Önce Büyük"
+        },
+        "gitPanelMode": {
+          "title": "Git Paneli Görünüm Modu",
+          "drawer": "Alt Panel Modu (Sabitlenmiş)",
+          "fullscreen": "Bağımsız Tam Ekran Modu"
         }
       },
       "misc": {
