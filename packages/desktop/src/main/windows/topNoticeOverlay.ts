@@ -26,6 +26,7 @@ interface ActiveNoticeItem {
   title?: string
   message: string
   durationMs: number
+  expiresAt: number
   timer: ReturnType<typeof setTimeout> | null
 }
 
@@ -366,10 +367,12 @@ export class TopNoticeOverlayManager {
     if (!owner) return
 
     const session = this.ensureSession(owner)
+    this.pruneExpiredNotices(session)
     const type = normalizeNoticeType(options.type)
     const defaultDuration = type === 'error' ? 4200 : 3000
     const durationMs =
       typeof options.duration === 'number' && options.duration >= 0 ? options.duration : defaultDuration
+    const expiresAt = durationMs > 0 ? Date.now() + durationMs : 0
 
     const id = `top-notice-${++this.noticeCounter}`
     session.notices.push({
@@ -378,6 +381,7 @@ export class TopNoticeOverlayManager {
       title: cleanTitle || undefined,
       message: cleanMsg,
       durationMs,
+      expiresAt,
       timer: null
     })
 
@@ -386,15 +390,16 @@ export class TopNoticeOverlayManager {
       if (dropped?.timer) clearTimeout(dropped.timer)
     }
 
+    this.armNoticeTimers(session)
+
     const win = this.ensureNoticeWindow(session)
     this.syncNoticeBounds(session, win)
     this.flushNoticeState(session)
 
     if (this.canShowOverOwner(owner)) {
       if (!win.isVisible()) win.showInactive()
-      if (session.noticeReady) this.armNoticeTimers(session)
-    } else {
-      this.pauseNoticeTimers(session)
+    } else if (win.isVisible()) {
+      win.hide()
     }
   }
 
@@ -407,7 +412,7 @@ export class TopNoticeOverlayManager {
     const session = this.sessions.get(owner.id)
     if (!session) return
 
-    this.pauseNoticeTimers(session)
+    this.clearNoticeTimers(session)
     session.notices = []
     this.flushNoticeState(session)
     if (session.noticeWin && !session.noticeWin.isDestroyed()) {
@@ -518,7 +523,7 @@ export class TopNoticeOverlayManager {
     const session = this.sessions.get(ownerId)
     if (!session) return
     this.sessions.delete(ownerId)
-    this.pauseNoticeTimers(session)
+    this.clearNoticeTimers(session)
     session.notices = []
     session.tooltip.visible = false
 
@@ -608,10 +613,17 @@ export class TopNoticeOverlayManager {
     win.webContents.once('did-finish-load', () => {
       if (session.noticeWin !== win) return
       session.noticeReady = true
+      this.pruneExpiredNotices(session)
       this.flushNoticeState(session)
-      if (win.isVisible()) {
-        this.armNoticeTimers(session)
+      if (session.notices.length === 0) {
+        if (win.isVisible()) win.hide()
+        return
       }
+      if (this.canShowOverOwner(session.ownerWin)) {
+        this.syncNoticeBounds(session, win)
+        if (!win.isVisible()) win.showInactive()
+      }
+      this.armNoticeTimers(session)
     })
 
     void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(NOTICE_HUD_HTML)}`)
@@ -682,13 +694,11 @@ export class TopNoticeOverlayManager {
   }
 
   private hideSessionWindows(session: OwnerNoticeSession): void {
-    this.pauseNoticeTimers(session)
     if (session.noticeWin && !session.noticeWin.isDestroyed()) session.noticeWin.hide()
     if (session.tooltipWin && !session.tooltipWin.isDestroyed()) session.tooltipWin.hide()
   }
 
   private destroySessionWindows(session: OwnerNoticeSession): void {
-    this.pauseNoticeTimers(session)
     if (session.noticeWin && !session.noticeWin.isDestroyed()) {
       unregisterTopOverlayWindow(session.noticeWin)
       session.noticeWin.destroy()
@@ -707,6 +717,7 @@ export class TopNoticeOverlayManager {
   private syncSessionVisibilityAndBounds(session: OwnerNoticeSession): void {
     const owner = session.ownerWin
     if (!owner || owner.isDestroyed()) return
+    this.pruneExpiredNotices(session)
     if (!this.canShowOverOwner(owner)) {
       this.hideSessionWindows(session)
       return
@@ -714,8 +725,13 @@ export class TopNoticeOverlayManager {
     if (session.notices.length > 0) {
       const win = this.ensureNoticeWindow(session)
       this.syncNoticeBounds(session, win)
-      if (!win.isVisible()) win.showInactive()
-      if (session.noticeReady) this.armNoticeTimers(session)
+      if (!win.isVisible()) {
+        this.flushNoticeState(session)
+        win.showInactive()
+      }
+      this.armNoticeTimers(session)
+    } else if (session.noticeWin && !session.noticeWin.isDestroyed() && session.noticeWin.isVisible()) {
+      session.noticeWin.hide()
     }
     if (session.tooltip.visible && session.tooltip.text) {
       const win = this.ensureTooltipWindow(session)
@@ -748,17 +764,47 @@ export class TopNoticeOverlayManager {
     win.setContentBounds({ x, y, width, height })
   }
 
-  private armNoticeTimers(session: OwnerNoticeSession): void {
-    if (!session.noticeWin || session.noticeWin.isDestroyed() || !session.noticeWin.isVisible()) return
-    for (const item of session.notices) {
-      if (item.timer || item.durationMs <= 0) continue
-      item.timer = setTimeout(() => {
-        this.dismissNotice(session, item.id)
-      }, item.durationMs)
+  private pruneExpiredNotices(session: OwnerNoticeSession): void {
+    if (session.notices.length === 0) return
+    const now = Date.now()
+    let changed = false
+    for (let i = session.notices.length - 1; i >= 0; i--) {
+      const item = session.notices[i]
+      if (item.expiresAt > 0 && now >= item.expiresAt) {
+        if (item.timer) clearTimeout(item.timer)
+        session.notices.splice(i, 1)
+        changed = true
+      }
+    }
+    if (!changed) return
+    this.flushNoticeState(session)
+    if (session.notices.length === 0) {
+      if (session.noticeWin && !session.noticeWin.isDestroyed()) {
+        session.noticeWin.hide()
+      }
+    } else if (session.noticeWin && !session.noticeWin.isDestroyed()) {
+      this.syncNoticeBounds(session, session.noticeWin)
     }
   }
 
-  private pauseNoticeTimers(session: OwnerNoticeSession): void {
+  private armNoticeTimers(session: OwnerNoticeSession): void {
+    const now = Date.now()
+    for (let i = session.notices.length - 1; i >= 0; i--) {
+      const item = session.notices[i]
+      if (item.durationMs <= 0 || item.expiresAt <= 0) continue
+      const remaining = item.expiresAt - now
+      if (remaining <= 0) {
+        this.dismissNotice(session, item.id)
+        continue
+      }
+      if (item.timer) continue
+      item.timer = setTimeout(() => {
+        this.dismissNotice(session, item.id)
+      }, remaining)
+    }
+  }
+
+  private clearNoticeTimers(session: OwnerNoticeSession): void {
     for (const item of session.notices) {
       if (item.timer) {
         clearTimeout(item.timer)
