@@ -59,6 +59,7 @@ const pendingSelectRepoPathByWindow = new Map<number, string>()
 interface GitHubDesktopViewEntry {
   view: WebContentsView
   loaded: boolean
+  loadPromise?: Promise<void> | null
   currentRepositoryPath: string | null
   currentThemePayload: GitHubDesktopThemePayload | null
   currentLocalePayload: GitHubDesktopLocalePayload | null
@@ -73,6 +74,8 @@ interface WorkspacePathRenamePayload {
 const views = new Map<number, GitHubDesktopViewEntry>()
 const replayTimersByWindow = new Map<number, ReturnType<typeof setTimeout>[]>()
 const viewActivatedTimersByWindow = new Map<number, ReturnType<typeof setTimeout>>()
+const desiredVisibleByWindow = new Map<number, boolean>()
+const showSeqByWindow = new Map<number, number>()
 const pendingWorkspacePathRenames = new Map<number, WorkspacePathRenamePayload[]>()
 
 const clearReplayTimers = (winId: number): void => {
@@ -901,6 +904,8 @@ const getOrCreateView = (win: BrowserWindow): GitHubDesktopViewEntry => {
   win.on('closed', () => {
     clearReplayTimers(win.id)
     clearViewActivatedTimer(win.id)
+    desiredVisibleByWindow.delete(win.id)
+    showSeqByWindow.delete(win.id)
     views.delete(win.id)
     pendingWorkspacePathRenames.delete(win.id)
   })
@@ -915,6 +920,14 @@ const showGitHubDesktop = async (
   clearViewActivatedTimer(win.id)
   const options = normalizeShowOptions(rawOptions)
   const entry = getOrCreateView(win)
+  const showSeq = (showSeqByWindow.get(win.id) ?? 0) + 1
+  showSeqByWindow.set(win.id, showSeq)
+  desiredVisibleByWindow.set(win.id, true)
+  const isStaleShow = (): boolean =>
+    win.isDestroyed() ||
+    entry.view.webContents.isDestroyed() ||
+    desiredVisibleByWindow.get(win.id) !== true ||
+    showSeqByWindow.get(win.id) !== showSeq
   if (options.themePayload) {
     entry.currentThemePayload = options.themePayload
   }
@@ -939,23 +952,7 @@ const showGitHubDesktop = async (
   })
   applyGitHubDesktopZoom(entry)
 
-  if (!entry.loaded) {
-    const children = win.contentView.children
-    if (!children.includes(entry.view)) {
-      win.contentView.addChildView(entry.view)
-    } else if (children[children.length - 1] !== entry.view) {
-      win.contentView.removeChildView(entry.view)
-      win.contentView.addChildView(entry.view)
-    }
-    entry.loaded = true
-    await entry.view.webContents.loadFile(getGitHubDesktopIndexPath())
-    applyGitHubDesktopZoom(entry)
-    await installGitHubDesktopZoomBridge(entry)
-    flushURLActions(entry)
-    replayGitHubDesktopState(entry)
-    flushWorkspacePathRenames(win, entry)
-  } else {
-    replayGitHubDesktopState(entry)
+  const attachView = (): void => {
     const children = win.contentView.children
     if (!children.includes(entry.view)) {
       win.contentView.addChildView(entry.view)
@@ -965,11 +962,47 @@ const showGitHubDesktop = async (
     }
   }
 
-  if (!entry.view.webContents.isDestroyed()) {
+  if (!entry.loaded) {
+    attachView()
+    if (!entry.loadPromise) {
+      entry.loadPromise = entry.view.webContents
+        .loadFile(getGitHubDesktopIndexPath())
+        .then(() => {
+          entry.loaded = true
+        })
+        .finally(() => {
+          entry.loadPromise = null
+        })
+    }
+    await entry.loadPromise
+    if (isStaleShow()) {
+      if (!win.isDestroyed() && desiredVisibleByWindow.get(win.id) !== true) {
+        hideGitHubDesktop(win)
+      }
+      return
+    }
+    applyGitHubDesktopZoom(entry)
+    await installGitHubDesktopZoomBridge(entry)
+    if (isStaleShow()) {
+      if (!win.isDestroyed() && desiredVisibleByWindow.get(win.id) !== true) {
+        hideGitHubDesktop(win)
+      }
+      return
+    }
+    attachView()
+    flushURLActions(entry)
+    replayGitHubDesktopState(entry)
+    flushWorkspacePathRenames(win, entry)
+  } else {
+    replayGitHubDesktopState(entry)
+    attachView()
+  }
+
+  if (!isStaleShow()) {
     entry.view.webContents.send('marknotepro-view-activated')
     const timer = setTimeout(() => {
       viewActivatedTimersByWindow.delete(win.id)
-      if (!entry.view.webContents.isDestroyed()) {
+      if (!isStaleShow()) {
         entry.view.webContents.send('marknotepro-view-activated')
       }
     }, 120)
@@ -978,6 +1011,8 @@ const showGitHubDesktop = async (
 }
 
 const hideGitHubDesktop = (win: BrowserWindow): void => {
+  desiredVisibleByWindow.set(win.id, false)
+  showSeqByWindow.set(win.id, (showSeqByWindow.get(win.id) ?? 0) + 1)
   clearReplayTimers(win.id)
   clearViewActivatedTimer(win.id)
   const entry = views.get(win.id)

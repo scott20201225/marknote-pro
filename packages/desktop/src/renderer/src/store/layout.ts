@@ -262,10 +262,12 @@ export const useLayoutStore = defineStore('layout', () => {
     showGitDrawer.value = typeof force === 'boolean' ? force : !showGitDrawer.value
   }
 
-  function SET_GIT_DRAWER_HEIGHT(height: number): void {
+  function SET_GIT_DRAWER_HEIGHT(height: number, persist = true): void {
     const clamped = normalizeGitDrawerHeight(height)
     gitDrawerHeight.value = clamped
-    localStorage.setItem(GIT_DRAWER_HEIGHT_KEY, String(clamped))
+    if (persist) {
+      localStorage.setItem(GIT_DRAWER_HEIGHT_KEY, String(clamped))
+    }
   }
 
   return {

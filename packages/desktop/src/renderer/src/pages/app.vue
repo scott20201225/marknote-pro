@@ -657,12 +657,18 @@ const syncNativeSurfaceSuppression = async (): Promise<void> => {
   }
 }
 
+const activeNativeSurfaceKey = computed(() => {
+  const mode = workbench.value === 'git' ? 'git-full' : showGitDrawer.value ? 'git-drawer' : workbench.value
+  const keys = getActiveNativeSurfaceSpecs().map((spec) => spec.key).join(',')
+  return `${mode}|${keys}`
+})
+
 watch(
-  [hasOverlay, () => hostOverlayStore.domSuppressedSurfaces],
+  [hasOverlay, () => hostOverlayStore.domSuppressedSurfaces, activeNativeSurfaceKey],
   () => {
     void syncNativeSurfaceSuppression()
   },
-  { deep: true }
+  { deep: true, flush: 'post' }
 )
 
 watch(

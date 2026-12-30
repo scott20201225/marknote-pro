@@ -28,6 +28,7 @@ import { useI18n } from 'vue-i18n'
 import { usePreferencesStore } from '@/store/preferences'
 import { useProjectStore } from '@/store/project'
 import { useLayoutStore } from '@/store/layout'
+import { useHostOverlayStore } from '@/store/overlay'
 import bus from '@/bus'
 import { isOsx } from '@/util'
 import {
@@ -51,9 +52,12 @@ const surfaceRef = ref<HTMLDivElement | null>(null)
 const preferencesStore = usePreferencesStore()
 const projectStore = useProjectStore()
 const layoutStore = useLayoutStore()
+const hostOverlayStore = useHostOverlayStore()
 const { language, theme, zoom, frostedGlass } = storeToRefs(preferencesStore)
 let boundsSyncAnimationFrame = 0
 let surfaceResizeObserver: ResizeObserver | null = null
+let isUnmounted = false
+let activeDrawerResizeCleanup: (() => void) | null = null
 
 const getCurrentWindowZoomFactor = (): number => {
   const currentZoom = window.electron.webFrame.getZoomFactor()
@@ -79,6 +83,7 @@ const getBounds = () => {
 }
 
 const syncBounds = (options?: { borderRadius?: number; bringToFront?: boolean }): void => {
+  if (isUnmounted) return
   const bounds = getBounds()
   if (!bounds) return
   window.electron.ipcRenderer.send('mt::github-desktop::set-bounds', bounds, options)
@@ -91,6 +96,10 @@ const syncBoundsDuringZoom = (duration = 220): void => {
 
   const startedAt = window.performance.now()
   const step = (): void => {
+    if (isUnmounted) {
+      boundsSyncAnimationFrame = 0
+      return
+    }
     syncBounds()
     if (window.performance.now() - startedAt < duration) {
       boundsSyncAnimationFrame = window.requestAnimationFrame(step)
@@ -107,6 +116,13 @@ const showGitHubDesktop = async(
   overrideBorderRadius?: number
 ): Promise<void> => {
   await nextTick()
+  if (
+    isUnmounted ||
+    hostOverlayStore.hasOverlay ||
+    hostOverlayStore.domSuppressedSurfaces.has('githubDesktop')
+  ) {
+    return
+  }
   const bounds = overrideBounds ?? getBounds()
   if (!bounds) return
   const options: GitHubDesktopShowOptions = {
@@ -158,21 +174,29 @@ const syncWorkspaceRepoIfAvailable = (): void => {
 
 const startDrawerResize = (event: MouseEvent): void => {
   if (!props.embeddedDrawer) return
+  activeDrawerResizeCleanup?.()
   const startY = event.clientY
   const startHeight = layoutStore.gitDrawerHeight
 
   const onMove = (moveEvent: MouseEvent): void => {
     const delta = startY - moveEvent.clientY
-    layoutStore.SET_GIT_DRAWER_HEIGHT(startHeight + delta)
+    layoutStore.SET_GIT_DRAWER_HEIGHT(startHeight + delta, false)
   }
 
-  const onUp = (): void => {
+  const finishResize = (): void => {
     document.removeEventListener('mousemove', onMove)
-    document.removeEventListener('mouseup', onUp)
+    document.removeEventListener('mouseup', finishResize)
+    window.removeEventListener('blur', finishResize)
+    if (activeDrawerResizeCleanup === finishResize) {
+      activeDrawerResizeCleanup = null
+    }
+    layoutStore.SET_GIT_DRAWER_HEIGHT(layoutStore.gitDrawerHeight, true)
   }
 
+  activeDrawerResizeCleanup = finishResize
   document.addEventListener('mousemove', onMove)
-  document.addEventListener('mouseup', onUp)
+  document.addEventListener('mouseup', finishResize)
+  window.addEventListener('blur', finishResize)
 }
 
 const commitWorkspaceSwitch = async(
@@ -250,6 +274,7 @@ const resumeAfterHostOverlay = (event?: Event): void => {
   const surfaces = (event as CustomEvent<{ surfaces?: string[] }> | undefined)?.detail?.surfaces
   if (Array.isArray(surfaces) && !surfaces.includes('githubDesktop')) return
   void showGitHubDesktop().then(() => {
+    if (isUnmounted) return
     if (surfaceRef.value) surfaceRef.value.style.backgroundImage = ''
   })
 }
@@ -262,6 +287,7 @@ const ipcCleanups: Array<() => void> = []
 
 onMounted(() => {
   showGitHubDesktop().then(() => {
+    if (isUnmounted) return
     void syncGitHubDesktopTheme()
     void syncGitHubDesktopLocale(language.value)
     syncWorkspaceRepoIfAvailable()
@@ -313,6 +339,8 @@ const handleLanguageChanged = (locale?: unknown): void => {
 }
 
 onBeforeUnmount(() => {
+  isUnmounted = true
+  activeDrawerResizeCleanup?.()
   if (surfaceResizeObserver) {
     surfaceResizeObserver.disconnect()
     surfaceResizeObserver = null
