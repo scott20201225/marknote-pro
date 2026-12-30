@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.8] - 2026-12-30
+
+### 🔀 Git 集成与工作区体验升级 / Git Integration & Workspace UX
+
+- **GitHub Desktop 内嵌底栏抽屉与独立全屏模式**：支持默认工作区底栏抽屉（可拖拽调节高度并在释放/失焦后持久化）与独立全屏模式切换，并在“偏好设置 → 通用”提供 `gitPanelMode` 配置；重构左侧悬浮菜单栏悬停切换与层级控制，优化面板生命周期与定时器清理以消除长时间运行卡顿，同时守卫 `show`/`hide`/首次加载竞态。
+- **顶部通知浮层与原生遮罩联动**：新增主窗口顶层独立透明通知/提示浮层 `TopNoticeOverlay`，彻底解决侧边栏提示与弹窗被原生 `WebContentsView` 遮挡的问题；补充活动原生视图变化监听与卸载守卫，避免在弹窗开启期间新切换的视图盖住浮层。
+
+### 🎨 主题皮肤与多语言完善 / Theme Polish & Localization
+
+- **Draw.io 深色模式与首次使用页皮肤适配**：修复 Draw.io 深色模式下全屏预览与演示白底黑字问题；接管 GitHub Desktop 首次使用页（`#welcome`）、`Example commit` 示例卡片、原生 `<select>` 下拉列表、原生 `.tooltip` 路径提示及工具栏 `:focus-visible` 焦点样式，并开启 Webpack 输出自动清理防止旧产物残留。
+- **11 国语言补全**：补全 `gitPanelMode` 设置项（含 `.min.json`）及面板模式切换按钮在全部 11 种支持语言下的翻译与侧边栏兜底文案。
+
 ## [1.4.7] - 2026-12-29
 
 ### 🔐 SSH / SFTP 与终端堡垒机增强 / SSH, SFTP & Bastion Terminal
