@@ -48,6 +48,12 @@
     "enum": ["asc", "desc"],
     "default": "asc"
   },
+  "gitPanelMode": {
+    "description": "General--Git panel display mode: docked bottom drawer or standalone fullscreen view.",
+    "type": "string",
+    "enum": ["drawer", "fullscreen"],
+    "default": "drawer"
+  },
   "lastOpenedFolder": {
     "description": "General--The last folder that was opened in MarkNotePro.--internal",
     "type": "string"

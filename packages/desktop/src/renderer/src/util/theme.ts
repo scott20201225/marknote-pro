@@ -180,6 +180,7 @@ export const addThemeStyle = (theme: string): void => {
   if (isDarkTheme) {
     document.body.classList.add('dark')
   }
+  window.electron?.ipcRenderer?.send('mt::notice:sync-theme', { isDark: isDarkTheme })
 
   // change CodeMirror theme
   const cm = document.querySelector('.CodeMirror')

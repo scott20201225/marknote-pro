@@ -162,37 +162,91 @@ const getExportFilename = (entry: DrawioDocumentEntry, payload: DrawioExportPayl
   return path.extname(name).toLowerCase() === `.${extension}` ? name : `${name}.${extension}`
 }
 
+const getSafeCssColor = (value: unknown, fallback: string): string =>
+  typeof value === 'string' && value.trim().length > 0 && value.length < 160 && !/[<>{};]/.test(value)
+    ? value.trim()
+    : fallback
+
+const getSafeHexColor = (value: string, fallback: string): string =>
+  /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i.test(value) ? value : fallback
+
+const buildDrawioViewerStyles = (
+  configuration: DrawioConfiguration | undefined,
+  mode: 'preview' | 'presentation'
+): { surroundBg: string; windowBgHex: string; css: string } => {
+  const isDark = configuration?.dark === true
+  const surroundBg = getSafeCssColor(
+    configuration?.colors?.sideBarBgColor,
+    isDark ? '#18181b' : '#f4f4f4'
+  )
+  const editorBg = getSafeCssColor(
+    configuration?.colors?.editorBgColor,
+    isDark ? '#1e1e1e' : '#ffffff'
+  )
+  const colorScheme = isDark ? 'dark' : 'light'
+  const vars = `:root{color-scheme:${colorScheme};--ge-dark-color:${editorBg};--ge-panel-color:${surroundBg};--ge-dark-panel-color:${surroundBg}}`
+  if (mode === 'preview') {
+    const svgShadow = isDark
+      ? '0 0 0 1px rgb(255 255 255 / 10%), 0 8px 28px rgb(0 0 0 / 48%)'
+      : '0 1px 4px rgb(0 0 0 / 18%)'
+    return {
+      surroundBg,
+      windowBgHex: getSafeHexColor(surroundBg, isDark ? '#18181b' : '#f4f4f4'),
+      css: `${vars}html,body{height:100%;margin:0;background:${surroundBg}}body{display:grid;place-items:center;overflow:auto;padding:24px;box-sizing:border-box}svg{display:block;max-width:100%;max-height:100%;height:auto;border-radius:6px;box-shadow:${svgShadow}}`
+    }
+  }
+  const svgShadow = isDark
+    ? '0 0 0 1px rgb(255 255 255 / 10%), 0 16px 48px rgb(0 0 0 / 70%)'
+    : '0 16px 48px rgb(0 0 0 / 45%)'
+  return {
+    surroundBg: '#000000',
+    windowBgHex: '#000000',
+    css: `${vars}html,body{width:100%;height:100%;margin:0;background:#000}body{display:grid;place-items:center;padding:20px;box-sizing:border-box;overflow:hidden}svg{display:block;max-width:100%;max-height:100%;width:auto;height:auto;border-radius:6px;box-shadow:${svgShadow}}`
+  }
+}
+
 const createPrintWindow = async (svg: string): Promise<BrowserWindow> => {
   const printWindow = new BrowserWindow({
     show: false,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   })
-  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>@page{margin:12mm}html,body{margin:0;padding:0;background:#fff}svg{display:block;max-width:100%;height:auto}</style></head><body>${svg}</body></html>`
+  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>:root{color-scheme:light}@page{margin:12mm}html,body{margin:0;padding:0;background:#fff}svg{display:block;max-width:100%;height:auto}</style></head><body>${svg}</body></html>`
   await printWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(document)}`)
   return printWindow
 }
 
-const showPreviewWindow = async (owner: BrowserWindow, svg: string): Promise<void> => {
+const showPreviewWindow = async (
+  owner: BrowserWindow,
+  svg: string,
+  configuration?: DrawioConfiguration
+): Promise<void> => {
+  const { windowBgHex, css } = buildDrawioViewerStyles(configuration, 'preview')
   const previewWindow = new BrowserWindow({
     parent: owner,
     title: 'Draw.io 预览',
     width: 1040,
     height: 760,
+    backgroundColor: windowBgHex,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   })
-  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>html,body{height:100%;margin:0;background:#f4f4f4}body{display:grid;place-items:center;overflow:auto;padding:24px;box-sizing:border-box}svg{display:block;max-width:100%;max-height:100%;height:auto;background:#fff;box-shadow:0 1px 4px rgb(0 0 0 / 18%)}</style></head><body>${svg}</body></html>`
+  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>${svg}</body></html>`
   await previewWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(document)}`)
 }
 
-const showPresentationWindow = async (owner: BrowserWindow, svg: string): Promise<void> => {
+const showPresentationWindow = async (
+  owner: BrowserWindow,
+  svg: string,
+  configuration?: DrawioConfiguration
+): Promise<void> => {
+  const { windowBgHex, css } = buildDrawioViewerStyles(configuration, 'presentation')
   const presentationWindow = new BrowserWindow({
     parent: owner,
     title: 'Draw.io 演示模式',
     fullscreen: true,
-    backgroundColor: '#000000',
+    backgroundColor: windowBgHex,
     webPreferences: { contextIsolation: true, nodeIntegration: false, sandbox: true }
   })
-  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>html,body{width:100%;height:100%;margin:0;background:#000}body{display:grid;place-items:center;overflow:hidden}svg{display:block;max-width:100%;max-height:100%;width:auto;height:auto;background:#fff}</style></head><body>${svg}<script>window.addEventListener('keydown',event=>{if(event.key==='Escape')window.close()})</script></body></html>`
+  const document = `<!doctype html><html><head><meta charset="UTF-8"><style>${css}</style></head><body>${svg}<script>window.addEventListener('keydown',event=>{if(event.key==='Escape')window.close()})</script></body></html>`
   await presentationWindow.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(document)}`)
 }
 
@@ -640,14 +694,14 @@ export const registerDrawioHandlers = (): void => {
     const owner = ownerId === undefined ? undefined : BrowserWindow.fromId(ownerId)
     const svg = typeof payload?.data === 'string' ? payload.data : payload?.xml
     if (!owner || typeof svg !== 'string' || !svg.length) throw new Error('无效的 Draw.io 预览请求')
-    await showPreviewWindow(owner, svg)
+    await showPreviewWindow(owner, svg, views.get(owner.id)?.configuration)
   })
   ipcMain.handle('mt::drawio::presentation', async (event, payload: DrawioExportPayload) => {
     const ownerId = viewOwners.get(event.sender.id)?.windowId
     const owner = ownerId === undefined ? undefined : BrowserWindow.fromId(ownerId)
     const svg = typeof payload?.data === 'string' ? payload.data : payload?.xml
     if (!owner || typeof svg !== 'string' || !svg.length) throw new Error('无效的 Draw.io 演示请求')
-    await showPresentationWindow(owner, svg)
+    await showPresentationWindow(owner, svg, views.get(owner.id)?.configuration)
   })
   ipcMain.handle('mt::drawio::close', (event) => {
     const viewOwner = viewOwners.get(event.sender.id)

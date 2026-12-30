@@ -19,6 +19,8 @@ import { normalizeIpcPath } from '../ipc/fs'
 import { normalizeMarkdownPath } from '../filesystem/markdown'
 import { registerKeyboardListeners } from '../keyboard'
 import { registerGlobalShortcuts } from '../keyboard/globalShortcuts'
+import { getPinWindowManager } from '../windows/pinWindow'
+import { isTopOverlayWindow } from '../windows/topNoticeOverlay'
 import { selectTheme } from '../menu/actions/theme'
 import { dockMenu } from '../menu/templates'
 import registerSpellcheckerListeners from '../spellchecker'
@@ -173,6 +175,16 @@ class App {
           capManager.destroyPrewarmedWindow()
         }
       } catch {}
+      // Guard 4: Never quit if any BrowserWindow is still alive in Electron
+      try {
+        const liveWins = BrowserWindow.getAllWindows().filter(
+          (w) => !w.isDestroyed() && !isTopOverlayWindow(w)
+        )
+        if (liveWins.length > 0) {
+          return
+        }
+      } catch {}
+
       // Close all the image path watcher
       for (const watcher of watchers.values()) {
         watcher.close()

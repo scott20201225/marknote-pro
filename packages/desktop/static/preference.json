@@ -8,6 +8,7 @@
   "wordWrapInToc": false,
   "fileSortBy": "title",
   "fileSortOrder": "asc",
+  "gitPanelMode": "drawer",
   "startUpAction": "folder",
   "restoreLayoutState": true,
   "defaultDirectoryToOpen": "",

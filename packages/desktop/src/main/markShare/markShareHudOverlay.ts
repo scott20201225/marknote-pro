@@ -1,6 +1,12 @@
 import { BrowserWindow, nativeTheme } from 'electron'
 import type { MarkShareOffer } from '../../shared/types/markShare'
 import { t } from '../i18n'
+import {
+  getTopNoticeOverlay,
+  isTopOverlayWindow,
+  registerTopOverlayWindow,
+  unregisterTopOverlayWindow
+} from '../windows/topNoticeOverlay'
 
 export type MarkShareHudNoticeType = 'success' | 'warning' | 'error' | 'info'
 
@@ -17,23 +23,14 @@ export interface MarkShareHudMeta {
   }
 }
 
-interface ActiveNoticeItem {
-  id: string
-  type: MarkShareHudNoticeType
-  message: string
-  timer: ReturnType<typeof setTimeout> | null
-}
-
 interface TransferHudHandlers {
   onCancel: (offerId: string) => void
   onStop: (offerId: string) => void
   onCopyPassword?: (offerId: string) => void
 }
 
-const hudWindows = new Set<BrowserWindow>()
-
 export function isMarkShareHudWindow(win: BrowserWindow | null | undefined): boolean {
-  return Boolean(win && hudWindows.has(win))
+  return isTopOverlayWindow(win)
 }
 
 function escapeHtml(input: string): string {
@@ -379,113 +376,11 @@ const TRANSFER_HUD_HTML = `<!DOCTYPE html>
 </body>
 </html>`
 
-const NOTICE_HUD_HTML = `<!DOCTYPE html>
-<html>
-<head>
-<meta charset="utf-8" />
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; script-src-attr 'none'; img-src 'none'; connect-src 'none';" />
-<style>
-  * { box-sizing: border-box; margin: 0; padding: 0; }
-  html, body {
-    width: 100%;
-    height: 100%;
-    background: transparent;
-    overflow: hidden;
-    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-    user-select: none;
-    pointer-events: none;
-  }
-  .notice-stack {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding: 6px 12px 10px;
-    width: 100%;
-  }
-  .pill {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    max-width: 100%;
-    padding: 9px 15px;
-    border-radius: 8px;
-    font-size: 13px;
-    line-height: 1.35;
-    font-weight: 500;
-    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.24);
-  }
-  body.dark .pill.success { background: rgba(20, 44, 30, 0.96); color: #86efac; border: 1px solid rgba(74, 222, 128, 0.35); }
-  body.dark .pill.warning { background: rgba(48, 35, 16, 0.96); color: #fcd34d; border: 1px solid rgba(251, 191, 36, 0.35); }
-  body.dark .pill.error   { background: rgba(54, 22, 26, 0.96); color: #fca5a5; border: 1px solid rgba(248, 113, 113, 0.38); }
-  body.dark .pill.info    { background: rgba(30, 36, 48, 0.96); color: #cbd5e1; border: 1px solid rgba(148, 163, 184, 0.32); }
-
-  body.light .pill.success { background: #f0f9eb; color: #67c23a; border: 1px solid #e1f3d8; }
-  body.light .pill.warning { background: #fdf6ec; color: #e6a23c; border: 1px solid #faecd8; }
-  body.light .pill.error   { background: #fef0f0; color: #f56c6c; border: 1px solid #fde2e2; }
-  body.light .pill.info    { background: #f4f4f5; color: #606266; border: 1px solid #e4e7ed; }
-
-  .dot {
-    width: 16px;
-    height: 16px;
-    border-radius: 50%;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    font-size: 11px;
-    font-weight: 700;
-    flex-shrink: 0;
-  }
-  .pill.success .dot { background: #22c55e; color: #fff; }
-  .pill.warning .dot { background: #f59e0b; color: #fff; }
-  .pill.error   .dot { background: #ef4444; color: #fff; }
-  .pill.info    .dot { background: #64748b; color: #fff; }
-
-  .msg {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-</style>
-</head>
-<body>
-<div id="notices" class="notice-stack"></div>
-<script>
-  function esc(str) {
-    return String(str ?? '')
-      .replace(/&/g, '&amp;')
-      .replace(/</g, '&lt;')
-      .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;')
-      .replace(/'/g, '&#39;');
-  }
-  function badge(type) {
-    if (type === 'success') return '✓';
-    if (type === 'warning') return '!';
-    if (type === 'error') return '✕';
-    return 'i';
-  }
-  window.updateNotices = function (payload) {
-    const isDark = payload && payload.isDark !== false;
-    document.body.className = isDark ? 'dark' : 'light';
-    const root = document.getElementById('notices');
-    if (!root) return;
-    const list = Array.isArray(payload && payload.items) ? payload.items : [];
-    root.innerHTML = list.map(function (n) {
-      return '<div class="pill ' + esc(n.type) + '"><span class="dot">' + badge(n.type) + '</span><span class="msg">' + esc(n.message) + '</span></div>';
-    }).join('');
-  };
-</script>
-</body>
-</html>`
-
 export class MarkShareHudOverlay {
   private readonly handlers: TransferHudHandlers
   private ownerWin: BrowserWindow | null = null
   private transferWin: BrowserWindow | null = null
-  private noticeWin: BrowserWindow | null = null
   private transferReady = false
-  private noticeReady = false
 
   private isDark = nativeTheme.shouldUseDarkColors
   private hasCustomLabels = false
@@ -503,8 +398,6 @@ export class MarkShareHudOverlay {
     }
   }
   private activeTransfers: MarkShareOffer[] = []
-  private notices: ActiveNoticeItem[] = []
-  private noticeCounter = 0
 
   private readonly onOwnerBoundsOrState = (): void => {
     this.syncAllVisibilityAndBounds()
@@ -536,6 +429,7 @@ export class MarkShareHudOverlay {
   public syncMeta(meta: MarkShareHudMeta): void {
     if (typeof meta.isDark === 'boolean') {
       this.isDark = meta.isDark
+      getTopNoticeOverlay().setThemeDark(this.ownerWin, meta.isDark)
     }
     if (meta.labels) {
       this.hasCustomLabels = true
@@ -553,9 +447,6 @@ export class MarkShareHudOverlay {
     }
     if (this.activeTransfers.length > 0) {
       this.flushTransferState()
-    }
-    if (this.notices.length > 0) {
-      this.flushNoticeState()
     }
   }
 
@@ -627,78 +518,20 @@ export class MarkShareHudOverlay {
   public showNotice(type: MarkShareHudNoticeType, message: string): void {
     const cleanMsg = String(message || '').trim()
     if (!cleanMsg) return
-
-    const id = `ms-notice-${++this.noticeCounter}`
-    this.notices.push({ id, type, message: cleanMsg, timer: null })
-    while (this.notices.length > 3) {
-      const dropped = this.notices.shift()
-      if (dropped?.timer) clearTimeout(dropped.timer)
-    }
-
     const owner = this.ensureOwnerWindow()
-    if (!owner) return
-    const win = this.ensureNoticeWindow(owner)
-    this.syncNoticeBounds(owner, win)
-    this.flushNoticeState()
-    const canShow =
-      owner.isVisible() &&
-      !owner.isMinimized() &&
-      (!this.isDarwinFullScreen(owner) || owner.isFocused())
-    if (canShow) {
-      if (!win.isVisible()) {
-        win.showInactive()
-      }
-      if (this.noticeReady) {
-        this.armNoticeTimers()
-      }
-    } else {
-      this.pauseNoticeTimers()
-    }
-  }
-
-  private armNoticeTimers(): void {
-    if (!this.noticeWin || this.noticeWin.isDestroyed() || !this.noticeWin.isVisible()) return
-    for (const item of this.notices) {
-      if (item.timer) continue
-      const durationMs = item.type === 'error' ? 4800 : 3800
-      item.timer = setTimeout(() => {
-        this.dismissNotice(item.id)
-      }, durationMs)
-    }
-  }
-
-  private pauseNoticeTimers(): void {
-    for (const item of this.notices) {
-      if (item.timer) {
-        clearTimeout(item.timer)
-        item.timer = null
-      }
-    }
+    getTopNoticeOverlay().showNotice({
+      ownerWindow: owner,
+      type,
+      message: cleanMsg,
+      duration: type === 'error' ? 4800 : 3800
+    })
   }
 
   public dispose(): void {
-    this.pauseNoticeTimers()
-    this.notices = []
     this.activeTransfers = []
     this.detachOwnerListeners()
     this.ownerWin = null
     this.destroyHudWindows()
-  }
-
-  private dismissNotice(id: string): void {
-    const idx = this.notices.findIndex((n) => n.id === id)
-    if (idx < 0) return
-    const [removed] = this.notices.splice(idx, 1)
-    if (removed?.timer) clearTimeout(removed.timer)
-
-    if (this.notices.length === 0) {
-      this.destroyNoticeWindow()
-      return
-    }
-    if (this.ownerWin && !this.ownerWin.isDestroyed() && this.noticeWin && !this.noticeWin.isDestroyed()) {
-      this.syncNoticeBounds(this.ownerWin, this.noticeWin)
-    }
-    this.flushNoticeState()
   }
 
   private resolveTargetOwnerWindow(): BrowserWindow | null {
@@ -791,11 +624,11 @@ export class MarkShareHudOverlay {
         skipTransformProcessType: true
       })
     }
-    hudWindows.add(win)
+    registerTopOverlayWindow(win)
     this.transferWin = win
 
     win.on('closed', () => {
-      hudWindows.delete(win)
+      unregisterTopOverlayWindow(win)
       if (this.transferWin === win) {
         this.transferWin = null
         this.transferReady = false
@@ -830,76 +663,8 @@ export class MarkShareHudOverlay {
     return win
   }
 
-  private ensureNoticeWindow(owner: BrowserWindow): BrowserWindow {
-    if (this.noticeWin && !this.noticeWin.isDestroyed()) {
-      return this.noticeWin
-    }
-    this.noticeReady = false
-    const isOsx = process.platform === 'darwin'
-    const isFs = this.isDarwinFullScreen(owner)
-    const win = new BrowserWindow({
-      parent: isFs ? undefined : owner,
-      width: 540,
-      height: 84,
-      minWidth: 260,
-      maxWidth: 540,
-      type: isOsx ? 'panel' : undefined,
-      transparent: true,
-      frame: false,
-      hasShadow: false,
-      focusable: false,
-      skipTaskbar: true,
-      fullscreen: false,
-      fullscreenable: false,
-      maximizable: false,
-      minimizable: false,
-      useContentSize: true,
-      alwaysOnTop: isFs,
-      resizable: false,
-      movable: false,
-      show: false,
-      webPreferences: {
-        contextIsolation: true,
-        nodeIntegration: false,
-        sandbox: true
-      }
-    })
-    if (isFs) {
-      win.setAlwaysOnTop(true, 'floating')
-      win.setVisibleOnAllWorkspaces(true, {
-        visibleOnFullScreen: true,
-        skipTransformProcessType: true
-      })
-    }
-    win.setIgnoreMouseEvents(true)
-    hudWindows.add(win)
-    this.noticeWin = win
-
-    win.on('closed', () => {
-      hudWindows.delete(win)
-      if (this.noticeWin === win) {
-        this.noticeWin = null
-        this.noticeReady = false
-      }
-    })
-
-    win.webContents.once('did-finish-load', () => {
-      if (this.noticeWin !== win) return
-      this.noticeReady = true
-      this.flushNoticeState()
-      if (win.isVisible()) {
-        this.armNoticeTimers()
-      }
-    })
-
-    void win.loadURL(`data:text/html;charset=utf-8,${encodeURIComponent(NOTICE_HUD_HTML)}`)
-    return win
-  }
-
   private hideBothWindows(): void {
-    this.pauseNoticeTimers()
     if (this.transferWin && !this.transferWin.isDestroyed()) this.transferWin.hide()
-    if (this.noticeWin && !this.noticeWin.isDestroyed()) this.noticeWin.hide()
   }
 
   private destroyTransferWindow(): void {
@@ -907,25 +672,13 @@ export class MarkShareHudOverlay {
     this.transferWin = null
     this.transferReady = false
     if (win && !win.isDestroyed()) {
-      hudWindows.delete(win)
-      win.destroy()
-    }
-  }
-
-  private destroyNoticeWindow(): void {
-    this.pauseNoticeTimers()
-    const win = this.noticeWin
-    this.noticeWin = null
-    this.noticeReady = false
-    if (win && !win.isDestroyed()) {
-      hudWindows.delete(win)
+      unregisterTopOverlayWindow(win)
       win.destroy()
     }
   }
 
   private destroyHudWindows(): void {
     this.destroyTransferWindow()
-    this.destroyNoticeWindow()
   }
 
   private syncAllVisibilityAndBounds(): void {
@@ -939,14 +692,6 @@ export class MarkShareHudOverlay {
       const win = this.ensureTransferWindow(owner)
       this.syncTransferBounds(owner, win)
       if (!win.isVisible()) win.showInactive()
-    }
-    if (this.notices.length > 0) {
-      const win = this.ensureNoticeWindow(owner)
-      this.syncNoticeBounds(owner, win)
-      if (!win.isVisible()) win.showInactive()
-      if (this.noticeReady) {
-        this.armNoticeTimers()
-      }
     }
   }
 
@@ -968,18 +713,6 @@ export class MarkShareHudOverlay {
     win.setContentBounds({ x, y, width, height })
   }
 
-  private syncNoticeBounds(owner: BrowserWindow, win: BrowserWindow): void {
-    const rect = owner.getContentBounds()
-    const count = Math.max(1, this.notices.length)
-    const width = Math.min(540, Math.max(260, rect.width - 32))
-    const height = Math.min(220, count * 52 + 24)
-    const x = Math.round(rect.x + (rect.width - width) / 2)
-    const y = Math.round(rect.y + 44)
-    win.setMinimumSize(width, height)
-    win.setMaximumSize(width, height)
-    win.setContentBounds({ x, y, width, height })
-  }
-
   private flushTransferState(): void {
     if (!this.transferWin || this.transferWin.isDestroyed() || !this.transferReady) return
     const payload = JSON.stringify({
@@ -988,15 +721,6 @@ export class MarkShareHudOverlay {
       items: this.activeTransfers
     })
     void this.transferWin.webContents.executeJavaScript(`window.updateHud && window.updateHud(${payload});`).catch(() => {})
-  }
-
-  private flushNoticeState(): void {
-    if (!this.noticeWin || this.noticeWin.isDestroyed() || !this.noticeReady) return
-    const payload = JSON.stringify({
-      isDark: this.isDark,
-      items: this.notices.map((n) => ({ id: n.id, type: n.type, message: n.message }))
-    })
-    void this.noticeWin.webContents.executeJavaScript(`window.updateNotices && window.updateNotices(${payload});`).catch(() => {})
   }
 }
 

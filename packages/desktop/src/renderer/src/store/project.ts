@@ -1,6 +1,8 @@
 import { computed, defineComponent, h, ref, watch } from 'vue'
 import { defineStore } from 'pinia'
-import { ElButton, ElMessage, ElMessageBox } from 'element-plus'
+import { ElButton, ElIcon, ElMessageBox } from 'element-plus'
+import { showTopNotice } from '../util/topNotice'
+import { Check, Close, Folder, Search } from '@element-plus/icons-vue'
 import './sidebarTransferDialogs.css'
 import {
   addFile,
@@ -88,12 +90,10 @@ const showSidebarToast = (
   type: 'success' | 'info' | 'warning' | 'error',
   message: string
 ): void => {
-  ElMessage({
+  showTopNotice({
     type,
     message,
-    duration: 3000,
-    offset: 5,
-    customClass: 'mt-transfer-toast'
+    duration: 3000
   })
 }
 

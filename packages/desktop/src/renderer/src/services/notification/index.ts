@@ -1,6 +1,7 @@
 import template from './index.html?raw'
 import { getUniqueId } from '../../util'
 import { sanitize, EXPORT_DOMPURIFY_CONFIG } from '../../util/dompurify'
+import { hasVisibleNativeEditorSurface, showTopNotice } from '../../util/topNotice'
 import './index.css'
 
 export type NotificationType = 'primary' | 'error' | 'warning' | 'info'
@@ -59,6 +60,15 @@ const notification: NotificationService = {
     type = 'primary', // primary, error, warning or info
     showConfirm = false
   }: NotifyOptions): Promise<void> {
+    if (!showConfirm && hasVisibleNativeEditorSurface()) {
+      showTopNotice({
+        type,
+        title,
+        message,
+        duration: typeof time === 'number' && time > 0 ? Math.min(time, 6000) : 4200
+      })
+      return Promise.resolve()
+    }
     let rs: (() => void) | undefined
     let rj: (() => void) | undefined
     let timer: ReturnType<typeof setTimeout> | null = null

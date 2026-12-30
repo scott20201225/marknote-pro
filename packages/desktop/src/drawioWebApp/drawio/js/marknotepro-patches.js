@@ -182,14 +182,23 @@
 		'.geBtn,.geColorBtn,.geDialog button,.mxWindow button,.geSidebarContainer button,.geFormatContainer button,.geFormatContainer select{border-radius:8px !important;}' +
 		'.geDialog input,.geDialog select,.geDialog textarea,.mxWindow input,.mxWindow select,.mxWindow textarea,.geSidebarContainer input,.geFormatContainer input{border-radius:8px !important;}';
 
-		var lightDarkPageBg = 'light-dark(' + pageBgHex + ', ' + pageBgHex + ')';
-		var lightDarkPageBorder = 'light-dark(' + pageBorderHex + ', ' + pageBorderHex + ')';
-		var lightDarkGrid = 'light-dark(' + gridHex + ', ' + gridHex + ')';
+		var lightPageHex = '#ffffff';
+		var lightBorderHex = '#dadada';
+		var lightGridHex = '#e6e6e6';
+		var lightDarkPageBg = isDark
+			? 'light-dark(' + lightPageHex + ', ' + pageBgHex + ')'
+			: 'light-dark(' + pageBgHex + ', #1e1e1e)';
+		var lightDarkPageBorder = isDark
+			? 'light-dark(' + lightBorderHex + ', ' + pageBorderHex + ')'
+			: 'light-dark(' + pageBorderHex + ', #3a3a3a)';
+		var lightDarkGrid = isDark
+			? 'light-dark(' + lightGridHex + ', ' + gridHex + ')'
+			: 'light-dark(' + gridHex + ', #2c2c2c)';
 
 		if (typeof Editor !== 'undefined') {
-			Editor.pageBackgroundColor = pageBgHex;
-			Editor.darkColor = pageBgHex;
-			Editor.darkPageBackgroundColor = pageBgHex;
+			Editor.pageBackgroundColor = isDark ? lightPageHex : pageBgHex;
+			Editor.darkColor = isDark ? pageBgHex : '#1e1e1e';
+			Editor.darkPageBackgroundColor = isDark ? pageBgHex : '#1e1e1e';
 		}
 
 		if (typeof Graph !== 'undefined' && Graph.prototype != null) {
@@ -423,16 +432,32 @@
 				};
 				var baseName = function() { return ui.getBaseFilename(true); };
 
+				var getPreviewSvgXml = function() {
+					var dark = (typeof urlParams !== 'undefined' && urlParams.dark === '1') ||
+						(typeof Editor !== 'undefined' && typeof Editor.isDarkMode === 'function' && Editor.isDarkMode());
+					var bg = (graph.background != null && graph.background !== mxConstants.NONE)
+						? graph.background
+						: (typeof Editor !== 'undefined' && typeof Editor.getDefaultPageBackgroundColor === 'function'
+							? Editor.getDefaultPageBackgroundColor()
+							: (dark ? '#1e1e1e' : '#ffffff'));
+					var svgTheme = dark ? 'dark' : 'light';
+					return mxUtils.getXml(
+						graph.getSvg(bg, 1, 16, null, null, null, null, null, null, graph.shadowVisible, null, svgTheme)
+					);
+				};
+
 				this.actions.addAction('marknoteproExportPng', function() { exportImage('png', true); });
 				this.actions.addAction('marknoteproExportJpeg', function() { exportImage('jpeg', false); });
 				this.actions.addAction('marknoteproExportWebp', function() { exportImage('webp', false); });
 				this.actions.addAction('marknoteproExportGif', function() { ui.showAnimatedGifExportDialog(); });
 				this.actions.addAction('marknoteproExportSvg', function() {
+					var dark = (typeof urlParams !== 'undefined' && urlParams.dark === '1') ||
+						(typeof Editor !== 'undefined' && typeof Editor.isDarkMode === 'function' && Editor.isDarkMode());
 					emitExport('svg', baseName() + '.svg', Graph.xmlDeclaration + '\n' + Graph.svgDoctype + '\n' +
-						mxUtils.getXml(graph.getSvg(null, 1, 0)), 'image/svg+xml');
+						mxUtils.getXml(graph.getSvg(null, 1, 0, null, null, null, null, null, null, graph.shadowVisible, null, dark ? 'dark' : 'light')), 'image/svg+xml');
 				});
 				this.actions.addAction('marknoteproExportPdf', function() {
-					emitExport('pdf', baseName() + '.pdf', mxUtils.getXml(graph.getSvg('#ffffff', 1, 0)), 'image/svg+xml');
+					emitExport('pdf', baseName() + '.pdf', mxUtils.getXml(graph.getSvg('#ffffff', 1, 0, null, null, null, null, null, null, false, null, 'light')), 'image/svg+xml');
 				});
 				this.actions.addAction('marknoteproExportHtml', function() {
 					emitExport('html', baseName() + '.html', ui.getHtml2(ui.getFileData(true), graph, baseName()), 'text/html');
@@ -445,18 +470,18 @@
 				});
 				this.actions.addAction('marknoteproPrint', function() {
 					var parent = ui.embedMessageSource || window.opener || window.parent;
-					parent.postMessage(JSON.stringify({event: 'print', data: mxUtils.getXml(graph.getSvg('#ffffff', 1, 0))}), '*');
+					parent.postMessage(JSON.stringify({event: 'print', data: mxUtils.getXml(graph.getSvg('#ffffff', 1, 0, null, null, null, null, null, null, false, null, 'light'))}), '*');
 				});
 				this.actions.addAction('marknoteproPreview', function() {
 					var parent = ui.embedMessageSource || window.opener || window.parent;
-					parent.postMessage(JSON.stringify({event: 'preview', data: mxUtils.getXml(graph.getSvg('#ffffff', 1, 0))}), '*');
+					parent.postMessage(JSON.stringify({event: 'preview', data: getPreviewSvgXml()}), '*');
 				});
 				this.actions.addAction('marknoteproPresentation', function() {
 					// The stock presentation action opens a separate Draw.io page and
 					// expects its opener to expose an EditorUi instance. That contract
 					// does not exist inside MarkNotePro's BrowserView host.
 					var parent = ui.embedMessageSource || window.opener || window.parent;
-					parent.postMessage(JSON.stringify({event: 'presentation', data: mxUtils.getXml(graph.getSvg('#ffffff', 1, 0))}), '*');
+					parent.postMessage(JSON.stringify({event: 'presentation', data: getPreviewSvgXml()}), '*');
 				});
 			}
 

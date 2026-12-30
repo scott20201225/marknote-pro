@@ -21,6 +21,7 @@ import Main from './Main.vue'
 import './assets/styles/index.css'
 import './assets/styles/printService.css'
 import { isOsx } from './util'
+import { installTopNoticeBridge } from './util/topNotice'
 
 if (!isOsx) {
   document.documentElement.style.setProperty('--mu-grab-cursor', 'move')
@@ -42,6 +43,7 @@ const app: App<Element> = createApp(Main)
 app.use(ElementPlus, {
   locale: en
 })
+installTopNoticeBridge(app)
 
 const envType = window.marknotepro?.env?.type as string | undefined
 

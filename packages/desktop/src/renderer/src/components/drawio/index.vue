@@ -18,9 +18,10 @@ const editorStore = useEditorStore()
 const { zoom } = storeToRefs(preferencesStore)
 const { currentFile } = storeToRefs(editorStore)
 const { preferenceLoaded } = storeToRefs(preferencesStore)
-const { rightColumn, sideBarWidth, noteNavigationMode, noteListWidth } = storeToRefs(layoutStore)
+const { rightColumn, sideBarWidth, noteNavigationMode, noteListWidth, showSideBar, showGitDrawer, gitDrawerHeight } = storeToRefs(layoutStore)
 let boundsSyncAnimationFrame = 0
 let themeObserver: MutationObserver | null = null
+let resizeObserver: ResizeObserver | null = null
 let lastConfiguration = ''
 let removeOpenedListener: (() => void) | null = null
 
@@ -45,13 +46,14 @@ const getBounds = (): DrawioBounds | null => {
     ? Math.min(noteListRect.right, rect.right)
     : rect.left
   const titleBarBottom = document.querySelector<HTMLElement>('.title-bar')?.getBoundingClientRect().bottom ?? 0
-  const top = Math.max(titleBarBottom, rect.top)
+  const top = Math.max(titleBarBottom, rect.top + 1)
   const zoomFactor = window.electron.webFrame.getZoomFactor()
+  const insetLeft = Math.max(left, rect.left + 1)
   return {
-    x: left * zoomFactor,
+    x: insetLeft * zoomFactor,
     y: top * zoomFactor,
-    width: Math.max(1, rect.right - left) * zoomFactor,
-    height: Math.max(1, rect.bottom - top) * zoomFactor
+    width: Math.max(1, rect.right - 1 - insetLeft) * zoomFactor,
+    height: Math.max(1, rect.bottom - 1 - top) * zoomFactor
   }
 }
 
@@ -61,7 +63,9 @@ const showDrawio = async (): Promise<void> => {
   if (bounds) await window.electron.ipcRenderer.invoke('mt::drawio::show', bounds)
 }
 
-const resumeAfterHostOverlay = (): void => {
+const resumeAfterHostOverlay = (event?: Event): void => {
+  const surfaces = (event as CustomEvent<{ surfaces?: string[] }> | undefined)?.detail?.surfaces
+  if (Array.isArray(surfaces) && !surfaces.includes('drawio')) return
   if (currentFile.value?.isDrawing) {
     void showDrawio().then(() => {
       if (surfaceRef.value) surfaceRef.value.style.backgroundImage = ''
@@ -103,6 +107,10 @@ onMounted(() => {
   window.addEventListener('marktextpro:resume-native-editor', resumeAfterHostOverlay)
   themeObserver = new MutationObserver(() => syncConfiguration())
   themeObserver.observe(document.body, { attributes: true, attributeFilter: ['class'] })
+  if (typeof ResizeObserver !== 'undefined' && surfaceRef.value) {
+    resizeObserver = new ResizeObserver(() => syncBounds())
+    resizeObserver.observe(surfaceRef.value)
+  }
 })
 
 watch(preferenceLoaded, (loaded) => {
@@ -124,10 +132,12 @@ watch(
 )
 
 watch(
-  [rightColumn, sideBarWidth, noteNavigationMode, noteListWidth],
+  [rightColumn, sideBarWidth, noteNavigationMode, noteListWidth, showSideBar, showGitDrawer, gitDrawerHeight],
   () => {
-    // Sidebar mode changes update after Vue lays out the split panels.
-    nextTick(syncBounds)
+    nextTick(() => {
+      syncBounds()
+      window.requestAnimationFrame(syncBounds)
+    })
   }
 )
 
@@ -136,6 +146,8 @@ onBeforeUnmount(() => {
   if (boundsSyncAnimationFrame) window.cancelAnimationFrame(boundsSyncAnimationFrame)
   themeObserver?.disconnect()
   themeObserver = null
+  resizeObserver?.disconnect()
+  resizeObserver = null
   window.removeEventListener('resize', syncBounds)
   window.removeEventListener('marknotepro:resume-native-editor', resumeAfterHostOverlay)
   window.removeEventListener('marktextpro:resume-native-editor', resumeAfterHostOverlay)

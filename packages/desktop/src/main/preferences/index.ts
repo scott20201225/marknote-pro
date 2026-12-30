@@ -96,6 +96,7 @@ class Preference extends TypedEmitter<PreferenceEvents> {
 
     // Force frostedGlass disabled across all platforms (including macOS) to prevent canvas ghosting.
     defaultSettings.frostedGlass = false
+    defaultSettings.gitPanelMode = 'drawer'
 
     if (!this.hasPreferencesFile) {
       this.store.set(defaultSettings)
@@ -137,6 +138,11 @@ class Preference extends TypedEmitter<PreferenceEvents> {
 
       if (userSetting.frostedGlass !== false) {
         userSetting.frostedGlass = false
+        normalizedExistingValues = true
+      }
+      const normalizedGitPanelMode = userSetting.gitPanelMode === 'fullscreen' ? 'fullscreen' : 'drawer'
+      if (userSetting.gitPanelMode !== normalizedGitPanelMode) {
+        userSetting.gitPanelMode = normalizedGitPanelMode
         normalizedExistingValues = true
       }
 

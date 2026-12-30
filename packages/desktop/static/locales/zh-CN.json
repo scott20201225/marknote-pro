@@ -849,6 +849,11 @@
           "newestFirst": "从新到旧",
           "smallestFirst": "从小到大",
           "largestFirst": "从大到小"
+        },
+        "gitPanelMode": {
+          "title": "Git 面板显示模式",
+          "drawer": "工作区底栏模式（新模式）",
+          "fullscreen": "独立全屏模式（原有模式）"
         }
       },
       "misc": {

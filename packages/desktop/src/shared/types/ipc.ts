@@ -87,6 +87,7 @@ export interface GitHubDesktopThemePayload {
   theme: string
   isDark: boolean
   frostedGlass?: boolean
+  embeddedDrawer?: boolean
   colors: Record<string, string>
 }
 
@@ -114,6 +115,7 @@ export interface GitHubDesktopLocalePayload {
 
 export interface GitHubDesktopShowOptions {
   bounds: { x: number; y: number; width: number; height: number }
+  borderRadius?: number
   zoomFactor?: number
   themePayload?: GitHubDesktopThemePayload
   localePayload?: GitHubDesktopLocalePayload
@@ -493,9 +495,11 @@ export interface IpcSendChannels {
   'mt::handle-renderer-error': [error: unknown]
   'mt::github-desktop::hide': []
   'mt::github-desktop::set-bounds': [
-    bounds: { x: number; y: number; width: number; height: number }
+    bounds: { x: number; y: number; width: number; height: number },
+    options?: { borderRadius?: number; bringToFront?: boolean }
   ]
   'mt::github-desktop::switch-to-note': []
+  'mt::github-desktop::toggle-panel-mode': []
   'mt::github-desktop::workspace-selected': [workspacePath: string]
   'mt::github-desktop::workspace-selected-silent': [workspacePath: string]
   'mt::github-desktop::workspace-path-renamed': [payload: { src: string; dest: string }]
@@ -631,6 +635,26 @@ export interface IpcSendChannels {
   'mt::mark-share:child-drag-enter': []
   'mt::mark-share:show-notice': [
     payload: { type: 'success' | 'warning' | 'error' | 'info'; message: string }
+  ]
+  'mt::notice:show': [
+    payload: {
+      type?: 'success' | 'warning' | 'error' | 'info' | 'primary'
+      title?: string
+      message: string
+      duration?: number
+    }
+  ]
+  'mt::notice:clear': []
+  'mt::notice:sync-theme': [payload: { isDark: boolean }]
+  'mt::notice:tooltip': [
+    payload: {
+      visible: boolean
+      text?: string
+      x?: number
+      y?: number
+      isDark?: boolean
+      frostedOpaque?: boolean
+    }
   ]
   'mt::mark-share:sync-hud-meta': [
     payload: {
@@ -797,6 +821,7 @@ export interface IpcMainEventChannels {
   'mt::file-saved': [tabId: string]
   'mt::force-close-tabs-by-id': [tabIds: string[]]
   'mt::github-desktop::switch-to-note': []
+  'mt::github-desktop::toggle-panel-mode': []
   'mt::github-desktop::workspace-selected': [workspacePath: string]
   'mt::github-desktop::workspace-selected-silent': [workspacePath: string]
   'mt::invalidate-image-cache': []

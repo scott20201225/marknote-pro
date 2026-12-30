@@ -97,6 +97,12 @@
           :options="getFileSortOrderOptions(String(fileSortBy))"
           :on-change="(value) => onSelectChange('fileSortOrder', value)"
         />
+        <cur-select
+          :description="t('preferences.general.sidebar.gitPanelMode.title')"
+          :value="gitPanelMode"
+          :options="getGitPanelModeOptions()"
+          :on-change="(value) => onSelectChange('gitPanelMode', value)"
+        />
       </template>
     </compound>
 
@@ -197,6 +203,7 @@ import {
   zoomOptions,
   getFileSortByOptions,
   getFileSortOrderOptions,
+  getGitPanelModeOptions,
   getLanguageOptions
 } from './config'
 
@@ -215,6 +222,7 @@ const {
   wordWrapInToc,
   fileSortBy,
   fileSortOrder,
+  gitPanelMode,
   language,
   openedFilesInSidebar,
   clipboardHistoryEnabled,

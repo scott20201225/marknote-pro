@@ -57,50 +57,63 @@
 
     <div v-if="!init" class="editor-placeholder" />
     <div v-else class="editor-body">
-      <side-bar />
+      <side-bar mode="rail" />
 
-      <div class="editor-middle">
-        <div class="editor-stage">
-          <recent
-            v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
-          />
-          <editor-with-tabs
-            v-if="hasMarkdownFile"
-            :markdown="markdown"
-            :cursor="cursor"
-            :muya-index-cursor="muyaIndexCursor"
-            :source-code="sourceCode"
-            :text-direction="textDirection"
-            :platform="platform"
-          />
-          <normal-code
-            v-if="currentFile?.isCodeFile === true"
-            :key="currentFile.id"
-            :file="currentFile"
-          />
-          <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
-               never let its absolute surface cover the Markdown editor. -->
-          <drawio v-show="currentFile?.isDrawing === true" />
-          <mind-map v-show="currentFile?.isMindMap === true" />
-          <pdf-view v-show="currentFile?.isPdf === true" />
-          <kdbx v-if="currentFile?.isKdbx === true" />
-          <terminal-view v-show="currentFile?.isTerminal === true" :file="currentFile" />
+      <div class="editor-workspace-shell">
+        <div class="editor-workspace-upper">
+          <side-bar mode="panel" />
+
+          <div class="editor-middle">
+            <div class="editor-stage">
+              <recent
+                v-if="!hasCurrentFile && !currentFile?.isDrawing && !currentFile?.isMindMap && !currentFile?.isKdbx && !currentFile?.isTerminal && !currentFile?.isCodeFile && !currentFile?.isPdf"
+              />
+              <editor-with-tabs
+                v-if="hasMarkdownFile"
+                :markdown="markdown"
+                :cursor="cursor"
+                :muya-index-cursor="muyaIndexCursor"
+                :source-code="sourceCode"
+                :text-direction="textDirection"
+                :platform="platform"
+              />
+              <normal-code
+                v-if="currentFile?.isCodeFile === true"
+                :key="currentFile.id"
+                :file="currentFile"
+              />
+              <!-- Keep Drawio mounted so its BrowserViews survive tab switches, but
+                   never let its absolute surface cover the Markdown editor. -->
+              <drawio v-show="currentFile?.isDrawing === true" />
+              <mind-map v-show="currentFile?.isMindMap === true" />
+              <pdf-view v-show="currentFile?.isPdf === true" />
+              <kdbx v-if="currentFile?.isKdbx === true" />
+              <terminal-view v-show="currentFile?.isTerminal === true" :file="currentFile" />
+            </div>
+            <kdbx-create-dialog />
+            <kdbx-share-import-modal />
+            <command-palette />
+            <export-setting-dialog />
+            <move-node-dialog />
+            <rename />
+            <import-modal />
+            <create-share-modal />
+            <remote-share-modal />
+            <qr-code-modal />
+          </div>
         </div>
+
+        <git-desktop
+          v-if="showGitDrawer"
+          embedded-drawer
+          :style="{ height: `${gitDrawerHeight}px` }"
+        />
+
         <status-bar
           :project="projectTree"
           :current-file="currentFile"
           :word-count="drawioFile || mindMapFile || pdfFile || currentFile?.isKdbx || currentFile?.isTerminal || currentFile?.isPdf ? null : wordCount"
         />
-        <kdbx-create-dialog />
-        <kdbx-share-import-modal />
-        <command-palette />
-        <export-setting-dialog />
-        <move-node-dialog />
-        <rename />
-        <import-modal />
-        <create-share-modal />
-        <remote-share-modal />
-        <qr-code-modal />
       </div>
     </div>
   </div>
@@ -159,7 +172,7 @@ import { useCommandCenterStore } from '@/store/commandCenter'
 import { useProjectStore } from '@/store/project'
 import { useAutoUpdatesStore } from '@/store/autoUpdates'
 import { useNotificationStore } from '@/store/notification'
-import { useHostOverlayStore } from '@/store/overlay'
+import { useHostOverlayStore, type NativeSurfaceKey } from '@/store/overlay'
 import { useMarkShareStore } from '@/store/markShare'
 import { getDrawioConfiguration } from '@/util/drawioConfiguration'
 import { getMindMapConfiguration } from '@/util/mindmapConfiguration'
@@ -197,6 +210,7 @@ const { sourceCode, theme, customCss, textDirection, language, frostedGlass } = 
 const { projectTree, moveDialogVisible } = storeToRefs(projectStore)
 const { currentFile } = storeToRefs(editorStore)
 const { hasOverlay } = storeToRefs(hostOverlayStore)
+const { showGitDrawer, gitDrawerHeight } = storeToRefs(layoutStore)
 
 const pathname = computed(() => currentFile.value?.pathname)
 const filename = computed(() => currentFile.value?.filename)
@@ -277,18 +291,65 @@ const handleWindowZoomGestureChange = (event: Event): void => {
   lastGestureScale.value = scale
 }
 
-const handleWorkbenchSwitch = (event: Event): void => {
-  const target = (event as CustomEvent).detail
-  if (target === 'note' || target === 'git') {
-    workbench.value = target
-    if (target !== 'note') {
-      drawioFile.value = null
-      mindMapFile.value = null
-      window.electron.ipcRenderer.send('mt::drawio::hide')
-      window.electron.ipcRenderer.send('mt::mindmap::hide')
-    }
+const applyGitPanelState = (
+  nextMode: 'fullscreen' | 'drawer',
+  nextVisible: boolean,
+  updateModePreference = false
+): void => {
+  if (updateModePreference) {
+    preferencesStore.SET_SINGLE_PREFERENCE({ type: 'gitPanelMode', value: nextMode })
+  }
+  if (!nextVisible) {
+    layoutStore.TOGGLE_GIT_DRAWER(false)
+    workbench.value = 'note'
+    return
+  }
+  if (nextMode === 'fullscreen') {
+    layoutStore.TOGGLE_GIT_DRAWER(false)
+    workbench.value = 'git'
+    drawioFile.value = null
+    mindMapFile.value = null
+    pdfFile.value = null
+    window.electron.ipcRenderer.send('mt::drawio::hide')
+    window.electron.ipcRenderer.send('mt::mindmap::hide')
+    window.electron.ipcRenderer.send('mt::pdf::hide')
+  } else {
+    workbench.value = 'note'
+    layoutStore.TOGGLE_GIT_DRAWER(true)
   }
 }
+
+const handleWorkbenchSwitch = (event: Event): void => {
+  const target = (event as CustomEvent).detail
+  const mode: 'fullscreen' | 'drawer' =
+    preferencesStore.gitPanelMode === 'fullscreen' ? 'fullscreen' : 'drawer'
+  if (target === 'git') {
+    applyGitPanelState(mode, true)
+    return
+  }
+  if (target === 'note' || target === 'editor') {
+    applyGitPanelState(mode, false)
+  }
+}
+
+watch(
+  () => preferencesStore.gitPanelMode,
+  (mode) => {
+    if (mode === 'fullscreen' && showGitDrawer.value) {
+      layoutStore.TOGGLE_GIT_DRAWER(false)
+      workbench.value = 'git'
+      drawioFile.value = null
+      mindMapFile.value = null
+      pdfFile.value = null
+      window.electron.ipcRenderer.send('mt::drawio::hide')
+      window.electron.ipcRenderer.send('mt::mindmap::hide')
+      window.electron.ipcRenderer.send('mt::pdf::hide')
+    } else if (mode === 'drawer' && workbench.value === 'git') {
+      workbench.value = 'note'
+      layoutStore.TOGGLE_GIT_DRAWER(true)
+    }
+  }
+)
 
 const openDrawio = (_event: unknown, payload: { filePath: string; title: string }): void => {
   editorStore.OPEN_DRAWIO_TAB(payload)
@@ -444,10 +505,6 @@ watch([currentFile, () => preferencesStore.preferenceLoaded, workbench], ([file,
   window.electron.ipcRenderer.send('mt::pdf::hide')
 })
 
-// Native BrowserViews always sit above the renderer's DOM. Temporarily remove
-// them while any host overlay (dialog, modal, notification popup) is open,
-// then let the active editor restore itself with its own measured bounds
-// after all overlays are dismissed.
 watch(
   moveDialogVisible,
   (visible) => {
@@ -457,70 +514,156 @@ watch(
   { immediate: true }
 )
 
-let overlaySnapshotToken = 0
+// Native BrowserViews always sit above the renderer's DOM. Temporarily freeze
+// them with a screenshot whenever a host modal OR an overlapping top-level popup
+// (ElMessage toast, notification, popover, dropdown, tooltip) sits above them,
+// then restore each affected view immediately once the popup closes.
+interface NativeSurfaceSpec {
+  key: NativeSurfaceKey
+  selector: string
+  captureChannel: 'mt::github-desktop::capture-snapshot' | 'mt::mindmap::capture-snapshot' | 'mt::drawio::capture-snapshot' | 'mt::pdf::capture-snapshot'
+  hideChannel: 'mt::github-desktop::hide' | 'mt::mindmap::hide' | 'mt::drawio::hide' | 'mt::pdf::hide'
+}
 
-watch(hasOverlay, async (visible, wasVisible) => {
-  const currentToken = ++overlaySnapshotToken
-  if (visible) {
-    let snapshot: string | null = null
-    let surfaceSelector = ''
-    if (workbench.value === 'git') {
-      surfaceSelector = '.github-desktop-surface'
-      snapshot = await window.electron.ipcRenderer
-        .invoke('mt::github-desktop::capture-snapshot')
-        .catch(() => null)
-    } else if (currentFile.value?.isMindMap) {
-      surfaceSelector = '.mindmap-surface'
-      snapshot = await window.electron.ipcRenderer
-        .invoke('mt::mindmap::capture-snapshot')
-        .catch(() => null)
-    } else if (currentFile.value?.isDrawing) {
-      surfaceSelector = '.drawio-surface'
-      snapshot = await window.electron.ipcRenderer
-        .invoke('mt::drawio::capture-snapshot')
-        .catch(() => null)
-    } else if (currentFile.value?.isPdf) {
-      surfaceSelector = '.pdf-surface'
-      snapshot = await window.electron.ipcRenderer
-        .invoke('mt::pdf::capture-snapshot')
-        .catch(() => null)
+const ALL_NATIVE_SURFACE_SPECS: NativeSurfaceSpec[] = [
+  {
+    key: 'githubDesktop',
+    selector: '.github-desktop-surface',
+    captureChannel: 'mt::github-desktop::capture-snapshot',
+    hideChannel: 'mt::github-desktop::hide'
+  },
+  {
+    key: 'mindmap',
+    selector: '.mindmap-surface',
+    captureChannel: 'mt::mindmap::capture-snapshot',
+    hideChannel: 'mt::mindmap::hide'
+  },
+  {
+    key: 'drawio',
+    selector: '.drawio-surface',
+    captureChannel: 'mt::drawio::capture-snapshot',
+    hideChannel: 'mt::drawio::hide'
+  },
+  {
+    key: 'pdf',
+    selector: '.pdf-surface',
+    captureChannel: 'mt::pdf::capture-snapshot',
+    hideChannel: 'mt::pdf::hide'
+  }
+]
+
+const getActiveNativeSurfaceSpecs = (): NativeSurfaceSpec[] => {
+  const specs: NativeSurfaceSpec[] = []
+  if (workbench.value === 'git' || showGitDrawer.value) {
+    specs.push(ALL_NATIVE_SURFACE_SPECS[0])
+  }
+  if (workbench.value === 'note') {
+    if (currentFile.value?.isMindMap) specs.push(ALL_NATIVE_SURFACE_SPECS[1])
+    else if (currentFile.value?.isDrawing) specs.push(ALL_NATIVE_SURFACE_SPECS[2])
+    else if (currentFile.value?.isPdf) specs.push(ALL_NATIVE_SURFACE_SPECS[3])
+  }
+  return specs
+}
+
+let isSyncingNativeSurfaces = false
+let syncNativeSurfacesQueued = false
+const suppressedNativeSurfaces = new Set<NativeSurfaceKey>()
+
+const applyNativeSurfaceSuppressionOnce = async (): Promise<void> => {
+  const activeSpecs = getActiveNativeSurfaceSpecs()
+  const desired = new Set<NativeSurfaceKey>()
+
+  if (hasOverlay.value) {
+    for (const spec of activeSpecs) {
+      desired.add(spec.key)
     }
-
-    if (currentToken !== overlaySnapshotToken || !hostOverlayStore.hasOverlay) {
-      return
-    }
-
-    if (snapshot && surfaceSelector) {
-      const surface = document.querySelector<HTMLElement>(surfaceSelector)
-      if (surface) {
-        surface.style.backgroundImage = `url(${snapshot})`
-        surface.style.backgroundPosition = 'top left'
-        surface.style.backgroundSize = '100% 100%'
-        surface.style.backgroundRepeat = 'no-repeat'
+  } else {
+    for (const spec of activeSpecs) {
+      if (hostOverlayStore.domSuppressedSurfaces.has(spec.key)) {
+        desired.add(spec.key)
       }
     }
-
-    window.electron.ipcRenderer.send('mt::drawio::hide')
-    window.electron.ipcRenderer.send('mt::mindmap::hide')
-    window.electron.ipcRenderer.send('mt::pdf::hide')
-    window.electron.ipcRenderer.send('mt::github-desktop::hide')
-    return
   }
-  if (wasVisible) {
+
+  const toSuppress = activeSpecs.filter(
+    (spec) => desired.has(spec.key) && !suppressedNativeSurfaces.has(spec.key)
+  )
+  const toResume = ALL_NATIVE_SURFACE_SPECS.filter(
+    (spec) => suppressedNativeSurfaces.has(spec.key) && !desired.has(spec.key)
+  )
+
+  if (toResume.length > 0) {
+    for (const spec of toResume) {
+      suppressedNativeSurfaces.delete(spec.key)
+    }
+    const resumedKeys = toResume.map((spec) => spec.key)
     nextTick(() => {
-      window.dispatchEvent(new Event('marknotepro:resume-native-editor'))
-      window.dispatchEvent(new Event('marktextpro:resume-native-editor'))
+      window.dispatchEvent(new CustomEvent('marknotepro:resume-native-editor', { detail: { surfaces: resumedKeys } }))
+      window.dispatchEvent(new CustomEvent('marktextpro:resume-native-editor', { detail: { surfaces: resumedKeys } }))
       window.requestAnimationFrame(() => {
-        const surfaces = document.querySelectorAll<HTMLElement>(
-          '.mindmap-surface, .drawio-surface, .pdf-surface, .github-desktop-surface'
-        )
-        surfaces.forEach((el) => {
-          el.style.backgroundImage = ''
-        })
+        for (const spec of toResume) {
+          const surface = document.querySelector<HTMLElement>(spec.selector)
+          if (surface) surface.style.backgroundImage = ''
+        }
       })
     })
   }
-})
+
+  if (toSuppress.length > 0) {
+    const snapshots = await Promise.all(
+      toSuppress.map(async (spec) => ({
+        spec,
+        snapshot: await window.electron.ipcRenderer.invoke(spec.captureChannel).catch(() => null)
+      }))
+    )
+
+    const stillDesired = new Set<NativeSurfaceKey>()
+    for (const spec of getActiveNativeSurfaceSpecs()) {
+      if (hasOverlay.value || hostOverlayStore.domSuppressedSurfaces.has(spec.key)) {
+        stillDesired.add(spec.key)
+      }
+    }
+
+    for (const item of snapshots) {
+      if (!stillDesired.has(item.spec.key)) continue
+      suppressedNativeSurfaces.add(item.spec.key)
+      if (item.snapshot) {
+        const surface = document.querySelector<HTMLElement>(item.spec.selector)
+        if (surface) {
+          surface.style.backgroundImage = `url(${item.snapshot})`
+          surface.style.backgroundPosition = 'top left'
+          surface.style.backgroundSize = '100% 100%'
+          surface.style.backgroundRepeat = 'no-repeat'
+        }
+      }
+      window.electron.ipcRenderer.send(item.spec.hideChannel)
+    }
+  }
+}
+
+const syncNativeSurfaceSuppression = async (): Promise<void> => {
+  if (isSyncingNativeSurfaces) {
+    syncNativeSurfacesQueued = true
+    return
+  }
+  isSyncingNativeSurfaces = true
+  try {
+    do {
+      syncNativeSurfacesQueued = false
+      await applyNativeSurfaceSuppressionOnce()
+    } while (syncNativeSurfacesQueued)
+  } finally {
+    isSyncingNativeSurfaces = false
+  }
+}
+
+watch(
+  [hasOverlay, () => hostOverlayStore.domSuppressedSurfaces],
+  () => {
+    void syncNativeSurfaceSuppression()
+  },
+  { deep: true }
+)
 
 watch(
   workspaceSelectionRequired,
@@ -660,7 +803,7 @@ onMounted(() => {
   window.electron.ipcRenderer.on('mt::kdbx::opened', openKdbx)
   window.electron.ipcRenderer.on('mt::pdf::opened', openPdf)
   window.electron.ipcRenderer.on('mt::pdf::closed', closePdf)
-  window.electron.ipcRenderer.on('mt::fast-note-created', () => {
+  const unsubscribeFastNote = window.electron.ipcRenderer.on('mt::fast-note-created', () => {
     if (workbench.value !== 'note') {
       handleWorkbenchSwitch(new CustomEvent('marknotepro:switch-workbench', { detail: 'note' }))
     }
@@ -668,6 +811,14 @@ onMounted(() => {
       bus.emit('editor-focus')
     }, 80)
   })
+  cleanups.push(unsubscribeFastNote)
+
+  const unsubscribeToggleGitMode = window.electron.ipcRenderer.on('mt::github-desktop::toggle-panel-mode', () => {
+    const nextMode: 'fullscreen' | 'drawer' =
+      preferencesStore.gitPanelMode === 'fullscreen' ? 'drawer' : 'fullscreen'
+    applyGitPanelState(nextMode, true, true)
+  })
+  cleanups.push(unsubscribeToggleGitMode)
   window.electron.ipcRenderer.on('mt::drawio::autosave-changed', (_event, enabled) => {
     window.electron.ipcRenderer.send('mt::drawio-autosave-changed', enabled)
   })
@@ -807,15 +958,75 @@ onMounted(() => {
     addStyles(style)
   })
 
+  const isElementVisibleForOverlay = (el: HTMLElement): boolean => {
+    if (el.style.display === 'none' || el.classList.contains('is-hidden')) return false
+    const style = window.getComputedStyle(el)
+    return style.display !== 'none' && style.visibility !== 'hidden'
+  }
+
+  const rectsOverlap = (
+    a: { left: number; top: number; right: number; bottom: number },
+    b: DOMRect
+  ): boolean => {
+    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top
+  }
+
   const checkDomOverlays = (): void => {
-    const hasVisibleElOverlay = Array.from(document.querySelectorAll<HTMLElement>('.el-overlay')).some((el) => {
-      return el.style.display !== 'none' && !el.classList.contains('is-hidden')
-    })
-    if (hasVisibleElOverlay) {
+    const hasVisibleModalOverlay = Array.from(
+      document.querySelectorAll<HTMLElement>('.el-overlay, .el-dialog, .el-message-box, dialog[open]')
+    ).some((el) => isElementVisibleForOverlay(el))
+
+    if (hasVisibleModalOverlay) {
       hostOverlayStore.showOverlay('dom-safety-overlay')
     } else {
       hostOverlayStore.hideOverlay('dom-safety-overlay')
     }
+
+    const activeSpecs = getActiveNativeSurfaceSpecs()
+    if (!activeSpecs.length || hasVisibleModalOverlay) {
+      hostOverlayStore.setDomSuppressedSurfaces(new Set())
+      return
+    }
+
+    const surfaceRects = activeSpecs
+      .map((spec) => ({
+        key: spec.key,
+        rect: document.querySelector<HTMLElement>(spec.selector)?.getBoundingClientRect()
+      }))
+      .filter((entry): entry is { key: NativeSurfaceKey; rect: DOMRect } =>
+        !!entry.rect && entry.rect.width > 0 && entry.rect.height > 0
+      )
+
+    if (!surfaceRects.length) {
+      hostOverlayStore.setDomSuppressedSurfaces(new Set())
+      return
+    }
+
+    const nextSuppressed = new Set<NativeSurfaceKey>()
+    const floatingPopups = document.querySelectorAll<HTMLElement>(
+      '.el-popper:not([aria-hidden="true"]):not([role="tooltip"]), .context-menu'
+    )
+
+    for (const popup of floatingPopups) {
+      if (!isElementVisibleForOverlay(popup)) continue
+      const r = popup.getBoundingClientRect()
+      if (r.width <= 0 || r.height <= 0) continue
+
+      const paddedRect = {
+        left: r.left - 4,
+        right: r.right + 4,
+        top: r.top - 4,
+        bottom: r.bottom + 4
+      }
+
+      for (const entry of surfaceRects) {
+        if (rectsOverlap(paddedRect, entry.rect)) {
+          nextSuppressed.add(entry.key)
+        }
+      }
+    }
+
+    hostOverlayStore.setDomSuppressedSurfaces(nextSuppressed)
   }
 
   let domOverlayRaf = 0
@@ -832,7 +1043,7 @@ onMounted(() => {
     childList: true,
     subtree: true,
     attributes: true,
-    attributeFilter: ['style', 'class']
+    attributeFilter: ['style', 'class', 'aria-hidden']
   })
 
   cleanups.push(() => {
@@ -880,6 +1091,22 @@ onBeforeUnmount(() => {
   bottom: 0;
 }
 .editor-body {
+  display: flex;
+  flex-direction: row;
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  overflow: hidden;
+}
+.editor-workspace-shell {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.editor-workspace-upper {
   display: flex;
   flex-direction: row;
   flex: 1;

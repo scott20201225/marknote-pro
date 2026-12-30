@@ -110,6 +110,17 @@ export const getFileSortOrderOptions = (sortBy: string = 'title'): PrefSelectOpt
   ]
 }
 
+export const getGitPanelModeOptions = (): PrefSelectOption<string>[] => [
+  {
+    label: t('preferences.general.sidebar.gitPanelMode.drawer'),
+    value: 'drawer'
+  },
+  {
+    label: t('preferences.general.sidebar.gitPanelMode.fullscreen'),
+    value: 'fullscreen'
+  }
+]
+
 export const getLanguageOptions = (): PrefSelectOption<string>[] =>
   APP_LANGUAGE_OPTIONS.map((option) => ({
     label: option.label,

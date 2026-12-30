@@ -27,6 +27,7 @@ interface MarkNoteProThemePayload {
   readonly theme: string
   readonly isDark: boolean
   readonly frostedGlass?: boolean
+  readonly embeddedDrawer?: boolean
   readonly colors: Record<string, string>
 }
 
@@ -161,7 +162,7 @@ const getAdapterCss = (payload: MarkNoteProThemePayload): string => {
   const input = getColor(payload, 'inputBgColor', '#ffffff', '#1f242b')
   const inputBg = isFrosted ? toRgbaColor(input, payload.isDark ? 0.45 : 0.68) : input
   const floatBgBase = getColor(payload, 'floatBgColor', '#ffffff', '#262b31')
-  const floatPanelBg = isFrosted ? toRgbaColor(floatBgBase, 0.80) : floatBgBase
+  const floatPanelBg = isFrosted ? toRgbaColor(floatBgBase, 0.95) : floatBgBase
   const floatBackdropCss = isFrosted
     ? 'backdrop-filter: blur(22px) saturate(1.5) !important;\n  -webkit-backdrop-filter: blur(22px) saturate(1.5) !important;'
     : 'backdrop-filter: none !important;\n  -webkit-backdrop-filter: none !important;'
@@ -176,11 +177,11 @@ body,
 body.theme-light,
 body.theme-dark {
   --marknotepro-github-action-rail-width: 45px;
-  --background-color: ${background};
-  --box-background-color: ${background};
-  --box-alt-background-color: ${layerBg};
-  --box-skeleton-background-color: ${layerBg};
-  --box-border-color: ${isFrosted ? hairlineBorder : border};
+  --background-color: transparent;
+  --box-background-color: transparent;
+  --box-alt-background-color: transparent;
+  --box-skeleton-background-color: transparent;
+  --box-border-color: ${hairlineBorder};
   --box-border-contrast-color: ${contrastBorder};
   --box-border-accent-color: ${accent};
   --box-selected-background-color: ${selectedTranslucent};
@@ -192,7 +193,7 @@ body.theme-dark {
   --text-color: ${text};
   --text-secondary-color: ${textSecondary};
   --text-secondary-color-muted: ${textMuted};
-  --toolbar-background-color: ${toolbarBg};
+  --toolbar-background-color: transparent;
   --toolbar-border-color: ${hairlineBorder};
   --toolbar-text-color: ${text};
   --toolbar-text-secondary-color: ${textSecondary};
@@ -213,8 +214,8 @@ body.theme-dark {
   --toolbar-dropdown-open-progress-color: ${accentSoft};
   --toolbar-badge-background-color: ${payload.isDark ? 'rgba(255, 255, 255, 0.14)' : 'rgba(0, 0, 0, 0.12)'};
   --toolbar-badge-active-background-color: ${accentSoft};
-  --tab-bar-background-color: ${layerBg};
-  --tab-bar-active-background-color: ${isFrosted ? 'transparent' : background};
+  --tab-bar-background-color: transparent;
+  --tab-bar-active-background-color: transparent;
   --tab-bar-hover-background-color: ${hoverTranslucent};
   --app-menu-button-color: ${text};
   --app-menu-button-hover-color: ${textStrong};
@@ -244,9 +245,6 @@ body.theme-dark {
   --form-control-background-color: ${inputBg};
   --color-renamed: ${accent};
   --color-deleted: ${deleteColor};
-  ${
-    isFrosted
-      ? `
   --diff-border-color: ${hairlineBorder};
   --diff-gutter-color: ${hairlineBorder};
   --diff-gutter-background-color: transparent;
@@ -272,9 +270,6 @@ body.theme-dark {
   --diff-delete-hover-background-color: ${payload.isDark ? 'rgba(248, 81, 73, 0.26)' : 'rgba(207, 34, 46, 0.20)'};
   --box-overflow-shadow-background: transparent;
   --box-overflow-shadow-background-two: none;
-  `
-      : ''
-  }
 }
 
 html,
@@ -289,33 +284,38 @@ body.marknotepro-theme-adapted {
   color: ${text};
 }
 
-${
-  isFrosted
-    ? `
+body.marknotepro-theme-adapted #desktop-app-toolbar,
+body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-dropdown:not(.open) > .toolbar-button > button:not(:hover):not(:focus),
+body.marknotepro-theme-adapted #desktop-app-toolbar .push-pull-button:not(.open) > button:not(:hover):not(:focus),
 body.marknotepro-theme-adapted #repository,
 body.marknotepro-theme-adapted #repository-sidebar,
 body.marknotepro-theme-adapted .sidebar,
 body.marknotepro-theme-adapted .panel,
-body.marknotepro-theme-adapted .list:not(.popover-list),
-body.marknotepro-theme-adapted #repository .list:not(.popover-list) .ReactVirtualized__Grid,
+body.marknotepro-theme-adapted #repository .list:not(.popover-list),
 body.marknotepro-theme-adapted #repository .ReactVirtualized__Grid,
 body.marknotepro-theme-adapted #repository .ReactVirtualized__Grid__innerScrollContainer,
 body.marknotepro-theme-adapted #repository .file-list,
 body.marknotepro-theme-adapted #repository .commit-details,
 body.marknotepro-theme-adapted #repository .commit-details .fill-window,
+body.marknotepro-theme-adapted #repository .commit-details .file-list-header,
 body.marknotepro-theme-adapted #repository #expandable-commit-summary,
+body.marknotepro-theme-adapted #repository #expandable-commit-summary .commit-summary-header,
+body.marknotepro-theme-adapted #repository #expandable-commit-summary .commit-summary-meta,
 body.marknotepro-theme-adapted #repository #expandable-commit-summary .ecs-description-text,
+body.marknotepro-theme-adapted #repository #compare-view,
 body.marknotepro-theme-adapted #repository #compare-view .compare-form,
+body.marknotepro-theme-adapted #repository #compare-view .merge-status,
 body.marknotepro-theme-adapted #repository .changes-list-container .list-item:not(.selected):not(:hover),
 body.marknotepro-theme-adapted #repository .file-list .list-item:not(.selected):not(:hover),
 body.marknotepro-theme-adapted #commit-list,
 body.marknotepro-theme-adapted #commit-list .commit:not(.selected):not(.highlighted):not(:hover),
 body.marknotepro-theme-adapted #history,
-body.marknotepro-theme-adapted #compare-view,
-body.marknotepro-theme-adapted #compare-view .merge-status,
 body.marknotepro-theme-adapted .changes-list-container,
+body.marknotepro-theme-adapted .changes-list-container .header,
+body.marknotepro-theme-adapted #commit-summary-and-description,
 body.marknotepro-theme-adapted #commit-summary-and-description .commit-message,
 body.marknotepro-theme-adapted .diff-container,
+body.marknotepro-theme-adapted .diff-container .header,
 body.marknotepro-theme-adapted .diff,
 body.marknotepro-theme-adapted .diff-code-mirror,
 body.marknotepro-theme-adapted .diff-code-mirror .CodeMirror,
@@ -330,12 +330,12 @@ body.marknotepro-theme-adapted .image-diff-container,
 body.marknotepro-theme-adapted .welcome,
 body.marknotepro-theme-adapted .blank-slate,
 body.marknotepro-theme-adapted #no-changes,
+body.marknotepro-theme-adapted #no-repositories,
 body.marknotepro-theme-adapted .onboarding-tutorial,
 body.marknotepro-theme-adapted .ci-check-run-list,
 body.marknotepro-theme-adapted .tab-bar,
-body.marknotepro-theme-adapted .tab-bar-item:not(.selected):not(:hover),
-body.marknotepro-theme-adapted #desktop-app-toolbar .toolbar-button > button,
-body.marknotepro-theme-adapted #desktop-app-toolbar .push-pull-button > button {
+body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs,
+body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs .tab-bar-item:not(.selected):not(:hover) {
   background: transparent !important;
   background-color: transparent !important;
 }
@@ -344,19 +344,23 @@ body.marknotepro-theme-adapted .commit-indicators .tag-name {
   box-shadow: none !important;
 }
 
-body.marknotepro-theme-adapted .diff-container .header,
-body.marknotepro-theme-adapted .commit-details .file-list-header,
-body.marknotepro-theme-adapted .changes-list-container .header,
-body.marknotepro-theme-adapted #commit-summary-and-description {
-  background: ${layerBg} !important;
-  background-color: ${layerBg} !important;
-}
-`
-    : ''
+body.marknotepro-theme-adapted:not(.marknotepro-embedded-drawer)::before {
+  content: "";
+  position: fixed;
+  top: ${isMac ? '0px' : '8px'};
+  right: 8px;
+  bottom: 8px;
+  left: calc(var(--marknotepro-github-action-rail-width) + 1px);
+  border-radius: 12px;
+  background: transparent;
+  box-shadow: 0 0 0 100vmax ${surroundBg};
+  pointer-events: none;
+  z-index: 1;
 }
 
 body.marknotepro-theme-adapted #desktop-app-contents {
   position: fixed !important;
+  z-index: 2;
   top: ${isMac ? '0px' : '8px'};
   right: 8px;
   bottom: 8px;
@@ -366,9 +370,17 @@ body.marknotepro-theme-adapted #desktop-app-contents {
   margin-left: 0 !important;
   border-radius: 12px;
   border: 1px solid ${cardBorder};
-  box-shadow: 0 0 0 100vmax ${surroundBg};
+  box-shadow: none;
   background: ${surfaceBg} !important;
   overflow: hidden;
+}
+
+body.marknotepro-theme-adapted #desktop-app-contents:has(.popover-component, .popover, dialog[open], .popup, .autocompletion, .pull-request-quick-view) {
+  z-index: 25 !important;
+}
+
+body.marknotepro-theme-adapted:has(#app-menu-bar .toolbar-dropdown.open) #app-menu-bar {
+  z-index: 35 !important;
 }
 
 body.marknotepro-theme-adapted #repository {
@@ -382,8 +394,8 @@ body.marknotepro-theme-adapted #repository-sidebar {
 body.marknotepro-theme-adapted #desktop-app-title-bar,
 body.marknotepro-theme-adapted #desktop-app-title-bar.light-title-bar,
 body.marknotepro-theme-adapted #desktop-app-toolbar {
-  background: ${toolbarBg} !important;
-  background-color: ${toolbarBg} !important;
+  background: transparent !important;
+  background-color: transparent !important;
   border-color: ${hairlineBorder} !important;
 }
 
@@ -415,7 +427,7 @@ body.marknotepro-theme-adapted .tab-bar {
 body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs {
   padding: 4px 6px;
   gap: 4px;
-  background: ${layerBg} !important;
+  background: transparent !important;
 }
 
 body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs .tab-bar-item {
@@ -433,19 +445,18 @@ body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs .tab-bar-item:n
 
 body.marknotepro-theme-adapted #repository-sidebar .tab-bar.tabs .tab-bar-item.selected {
   color: ${textStrong} !important;
-  background: ${isFrosted ? (payload.isDark ? 'rgba(255, 255, 255, 0.11)' : 'rgba(255, 255, 255, 0.72)') : surfaceBg} !important;
-  box-shadow: 0 1px 2px ${payload.isDark ? 'rgba(0, 0, 0, 0.24)' : 'rgba(0, 0, 0, 0.08)'} !important;
+  background: ${hoverTranslucent} !important;
+  background-color: ${hoverTranslucent} !important;
+  box-shadow: inset 0 0 0 1px ${hairlineBorder} !important;
 }
 
 body.marknotepro-theme-adapted .commit-details .file-list-header,
-body.marknotepro-theme-adapted .commit-details .fill-window {
-  border-right-color: ${hairlineBorder} !important;
-  border-bottom-color: ${hairlineBorder} !important;
-}
-
+body.marknotepro-theme-adapted .commit-details .fill-window,
 body.marknotepro-theme-adapted .diff-container .header,
-body.marknotepro-theme-adapted .changes-list-container .header {
-  border-bottom-color: ${hairlineBorder} !important;
+body.marknotepro-theme-adapted .changes-list-container .header,
+body.marknotepro-theme-adapted #repository #expandable-commit-summary,
+body.marknotepro-theme-adapted #repository #compare-view .compare-form {
+  border-color: ${hairlineBorder} !important;
 }
 
 body.marknotepro-theme-adapted #commit-summary-and-description {
@@ -475,26 +486,42 @@ body.marknotepro-theme-adapted .filter-list .list-item {
 }
 
 body.marknotepro-theme-adapted dialog,
-body.marknotepro-theme-adapted .popover {
+body.marknotepro-theme-adapted .popover,
+body.marknotepro-theme-adapted .popover-component,
+body.marknotepro-theme-adapted .popup,
+body.marknotepro-theme-adapted .autocompletion,
+body.marknotepro-theme-adapted .pull-request-quick-view {
+  z-index: 40 !important;
+  --background-color: ${floatPanelBg};
+  --box-background-color: ${floatPanelBg};
   border-radius: 12px !important;
   border-color: ${border} !important;
   background: ${floatPanelBg} !important;
+  background-color: ${floatPanelBg} !important;
   ${dialogBackdropCss}
   box-shadow: 0 18px 48px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'} !important;
 }
 
-body.marknotepro-theme-adapted .popover {
-  overflow: hidden;
+body.marknotepro-theme-adapted .popover,
+body.marknotepro-theme-adapted .popover-component {
+  overflow: visible;
   border-radius: 10px !important;
+  border: 1px solid ${border} !important;
+}
+
+body.marknotepro-theme-adapted .popover {
   padding: 5px;
 }
 
 body.marknotepro-theme-adapted #desktop-app-contents #foldout-container .foldout {
+  --background-color: ${floatPanelBg};
+  --box-background-color: ${floatPanelBg};
   border-bottom-left-radius: 12px;
   border-bottom-right-radius: 12px;
   border: 1px solid ${border};
   border-top: none;
   background: ${floatPanelBg} !important;
+  background-color: ${floatPanelBg} !important;
   ${floatBackdropCss}
   box-shadow: 0 12px 32px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
   overflow: hidden;
@@ -539,7 +566,7 @@ body.marknotepro-theme-adapted #app-menu-bar .toolbar-button {
 
 body.marknotepro-theme-adapted #app-menu-bar .toolbar-button {
   position: relative;
-  z-index: calc(var(--foldout-z-index) + 1);
+  z-index: calc(var(--foldout-z-index) + 2);
 }
 
 body.marknotepro-theme-adapted #app-menu-bar .toolbar-button > button {
@@ -609,6 +636,7 @@ body.marknotepro-theme-adapted #app-menu-bar #foldout-container {
   inset: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
+  z-index: var(--foldout-z-index) !important;
 }
 
 body.marknotepro-theme-adapted #app-menu-bar #foldout-container .overlay {
@@ -617,10 +645,13 @@ body.marknotepro-theme-adapted #app-menu-bar #foldout-container .overlay {
 }
 
 body.marknotepro-theme-adapted #app-menu-bar #foldout-container .foldout .menu-pane {
+  --background-color: ${floatPanelBg};
+  --box-background-color: ${floatPanelBg};
   pointer-events: auto;
   border: 1px solid ${border};
   border-radius: 10px;
   background: ${floatPanelBg} !important;
+  background-color: ${floatPanelBg} !important;
   ${floatBackdropCss}
   box-shadow: 0 12px 32px ${payload.isDark ? 'rgba(0, 0, 0, 0.36)' : 'rgba(27, 31, 36, 0.16)'};
 }
@@ -686,9 +717,11 @@ body.marknotepro-theme-adapted .marknotepro-desktop-action svg * {
   position: fixed;
   left: 5px;
   bottom: 10px;
+  width: 34px;
   z-index: 16;
   display: flex;
   flex-direction: column;
+  align-items: center;
   gap: 4px;
   pointer-events: auto;
 }
@@ -716,7 +749,7 @@ body.marknotepro-theme-adapted .marknotepro-desktop-action svg * {
   background: transparent;
   cursor: pointer !important;
   -webkit-app-region: no-drag !important;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease;
 }
 
 .marknotepro-desktop-action:hover {
@@ -801,8 +834,218 @@ body.marknotepro-theme-adapted .marknotepro-desktop-action svg * {
   position: relative;
   z-index: 1;
 }
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer {
+  --marknotepro-github-action-rail-width: 38px;
+  --toolbar-height: 36px;
+  --tab-bar-height: 26px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-contents {
+  background: transparent !important;
+  background-color: transparent !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #repository {
+  height: 0 !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #repository-sidebar {
+  height: 100% !important;
+  min-height: 0 !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #repository-sidebar .panel {
+  height: 0 !important;
+  flex: 1 1 0 !important;
+  min-height: 0 !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .welcome,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #no-repositories {
+  overflow-y: auto !important;
+  padding: 16px 24px !important;
+  align-items: flex-start !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar {
+  left: 6px;
+  top: 6px;
+  width: 26px;
+  gap: 2px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-dropdown,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button > button,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button .menu-item {
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  min-height: 26px;
+  border-radius: 7px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-menu-button-icon,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-menu-button-icon svg {
+  width: 15px;
+  height: 15px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-actions {
+  left: 6px;
+  bottom: 8px;
+  width: 26px;
+  align-items: center;
+  gap: 2px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-actions::before {
+  width: 18px;
+  margin-bottom: 2px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-action {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-action svg {
+  width: 15px;
+  height: 15px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-action[data-locale-key="note"] {
+  display: none !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-contents {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: var(--marknotepro-github-action-rail-width);
+  border-radius: 0;
+  border: none;
+  border-left: 1px solid ${hairlineBorder};
+  box-shadow: none;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-toolbar .toolbar-button > button {
+  padding: 0 8px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-toolbar .toolbar-button .description {
+  font-size: 10px;
+  line-height: 1.2;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-toolbar .toolbar-button .title {
+  font-size: 12px;
+  line-height: 1.25;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #repository-sidebar .tab-bar.tabs {
+  padding: 2px 4px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #repository-sidebar .tab-bar.tabs .tab-bar-item {
+  font-size: 11px;
+  height: 22px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .commit-message-component {
+  padding: 5px 6px 6px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .commit-message-component .summary .summary-field {
+  margin-bottom: 4px !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .commit-message-component .summary .summary-field input {
+  height: 26px !important;
+  min-height: 26px !important;
+  font-size: 12px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .commit-message-component .description-field textarea,
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #commit-summary-and-description textarea {
+  min-height: 34px !important;
+  height: 38px !important;
+  max-height: 54px !important;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer .commit-message-component .commit-button {
+  height: 26px !important;
+  min-height: 26px !important;
+  margin-top: 4px !important;
+  font-size: 12px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .menu-pane {
+  overflow-y: auto !important;
+  min-width: 210px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .menu-pane .menu-item {
+  height: 24px;
+  min-height: 24px;
+  font-size: 12px;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer #desktop-app-contents #foldout-container .foldout {
+  max-height: calc(100vh - var(--toolbar-height) - 10px) !important;
+  overflow-y: auto !important;
+}
+
+body.marknotepro-theme-adapted.marknotepro-embedded-drawer dialog {
+  max-height: calc(100vh - 16px) !important;
+  overflow-y: auto !important;
+}
+
+@media (max-height: 300px) {
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-dropdown,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button > button,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer #app-menu-bar .toolbar-button .menu-item,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-action {
+    width: 22px;
+    height: 22px;
+    min-width: 22px;
+    min-height: 22px;
+  }
+
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-menu-button-icon,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-menu-button-icon svg,
+  body.marknotepro-theme-adapted.marknotepro-embedded-drawer .marknotepro-desktop-action svg {
+    width: 13px;
+    height: 13px;
+  }
+}
 `.trim()
 }
+
+const expandModeIcon = `
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M15 4h5v5" />
+  <path d="M20 4l-6 6" />
+  <path d="M9 20H4v-5" />
+  <path d="M4 20l6-6" />
+</svg>
+`
+
+const dockBottomModeIcon = `
+<svg viewBox="0 0 24 24" fill="none" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+  <path d="M14 5v5h5" />
+  <path d="M20 4l-6 6" />
+  <path d="M10 19v-5H5" />
+  <path d="M4 20l6-6" />
+</svg>
+`
 
 const noteIcon = `
 <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -855,8 +1098,11 @@ const updateAppMenuFoldoutPosition = (menuBar: HTMLElement): void => {
 
   const rect = openButton.getBoundingClientRect()
   const left = Math.round(rect.right + 8)
-  const top = Math.max(8, Math.round(rect.top - 2))
-  const maxHeight = Math.max(120, Math.round(window.innerHeight - top - 12))
+  const isCompactHeight = window.innerHeight <= 480
+  const top = isCompactHeight
+    ? Math.max(4, Math.min(Math.round(rect.top - 2), Math.max(4, window.innerHeight - 220)))
+    : Math.max(8, Math.round(rect.top - 2))
+  const maxHeight = Math.max(110, Math.round(window.innerHeight - top - (isCompactHeight ? 6 : 12)))
   const style = document.documentElement.style
   const values: Record<string, string> = {
     '--marknotepro-github-menu-foldout-left': `${left}px`,
@@ -871,10 +1117,53 @@ const updateAppMenuFoldoutPosition = (menuBar: HTMLElement): void => {
   }
 }
 
+let appMenuHoverOpenTimer: number | null = null
+let appMenuHoverCloseTimer: number | null = null
+let appMenuHoverOpened = false
+let appMenuLastHoverOpenAt = 0
+let appMenuLastHoverButton: HTMLButtonElement | null = null
+let activeHoveredMenuButton: HTMLButtonElement | null = null
+
+const clearAppMenuHoverTimers = (): void => {
+  if (appMenuHoverOpenTimer !== null) {
+    window.clearTimeout(appMenuHoverOpenTimer)
+    appMenuHoverOpenTimer = null
+  }
+  if (appMenuHoverCloseTimer !== null) {
+    window.clearTimeout(appMenuHoverCloseTimer)
+    appMenuHoverCloseTimer = null
+  }
+}
+
+const closeHoverOpenedAppMenu = (): void => {
+  if (!appMenuHoverOpened) return
+  appMenuHoverOpened = false
+  appMenuLastHoverButton = null
+  const overlay = document.querySelector<HTMLElement>('#app-menu-bar #foldout-container .overlay')
+  if (overlay) {
+    overlay.click()
+  }
+}
+
+const scheduleAppMenuHoverClose = (): void => {
+  if (appMenuHoverCloseTimer !== null) {
+    window.clearTimeout(appMenuHoverCloseTimer)
+  }
+  if (!appMenuHoverOpened) return
+  appMenuHoverCloseTimer = window.setTimeout(() => {
+    appMenuHoverCloseTimer = null
+    closeHoverOpenedAppMenu()
+  }, 260)
+}
+
 const syncAppMenuButtons = (): void => {
   const menuBar = document.getElementById('app-menu-bar')
   if (!menuBar) return
 
+  if (!menuBar.querySelector('.toolbar-dropdown.open')) {
+    appMenuHoverOpened = false
+    appMenuLastHoverButton = null
+  }
   updateAppMenuFoldoutPosition(menuBar)
 
   menuBar.querySelectorAll<HTMLButtonElement>('.toolbar-button > button').forEach(button => {
@@ -910,6 +1199,135 @@ const ensureAppMenuButtonObserver = (): void => {
     childList: true,
     subtree: true
   })
+
+  document.addEventListener(
+    'mouseover',
+    event => {
+      const target = event.target as HTMLElement | null
+      const menuBtn = target?.closest<HTMLButtonElement>('#app-menu-bar .toolbar-button > button')
+      if (menuBtn) {
+        activeHoveredMenuButton = menuBtn
+        if (appMenuHoverCloseTimer !== null) {
+          window.clearTimeout(appMenuHoverCloseTimer)
+          appMenuHoverCloseTimer = null
+        }
+        const menuBar = document.getElementById('app-menu-bar')
+        if (menuBar?.querySelector('.toolbar-dropdown.open')) {
+          if (appMenuHoverOpenTimer !== null) {
+            window.clearTimeout(appMenuHoverOpenTimer)
+            appMenuHoverOpenTimer = null
+          }
+          if (appMenuHoverOpened) {
+            appMenuLastHoverOpenAt = Date.now()
+            appMenuLastHoverButton = menuBtn
+          }
+          // Fallback: if React onMouseEnter didn't switch (e.g. unfocused view), force-switch.
+          if (!menuBtn.closest('.toolbar-dropdown.open')) {
+            appMenuHoverOpenTimer = window.setTimeout(() => {
+              appMenuHoverOpenTimer = null
+              if (
+                menuBtn.isConnected &&
+                activeHoveredMenuButton === menuBtn &&
+                document.querySelector('#app-menu-bar .toolbar-dropdown.open') &&
+                !menuBtn.closest('.toolbar-dropdown.open')
+              ) {
+                if (appMenuHoverOpened) {
+                  appMenuLastHoverOpenAt = Date.now()
+                  appMenuLastHoverButton = menuBtn
+                }
+                menuBtn.click()
+              }
+            }, 16)
+          }
+          return
+        }
+        if (appMenuHoverOpenTimer !== null) {
+          window.clearTimeout(appMenuHoverOpenTimer)
+        }
+        appMenuHoverOpenTimer = window.setTimeout(() => {
+          appMenuHoverOpenTimer = null
+          const bar = document.getElementById('app-menu-bar')
+          if (!bar || bar.querySelector('.toolbar-dropdown.open')) return
+          if (!menuBtn.isConnected || activeHoveredMenuButton !== menuBtn) return
+          appMenuHoverOpened = true
+          appMenuLastHoverOpenAt = Date.now()
+          appMenuLastHoverButton = menuBtn
+          menuBtn.click()
+        }, 85)
+        return
+      }
+
+      activeHoveredMenuButton = null
+
+      if (target?.closest('#app-menu-bar .menu-pane, #app-menu-bar #app-menu-foldout')) {
+        if (appMenuHoverOpenTimer !== null) {
+          window.clearTimeout(appMenuHoverOpenTimer)
+          appMenuHoverOpenTimer = null
+        }
+        if (appMenuHoverCloseTimer !== null) {
+          window.clearTimeout(appMenuHoverCloseTimer)
+          appMenuHoverCloseTimer = null
+        }
+        return
+      }
+
+      if (appMenuHoverOpenTimer !== null) {
+        window.clearTimeout(appMenuHoverOpenTimer)
+        appMenuHoverOpenTimer = null
+      }
+      if (appMenuHoverOpened) {
+        scheduleAppMenuHoverClose()
+      }
+    },
+    true
+  )
+
+  document.addEventListener(
+    'click',
+    event => {
+      if (!event.isTrusted) return
+      const target = event.target as HTMLElement | null
+      const menuBtn = target?.closest<HTMLButtonElement>('#app-menu-bar .toolbar-button > button')
+      clearAppMenuHoverTimers()
+      if (menuBtn) {
+        if (
+          appMenuHoverOpened &&
+          Date.now() - appMenuLastHoverOpenAt < 450 &&
+          menuBtn === appMenuLastHoverButton
+        ) {
+          event.stopPropagation()
+          event.preventDefault()
+          appMenuHoverOpened = false
+          appMenuLastHoverButton = null
+          return
+        }
+        appMenuHoverOpened = false
+        appMenuLastHoverButton = null
+        return
+      }
+      appMenuHoverOpened = false
+      appMenuLastHoverButton = null
+    },
+    true
+  )
+
+  document.addEventListener('mouseleave', () => {
+    activeHoveredMenuButton = null
+    if (appMenuHoverOpenTimer !== null) {
+      window.clearTimeout(appMenuHoverOpenTimer)
+      appMenuHoverOpenTimer = null
+    }
+    if (appMenuHoverOpened) {
+      scheduleAppMenuHoverClose()
+    }
+  })
+
+  window.addEventListener('blur', () => {
+    activeHoveredMenuButton = null
+    clearAppMenuHoverTimers()
+    closeHoverOpenedAppMenu()
+  })
+
   window.addEventListener('resize', syncAppMenuButtons)
   window.addEventListener('scroll', syncAppMenuButtons, true)
   syncAppMenuButtons()
@@ -1711,7 +2129,6 @@ const applyInternalI18n = (): void => {
 
 const ensureInternalI18nObserver = (): void => {
   if (document.documentElement.getAttribute(INTERNAL_I18N_OBSERVER_ID)) {
-    applyInternalI18n()
     return
   }
 
@@ -1930,13 +2347,40 @@ const createActionButton = (
   return button
 }
 
+const getToggleModeTooltipText = (embeddedDrawer: boolean): string => {
+  const isZhTw = currentLanguage === 'zh-TW'
+  const isZhCn = currentLanguage === 'zh-CN'
+  if (embeddedDrawer) {
+    if (isZhTw) return '切換為獨立全螢幕模式'
+    if (isZhCn) return '切换为独立全屏模式'
+    return 'Switch to Standalone Fullscreen Mode'
+  }
+  if (isZhTw) return '切換為工作區底欄模式'
+  if (isZhCn) return '切换为工作区底栏模式'
+  return 'Switch to Bottom Panel Mode'
+}
+
+const syncToggleModeActionButton = (): void => {
+  const btn = document.querySelector<HTMLButtonElement>(`#${ACTIONS_ID} [data-locale-key="togglePanelMode"]`)
+  if (!btn) return
+  const embedded = document.body.classList.contains('marknotepro-embedded-drawer')
+  const tip = getToggleModeTooltipText(embedded)
+  btn.innerHTML = embedded ? expandModeIcon : dockBottomModeIcon
+  btn.dataset.actionTooltip = tip
+  btn.setAttribute('aria-label', tip)
+  btn.removeAttribute('title')
+}
+
 const updateActionButtonLocales = (): void => {
   const container = document.getElementById(ACTIONS_ID)
   if (!container) return
 
+  syncToggleModeActionButton()
+
   container.querySelectorAll<HTMLButtonElement>('.marknotepro-desktop-action').forEach(button => {
-    const key = button.dataset.localeKey as ActionKey | undefined
-    if (!key) return
+    const rawKey = button.dataset.localeKey
+    if (!rawKey || rawKey === 'togglePanelMode') return
+    const key = rawKey as ActionKey
 
     const tooltipText = getActionTooltipText(key, t(key))
     button.dataset.actionTooltip = tooltipText
@@ -1956,6 +2400,16 @@ const ensureMarkNoteProActions = (): void => {
   container.id = ACTIONS_ID
   container.className = 'marknotepro-desktop-actions'
 
+  const toggleBtn = document.createElement('button')
+  toggleBtn.type = 'button'
+  toggleBtn.className = 'marknotepro-desktop-action'
+  toggleBtn.dataset.localeKey = 'togglePanelMode'
+  toggleBtn.style.cursor = 'pointer'
+  toggleBtn.addEventListener('click', () => {
+    ipcRenderer.send('mt::github-desktop::toggle-panel-mode')
+  })
+  container.appendChild(toggleBtn)
+
   container.appendChild(createActionButton('setWorkspace', t('setWorkspace'), workspaceIcon, async button => {
     button.disabled = true
     try {
@@ -1970,9 +2424,26 @@ const ensureMarkNoteProActions = (): void => {
   }))
 
   document.body.appendChild(container)
+  syncToggleModeActionButton()
+}
+
+let lastAppliedAdapterCss = ''
+let themeReplayTimers: number[] = []
+let localeReplayTimers: number[] = []
+let viewActivatedTooltipTimers: number[] = []
+let adapterInstalled = false
+
+const clearTimerList = (timers: number[]): void => {
+  while (timers.length > 0) {
+    const id = timers.pop()
+    if (id !== undefined) {
+      window.clearTimeout(id)
+    }
+  }
 }
 
 const applyMarkNoteProTheme = (payload: MarkNoteProThemePayload): void => {
+  document.body.classList.toggle('marknotepro-embedded-drawer', payload.embeddedDrawer === true)
   ensureMarkNoteProActions()
   ensureAppMenuButtonObserver()
   ensureInternalI18nObserver()
@@ -1992,7 +2463,11 @@ const applyMarkNoteProTheme = (payload: MarkNoteProThemePayload): void => {
     style.id = STYLE_ID
     document.head.appendChild(style)
   }
-  style.textContent = getAdapterCss(payload)
+  const nextCss = getAdapterCss(payload)
+  if (lastAppliedAdapterCss !== nextCss) {
+    lastAppliedAdapterCss = nextCss
+    style.textContent = nextCss
+  }
 }
 
 const applyMarkNoteProLocale = (payload: MarkNoteProLocalePayload): void => {
@@ -2006,8 +2481,11 @@ const applyMarkNoteProLocale = (payload: MarkNoteProLocalePayload): void => {
   updateActionButtonLocales()
   syncAppMenuButtons()
   applyInternalI18n()
-  window.setTimeout(applyInternalI18n, 100)
-  window.setTimeout(applyInternalI18n, 350)
+  clearTimerList(localeReplayTimers)
+  localeReplayTimers.push(
+    window.setTimeout(applyInternalI18n, 100),
+    window.setTimeout(applyInternalI18n, 350)
+  )
   window.requestAnimationFrame(() => {
     window.requestAnimationFrame(() => applyInternalI18n())
   })
@@ -2015,97 +2493,20 @@ const applyMarkNoteProLocale = (payload: MarkNoteProLocalePayload): void => {
 
 const showHostToast = (payload: { type?: string; message?: string }): void => {
   const message = payload?.message?.trim()
-  if (!message || !document.body) return
-  const type = payload.type || 'info'
-
-  let host = document.getElementById('marknotepro-toast-host')
-  if (!host) {
-    host = document.createElement('div')
-    host.id = 'marknotepro-toast-host'
-    Object.assign(host.style, {
-      position: 'fixed',
-      top: '16px',
-      left: '50%',
-      transform: 'translateX(-50%)',
-      zIndex: '2147483647',
-      display: 'flex',
-      flexDirection: 'column',
-      alignItems: 'center',
-      gap: '8px',
-      pointerEvents: 'none'
-    })
-    document.body.appendChild(host)
-  }
-
-  const isDark = document.body.classList.contains('marknotepro-theme-dark')
-  const palette: Record<string, { bg: string; border: string; text: string; icon: string }> = isDark
-    ? {
-        success: { bg: '#1c2b21', border: '#2d5a3c', text: '#85ce61', icon: '✓' },
-        warning: { bg: '#2b2419', border: '#5e4926', text: '#e6a23c', icon: '!' },
-        error: { bg: '#2e1d1e', border: '#663436', text: '#f56c6c', icon: '✕' },
-        info: { bg: '#25262b', border: '#41444d', text: '#d0d3dc', icon: 'i' }
-      }
-    : {
-        success: { bg: '#f0f9eb', border: '#c2e7b0', text: '#529b2e', icon: '✓' },
-        warning: { bg: '#fdf6ec', border: '#f3d19e', text: '#b88230', icon: '!' },
-        error: { bg: '#fef0f0', border: '#fab6b6', text: '#c45656', icon: '✕' },
-        info: { bg: '#f4f4f5', border: '#d3d4d6', text: '#606266', icon: 'i' }
-      }
-  const colors = palette[type] || palette.info
-
-  const toast = document.createElement('div')
-  Object.assign(toast.style, {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: '8px',
-    padding: '9px 16px',
-    borderRadius: '8px',
-    border: `1px solid ${colors.border}`,
-    backgroundColor: colors.bg,
-    color: colors.text,
-    fontSize: '13px',
-    fontWeight: '500',
-    boxShadow: '0 6px 18px rgba(0, 0, 0, 0.22)',
-    opacity: '0',
-    transform: 'translateY(-8px)',
-    transition: 'opacity 0.18s ease, transform 0.18s ease',
-    maxWidth: '80vw',
-    wordBreak: 'break-word'
-  })
-  const badge = document.createElement('span')
-  badge.textContent = colors.icon
-  Object.assign(badge.style, {
-    display: 'inline-flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    width: '16px',
-    height: '16px',
-    borderRadius: '50%',
-    backgroundColor: colors.text,
-    color: isDark ? '#141414' : '#ffffff',
-    fontSize: '11px',
-    fontWeight: '700',
-    flexShrink: '0'
-  })
-  const textSpan = document.createElement('span')
-  textSpan.textContent = message
-  toast.appendChild(badge)
-  toast.appendChild(textSpan)
-  host.appendChild(toast)
-
-  window.requestAnimationFrame(() => {
-    toast.style.opacity = '1'
-    toast.style.transform = 'translateY(0)'
-  })
-
-  window.setTimeout(() => {
-    toast.style.opacity = '0'
-    toast.style.transform = 'translateY(-8px)'
-    window.setTimeout(() => toast.remove(), 220)
-  }, 3000)
+  if (!message) return
+  ;(ipcRenderer as unknown as { send: (channel: string, data: unknown) => void }).send(
+    'mt::notice:show',
+    {
+      type: payload.type || 'info',
+      message
+    }
+  )
 }
 
 export const installMarkNoteProThemeAdapter = (): void => {
+  if (adapterInstalled) return
+  adapterInstalled = true
+
   applyMarkNoteProTheme({
     ...DEFAULT_THEME_PAYLOAD,
     isDark: window.matchMedia?.('(prefers-color-scheme: dark)').matches ?? false
@@ -2113,8 +2514,11 @@ export const installMarkNoteProThemeAdapter = (): void => {
 
   ipcRenderer.on('marknotepro-theme-updated', (_event, payload: MarkNoteProThemePayload) => {
     applyMarkNoteProTheme(payload)
-    window.setTimeout(() => applyMarkNoteProTheme(payload), 100)
-    window.setTimeout(() => applyMarkNoteProTheme(payload), 500)
+    clearTimerList(themeReplayTimers)
+    themeReplayTimers.push(
+      window.setTimeout(() => applyMarkNoteProTheme(payload), 100),
+      window.setTimeout(() => applyMarkNoteProTheme(payload), 500)
+    )
   })
 
   ipcRenderer.on('marknotepro-locale-updated', (_event, payload: MarkNoteProLocalePayload) => {
@@ -2127,7 +2531,10 @@ export const installMarkNoteProThemeAdapter = (): void => {
 
   ipcRenderer.on('marknotepro-view-activated', () => {
     triggerReturnWorkspaceTooltipOnActivation()
-    window.setTimeout(triggerReturnWorkspaceTooltipOnActivation, 80)
-    window.setTimeout(triggerReturnWorkspaceTooltipOnActivation, 200)
+    clearTimerList(viewActivatedTooltipTimers)
+    viewActivatedTooltipTimers.push(
+      window.setTimeout(triggerReturnWorkspaceTooltipOnActivation, 80),
+      window.setTimeout(triggerReturnWorkspaceTooltipOnActivation, 200)
+    )
   })
 }

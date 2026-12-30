@@ -1,5 +1,81 @@
 <template>
   <div
+    v-if="mode === 'rail'"
+    v-show="showSideBar"
+    ref="sideBar"
+    class="side-bar side-bar-rail-only"
+    :class="{ 'is-osx': isOsx }"
+  >
+    <div class="left-column">
+      <ul>
+        <li
+          v-for="(c, index) of sideBarIcons"
+          :key="index"
+          :data-sidebar-id="c.id"
+          :class="{ active: c.id === rightColumn }"
+          :aria-label="getIconTooltip(c)"
+          @mouseenter="showSidebarTooltip($event, getIconTooltip(c), c.id)"
+          @mouseleave="hideSidebarTooltip"
+          @click="handleLeftIconClick(c.id)"
+        >
+          <component :is="c.icon" />
+        </li>
+      </ul>
+      <ul class="bottom">
+        <li
+          v-for="(c, index) of sideBarBottomIcons"
+          :key="index"
+          :data-sidebar-id="c.id"
+          :class="{ active: c.id === 'git' && showGitDrawer }"
+          :aria-label="c.name()"
+          @mouseenter="showSidebarTooltip($event, c.name(), c.id)"
+          @mouseleave="hideSidebarTooltip"
+          @click="handleLeftBottomClick(c.id)"
+        >
+          <component :is="c.icon" />
+        </li>
+      </ul>
+    </div>
+    <teleport to="body">
+      <div
+        v-show="tooltipVisible && !useNativeTooltip"
+        class="sidebar-instant-tooltip"
+        :style="{ top: `${tooltipTop}px`, left: `${tooltipLeft}px` }"
+      >
+        <span class="sidebar-instant-tooltip-arrow" />
+        <span class="sidebar-instant-tooltip-text">{{ tooltipText }}</span>
+      </div>
+    </teleport>
+  </div>
+
+  <div
+    v-else-if="mode === 'panel'"
+    v-show="showSideBar && rightColumn"
+    ref="sideBar"
+    class="side-bar side-bar-panel-only"
+    :class="{ 'is-osx': isOsx }"
+    :style="{ width: `${panelWidth}px`, 'min-width': '265px' }"
+  >
+    <div class="right-column">
+      <tree
+        v-if="rightColumn === 'files'"
+        :project-tree="projectTree"
+        :opened-files="openedFiles"
+        :tabs="tabs"
+      />
+      <side-bar-search v-else-if="rightColumn === 'search'" />
+      <side-bar-lan-share v-else-if="rightColumn === 'lanShare'" />
+      <side-bar-mark-share v-else-if="rightColumn === 'markShare'" />
+    </div>
+    <div
+      ref="dragBar"
+      class="drag-bar"
+    />
+  </div>
+
+  <div
+    v-else
+    v-show="showSideBar"
     ref="sideBar"
     class="side-bar"
     :class="{ 'is-osx': isOsx }"
@@ -25,6 +101,7 @@
           v-for="(c, index) of sideBarBottomIcons"
           :key="index"
           :data-sidebar-id="c.id"
+          :class="{ active: c.id === 'git' && showGitDrawer }"
           :aria-label="c.name()"
           @mouseenter="showSidebarTooltip($event, c.name(), c.id)"
           @mouseleave="hideSidebarTooltip"
@@ -36,7 +113,7 @@
     </div>
     <teleport to="body">
       <div
-        v-show="tooltipVisible"
+        v-show="tooltipVisible && !useNativeTooltip"
         class="sidebar-instant-tooltip"
         :style="{ top: `${tooltipTop}px`, left: `${tooltipLeft}px` }"
       >
@@ -72,6 +149,7 @@ import { t } from '@/i18n'
 import { useLayoutStore } from '@/store/layout'
 import { useProjectStore } from '@/store/project'
 import { useEditorStore } from '@/store/editor'
+import { usePreferencesStore } from '@/store/preferences'
 
 import { sideBarIcons, sideBarBottomIcons, type SideBarIconEntry } from './help'
 import Tree from './tree.vue'
@@ -85,9 +163,16 @@ import type { TabDescriptor } from './types'
 
 const TREE_MODE_MIN_WIDTH = 310
 
+const props = withDefaults(defineProps<{
+  mode?: 'all' | 'rail' | 'panel'
+}>(), {
+  mode: 'all'
+})
+
 const layoutStore = useLayoutStore()
 const projectStore = useProjectStore()
 const editorStore = useEditorStore()
+const preferencesStore = usePreferencesStore()
 
 const sideBar = ref<HTMLDivElement | null>(null)
 const dragBar = ref<HTMLDivElement | null>(null)
@@ -96,7 +181,7 @@ const openedFiles = ref<TabDescriptor[]>([])
 const sideBarViewWidth = ref(310)
 const noteListViewWidth = ref(300)
 
-const { rightColumn, sideBarWidth, noteNavigationMode, noteListWidth } = storeToRefs(layoutStore)
+const { rightColumn, showSideBar, sideBarWidth, noteNavigationMode, noteListWidth, showGitDrawer } = storeToRefs(layoutStore)
 
 const { projectTree } = storeToRefs(projectStore)
 const { tabs } = storeToRefs(editorStore)
@@ -131,6 +216,11 @@ watch(
   },
   { immediate: true }
 )
+
+const panelWidth = computed<number>(() => {
+  if (!showSideBar.value || !rightColumn.value) return 0
+  return Math.max(265, finalSideBarWidth.value - 45)
+})
 
 onMounted(() => {
   nextTick(() => {
@@ -192,6 +282,23 @@ const tooltipText = ref('')
 const tooltipTop = ref(0)
 const tooltipLeft = ref(0)
 const activeIconId = ref('')
+const useNativeTooltip = computed(() => !rightColumn.value)
+
+const syncNativeTooltipOverlay = (): void => {
+  if (!tooltipVisible.value || !useNativeTooltip.value || !tooltipText.value) {
+    window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
+    return
+  }
+  const zoomFactor = window.electron?.webFrame?.getZoomFactor?.() ?? 1
+  window.electron?.ipcRenderer?.send('mt::notice:tooltip', {
+    visible: true,
+    text: tooltipText.value,
+    x: Math.round(tooltipLeft.value * zoomFactor),
+    y: Math.round(tooltipTop.value * zoomFactor),
+    isDark: document.body.classList.contains('dark'),
+    frostedOpaque: document.body.classList.contains('frosted-opaque')
+  })
+}
 
 const getIconTooltip = (icon: SideBarIconEntry): string => {
   if (icon.id === 'files') {
@@ -209,11 +316,13 @@ watch(rightColumn, () => {
       tooltipText.value = getIconTooltip(filesIcon)
     }
   }
+  syncNativeTooltipOverlay()
 })
 
 const showSidebarTooltip = (event: MouseEvent, text: string, id = ''): void => {
   if (!text) {
     tooltipVisible.value = false
+    syncNativeTooltipOverlay()
     return
   }
   const target = event.currentTarget as HTMLElement | null
@@ -224,11 +333,13 @@ const showSidebarTooltip = (event: MouseEvent, text: string, id = ''): void => {
   tooltipText.value = text
   activeIconId.value = id
   tooltipVisible.value = true
+  syncNativeTooltipOverlay()
 }
 
 const hideSidebarTooltip = (): void => {
   tooltipVisible.value = false
   activeIconId.value = ''
+  window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
 }
 
 const handleWorkbenchSwitch = (event: Event): void => {
@@ -244,6 +355,7 @@ const handleWorkbenchSwitch = (event: Event): void => {
         tooltipText.value = gitIcon ? gitIcon.name() : 'Git管理'
         activeIconId.value = 'git'
         tooltipVisible.value = true
+        syncNativeTooltipOverlay()
       }
     })
   }
@@ -272,6 +384,7 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  window.electron?.ipcRenderer?.send('mt::notice:tooltip', { visible: false })
   window.removeEventListener('marknotepro:switch-workbench', handleWorkbenchSwitch)
   window.removeEventListener('mousemove', handleGlobalMouseMove)
 })
@@ -322,7 +435,11 @@ const handleLeftIconClick = (name: string): void => {
 const handleLeftBottomClick = (name: string): void => {
   hideSidebarTooltip()
   if (name === 'git') {
-    window.dispatchEvent(new CustomEvent('marknotepro:switch-workbench', { detail: 'git' }))
+    if (preferencesStore.gitPanelMode === 'fullscreen') {
+      window.dispatchEvent(new CustomEvent('marknotepro:switch-workbench', { detail: 'git' }))
+    } else {
+      layoutStore.TOGGLE_GIT_DRAWER()
+    }
     return
   }
   if (name === 'settings') {
@@ -440,8 +557,18 @@ const handleLeftBottomClick = (name: string): void => {
 
 .right-column {
   flex: 1;
-  width: calc(100% - 45px);
+  width: 100%;
   overflow: hidden;
+}
+
+.side-bar-rail-only {
+  width: 45px !important;
+  min-width: 45px !important;
+}
+
+.side-bar-panel-only .right-column {
+  width: 100%;
+  padding: 0 8px 0 4px;
 }
 
 .drag-bar {

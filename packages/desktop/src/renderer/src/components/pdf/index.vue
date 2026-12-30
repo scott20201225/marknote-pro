@@ -18,7 +18,7 @@ const layoutStore = useLayoutStore()
 const editorStore = useEditorStore()
 const { zoom, language } = storeToRefs(preferencesStore)
 const { currentFile } = storeToRefs(editorStore)
-const { rightColumn, sideBarWidth, showSideBar } = storeToRefs(layoutStore)
+const { rightColumn, sideBarWidth, showSideBar, showGitDrawer, gitDrawerHeight } = storeToRefs(layoutStore)
 let boundsSyncAnimationFrame = 0
 let removeOpenedListener: (() => void) | null = null
 let resizeObserver: ResizeObserver | null = null
@@ -37,13 +37,13 @@ const getBounds = (): DrawioBounds | null => {
   const rect = surfaceRef.value?.getBoundingClientRect()
   if (!rect) return null
   const titleBarBottom = document.querySelector<HTMLElement>('.title-bar')?.getBoundingClientRect().bottom ?? 0
-  const top = Math.max(titleBarBottom, rect.top)
+  const top = Math.max(titleBarBottom, rect.top + 1)
   const zoomFactor = window.electron.webFrame.getZoomFactor()
   return {
-    x: rect.left * zoomFactor,
+    x: (rect.left + 1) * zoomFactor,
     y: top * zoomFactor,
-    width: Math.max(1, rect.width) * zoomFactor,
-    height: Math.max(1, rect.bottom - top) * zoomFactor
+    width: Math.max(1, rect.width - 2) * zoomFactor,
+    height: Math.max(1, rect.bottom - 1 - top) * zoomFactor
   }
 }
 
@@ -60,7 +60,9 @@ const showPdf = async (): Promise<void> => {
   await window.electron.ipcRenderer.invoke('mt::pdf::show', bounds)
 }
 
-const resumeAfterHostOverlay = (): void => {
+const resumeAfterHostOverlay = (event?: Event): void => {
+  const surfaces = (event as CustomEvent<{ surfaces?: string[] }> | undefined)?.detail?.surfaces
+  if (Array.isArray(surfaces) && !surfaces.includes('pdf')) return
   if (currentFile.value?.isPdf) {
     syncConfiguration(true)
     void showPdf().then(() => {
@@ -137,7 +139,12 @@ watch(
   }
 )
 
-watch([sideBarWidth, showSideBar, rightColumn], () => nextTick(syncBounds))
+watch([sideBarWidth, showSideBar, rightColumn, showGitDrawer, gitDrawerHeight], () => {
+  nextTick(() => {
+    syncBounds()
+    window.requestAnimationFrame(syncBounds)
+  })
+})
 watch(zoom, () => syncBoundsDuringZoom())
 watch(language, () => syncConfiguration(true))
 </script>
@@ -149,6 +156,7 @@ watch(language, () => syncConfiguration(true))
   width: calc(100% - 8px);
   height: 100%;
   margin: 0 8px 0 0;
+  box-sizing: border-box;
   overflow: hidden;
   border-radius: 12px;
   border: 1px solid color-mix(in srgb, var(--editorColor) 8%, transparent);
