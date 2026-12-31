@@ -2,6 +2,7 @@
   <div
     ref="fileEl"
     :title="file.pathname"
+    :data-pathname="file.pathname"
     class="side-bar-file"
     :style="{
       'padding-left': `${depth * 6 + 10}px`,
@@ -285,6 +286,22 @@ onMounted(() => {
 }
 .side-bar-file.current > .file-name {
   color: var(--themeColor);
+}
+.side-bar-file.is-located {
+  animation: side-bar-file-locate-pulse 1.2s ease-out;
+}
+@keyframes side-bar-file-locate-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 55%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 26%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--themeColor) 0%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 0%, transparent);
+  }
 }
 
 .side-bar-file > input.rename {

@@ -130,7 +130,7 @@
 </template>
 
 <script setup lang="ts">
-import { ref, computed, onMounted, nextTick, watch } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import { storeToRefs } from 'pinia'
 import { useProjectStore } from '@/store/project'
 import { usePreferencesStore } from '@/store/preferences'
@@ -178,7 +178,7 @@ const layoutStore = useLayoutStore()
 const editorStore = useEditorStore()
 
 // Computed properties
-const { createCache, renameCache, clipboard, isWorkspaceScanning } = storeToRefs(projectStore)
+const { createCache, renameCache, clipboard, isWorkspaceScanning, revealRequest } = storeToRefs(projectStore)
 const { selectedNotePath } = storeToRefs(projectStore)
 const { noteNavigationMode, sideBarWidth, noteListWidth } = storeToRefs(layoutStore)
 const { currentFile } = storeToRefs(editorStore)
@@ -418,6 +418,99 @@ const renameRootFromKeyboard = (): void => {
 const renameRootOnBlur = (): void => {
   if (!skipNextBlur) renameRoot()
 }
+
+let locatePulseTimer: ReturnType<typeof setTimeout> | null = null
+const activeLocatedEls: HTMLElement[] = []
+
+const isSamePath = (a: string, b: string): boolean => {
+  return window.fileUtils?.isSamePathSync
+    ? window.fileUtils.isSamePathSync(a, b)
+    : a === b
+}
+
+const clearLocatePulse = (): void => {
+  if (locatePulseTimer !== null) {
+    clearTimeout(locatePulseTimer)
+    locatePulseTimer = null
+  }
+  while (activeLocatedEls.length) {
+    const el = activeLocatedEls.pop()
+    el?.classList.remove('is-located')
+  }
+}
+
+const findDataPathEl = (selector: string, targetPath: string): HTMLElement | null => {
+  const candidates = document.querySelectorAll<HTMLElement>(selector)
+  for (const el of candidates) {
+    const p = el.dataset.pathname
+    if (p && isSamePath(p, targetPath)) {
+      return el
+    }
+  }
+  return null
+}
+
+const performReveal = async (req: { pathname: string; nonce: number }): Promise<void> => {
+  const parentDir = window.path?.dirname ? window.path.dirname(req.pathname) : ''
+  let folderEl: HTMLElement | null = null
+  let itemEl: HTMLElement | null = null
+
+  for (let attempt = 0; attempt < 8; attempt++) {
+    await nextTick()
+    if (revealRequest.value?.nonce !== req.nonce) return
+    if (noteNavigationMode.value === 'tree-list') {
+      if (parentDir) {
+        folderEl = findDataPathEl('.tree-body .folder-name[data-pathname]', parentDir)
+      }
+      itemEl = findDataPathEl('.note-list-body .note-list-item[data-pathname]', req.pathname)
+      if (itemEl && (!parentDir || isSamePath(parentDir, rootPath.value || '') || folderEl)) {
+        break
+      }
+    } else {
+      itemEl = findDataPathEl('.tree-body .side-bar-file[data-pathname]', req.pathname)
+      if (itemEl) break
+    }
+  }
+
+  const toPulse: HTMLElement[] = []
+  if (folderEl) {
+    folderEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+    toPulse.push(folderEl)
+  }
+  if (itemEl) {
+    itemEl.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'smooth' })
+    toPulse.push(itemEl)
+  }
+  if (toPulse.length) {
+    clearLocatePulse()
+    for (const el of toPulse) {
+      void el.offsetWidth
+      el.classList.add('is-located')
+      activeLocatedEls.push(el)
+    }
+    locatePulseTimer = setTimeout(() => {
+      clearLocatePulse()
+    }, 1250)
+  }
+
+  if (revealRequest.value?.nonce === req.nonce) {
+    projectStore.revealRequest = null
+  }
+}
+
+watch(
+  revealRequest,
+  (req) => {
+    if (req) {
+      void performReveal(req)
+    }
+  },
+  { immediate: true }
+)
+
+onBeforeUnmount(() => {
+  clearLocatePulse()
+})
 
 onMounted(() => {
   bus.on('SIDEBAR::show-new-input', handleInputFocus)

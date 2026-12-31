@@ -2447,7 +2447,8 @@
     "sortDescending": "Absteigend",
     "frostedGlassEnabled": "Milchglas: Ein",
     "frostedGlassDisabled": "Milchglas: Aus",
-    "refreshWorkspace": "Dateien aktualisieren"
+    "refreshWorkspace": "Dateien aktualisieren",
+    "locateActiveFile": "Aktuelle Datei anzeigen"
   },
   "statusBar": {
     "wordsReadTime": "{words} Wörter · ca. {mins} Min."

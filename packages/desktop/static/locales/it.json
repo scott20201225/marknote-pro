@@ -2446,7 +2446,8 @@
     "sortDescending": "Decrescente",
     "frostedGlassEnabled": "Vetro satinato: Attivo",
     "frostedGlassDisabled": "Vetro satinato: Disattivo",
-    "refreshWorkspace": "Aggiorna file"
+    "refreshWorkspace": "Aggiorna file",
+    "locateActiveFile": "Individua file corrente"
   },
   "statusBar": {
     "wordsReadTime": "{words} parole · ~{mins} min"

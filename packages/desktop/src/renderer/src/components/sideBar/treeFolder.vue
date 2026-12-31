@@ -8,6 +8,7 @@
         { active: activeItem?.pathname === folder.pathname || selectedNotePath === folder.pathname }
       ]"
       :title="folder.pathname"
+      :data-pathname="folder.pathname"
       :draggable="renameCache !== folder.pathname"
       @click="folderNameClick"
       @dblclick="folderNameDoubleClick"
@@ -384,6 +385,22 @@ onMounted(() => {
   background: color-mix(in srgb, var(--themeColor) 13%, transparent);
   color: var(--themeColor);
   font-weight: 500;
+}
+.side-bar-folder > .folder-name.is-located {
+  animation: side-bar-folder-locate-pulse 1.2s ease-out;
+}
+@keyframes side-bar-folder-locate-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 55%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 26%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--themeColor) 0%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 0%, transparent);
+  }
 }
 
 .side-bar-folder > .folder-name.active > span,

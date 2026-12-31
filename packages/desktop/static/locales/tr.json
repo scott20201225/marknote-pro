@@ -2446,7 +2446,8 @@
     "sortDescending": "Azalan",
     "frostedGlassEnabled": "Buzlu Cam: Açık",
     "frostedGlassDisabled": "Buzlu Cam: Kapalı",
-    "refreshWorkspace": "Dosyaları Yenile"
+    "refreshWorkspace": "Dosyaları Yenile",
+    "locateActiveFile": "Geçerli Dosyayı Bul"
   },
   "statusBar": {
     "wordsReadTime": "{words} kelime · ~{mins} dk"

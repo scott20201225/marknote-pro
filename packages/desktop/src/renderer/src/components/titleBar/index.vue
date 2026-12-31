@@ -196,6 +196,29 @@
         </el-tooltip>
 
         <el-tooltip
+          :content="t('titleBar.locateActiveFile')"
+          placement="bottom"
+          :open-delay="400"
+        >
+          <button
+            type="button"
+            class="titlebar-quick-button titlebar-left-button"
+            :disabled="!canLocateActiveFile"
+            :aria-label="t('titleBar.locateActiveFile')"
+            @click.stop="locateActiveFile"
+          >
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="7" />
+              <circle cx="12" cy="12" r="2.2" />
+              <line x1="12" y1="2" x2="12" y2="5" />
+              <line x1="12" y1="19" x2="12" y2="22" />
+              <line x1="2" y1="12" x2="5" y2="12" />
+              <line x1="19" y1="12" x2="22" y2="12" />
+            </svg>
+          </button>
+        </el-tooltip>
+
+        <el-tooltip
           v-if="showFrostedGlassControl"
           :content="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
           placement="bottom"
@@ -383,6 +406,19 @@ let refreshSpinTimer: ReturnType<typeof setTimeout> | null = null
 
 const workspaceRootPath = computed(() => projectTree.value?.pathname || '')
 
+const canLocateActiveFile = computed(() => {
+  const rootPath = workspaceRootPath.value
+  const activePath = currentFile.value?.pathname || ''
+  if (!rootPath || !activePath) return false
+  if (typeof window.fileUtils?.isSamePathSync === 'function' && window.fileUtils.isSamePathSync(rootPath, activePath)) {
+    return true
+  }
+  if (typeof window.fileUtils?.isChildOfDirectory === 'function') {
+    return window.fileUtils.isChildOfDirectory(rootPath, activePath)
+  }
+  return false
+})
+
 watch(sortPopoverVisible, (visible) => {
   if (visible) {
     bus.emit('host-overlay:show', 'titlebar-sort')
@@ -462,6 +498,14 @@ const refreshWorkspace = () => {
     isRefreshingWorkspace.value = false
     refreshSpinTimer = null
   }, 550)
+}
+
+const locateActiveFile = () => {
+  const activePath = currentFile.value?.pathname
+  if (!canLocateActiveFile.value || !activePath) return
+  layoutStore.showSideBar = true
+  layoutStore.SET_LAYOUT({ rightColumn: 'files' })
+  projectStore.REVEAL_FILE_IN_TREE(activePath)
 }
 
 const setFileSortBy = (value: string) => {
@@ -593,6 +637,7 @@ onBeforeUnmount(() => {
   align-items: center;
   gap: 6px;
   flex-shrink: 0;
+  min-width: max-content;
   box-sizing: border-box;
   padding: 0 8px 0 10px;
   transition: padding-left 0.16s ease;

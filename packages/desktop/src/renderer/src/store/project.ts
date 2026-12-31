@@ -590,6 +590,8 @@ export const useProjectStore = defineStore('project', () => {
   const projectTree = ref<ProjectTree | null>(null)
   const pendingTreeEvents = ref<PendingEvent[]>([])
   const isWorkspaceScanning = ref<boolean>(false)
+  const revealRequest = ref<{ pathname: string; nonce: number } | null>(null)
+  let revealNonce = 0
   const selectedNotePath = ref<string | null>(null)
   const moveDialogVisible = ref(false)
   const moveDialogSourcePath = ref<string | null>(null)
@@ -1195,6 +1197,47 @@ export const useProjectStore = defineStore('project', () => {
     selectedNotePath.value = pathname
   }
 
+  function REVEAL_FILE_IN_TREE(filePath: string | null | undefined): boolean {
+    if (!projectTree.value || !filePath) return false
+    const normalizedFile = normalizeProjectRoot(filePath)
+    const rootPath = normalizeProjectRoot(projectTree.value.pathname)
+    if (!isSameOrDescendantPath(normalizedFile, rootPath)) return false
+
+    let foundNode: ProjectTree | ProjectTree['files'][number] | null = null
+    const expandAncestors = (node: ProjectTree): boolean => {
+      const matchedFile = node.files.find((file) => isProjectPathMatch(file.pathname, normalizedFile))
+      if (matchedFile) {
+        if (node.isCollapsed) node.isCollapsed = false
+        foundNode = matchedFile
+        return true
+      }
+      for (const folder of node.folders) {
+        const child = folder as ProjectTree
+        if (isProjectPathMatch(child.pathname, normalizedFile)) {
+          if (node.isCollapsed) node.isCollapsed = false
+          foundNode = child
+          return true
+        }
+        if (expandAncestors(child)) {
+          if (node.isCollapsed) node.isCollapsed = false
+          return true
+        }
+      }
+      return false
+    }
+
+    expandAncestors(projectTree.value)
+    const parentDir = window.path?.dirname ? window.path.dirname(normalizedFile) : ''
+    if (parentDir && isSameOrDescendantPath(parentDir, rootPath)) {
+      selectedNotePath.value = parentDir
+    }
+    if (foundNode) {
+      activeItem.value = foundNode
+    }
+    revealRequest.value = { pathname: normalizedFile, nonce: ++revealNonce }
+    return true
+  }
+
   function CHANGE_CLIPBOARD(data: ClipboardEntry | null): void {
     clipboard.value = data
   }
@@ -1734,6 +1777,7 @@ export const useProjectStore = defineStore('project', () => {
     moveDialogSourceKind,
     pendingTreeEvents,
     isWorkspaceScanning,
+    revealRequest,
     OPEN_PROJECT,
     CREATE_BUFFERED_STATE,
     RESTORE_BUFFERED_STATE,
@@ -1741,6 +1785,7 @@ export const useProjectStore = defineStore('project', () => {
     LISTEN_FOR_UPDATE_PROJECT,
     CHANGE_ACTIVE_ITEM,
     SELECT_NOTE_PATH,
+    REVEAL_FILE_IN_TREE,
     CHANGE_CLIPBOARD,
     ASK_FOR_OPEN_PROJECT,
     LISTEN_FOR_SIDEBAR_CONTEXT_MENU,

@@ -2446,7 +2446,8 @@
     "sortDescending": "Décroissant",
     "frostedGlassEnabled": "Effet verre dépoli : Activé",
     "frostedGlassDisabled": "Effet verre dépoli : Désactivé",
-    "refreshWorkspace": "Actualiser les fichiers"
+    "refreshWorkspace": "Actualiser les fichiers",
+    "locateActiveFile": "Localiser le fichier actuel"
   },
   "statusBar": {
     "wordsReadTime": "{words} mots · ~{mins} min"

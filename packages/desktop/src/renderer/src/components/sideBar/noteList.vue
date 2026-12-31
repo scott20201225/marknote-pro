@@ -45,6 +45,7 @@
           class="note-list-item"
           :class="{ current: currentFile?.pathname === file.pathname }"
           :title="file.pathname"
+          :data-pathname="file.pathname"
           :draggable="renameCache !== file.pathname"
           @click="handleFileClick(file)"
           @contextmenu.prevent.stop="showFileContextMenu($event, file)"
@@ -482,6 +483,22 @@ onBeforeUnmount(() => {
 
 .note-list-item.current .note-list-name {
   color: var(--themeColor);
+}
+.note-list-item.is-located {
+  animation: note-list-locate-pulse 1.2s ease-out;
+}
+@keyframes note-list-locate-pulse {
+  0% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 55%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 26%, transparent);
+  }
+  70% {
+    box-shadow: 0 0 0 4px color-mix(in srgb, var(--themeColor) 0%, transparent);
+    background: color-mix(in srgb, var(--themeColor) 18%, transparent);
+  }
+  100% {
+    box-shadow: 0 0 0 0 color-mix(in srgb, var(--themeColor) 0%, transparent);
+  }
 }
 
 .note-list-main {

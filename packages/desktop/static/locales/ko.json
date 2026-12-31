@@ -2446,7 +2446,8 @@
     "sortDescending": "내림차순",
     "frostedGlassEnabled": "반투명 블러: 켜짐",
     "frostedGlassDisabled": "반투명 블러: 꺼짐",
-    "refreshWorkspace": "파일 새로 고침"
+    "refreshWorkspace": "파일 새로 고침",
+    "locateActiveFile": "현재 파일 위치 찾기"
   },
   "statusBar": {
     "wordsReadTime": "{words} 단어 · 약 {mins}분"
