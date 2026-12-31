@@ -57,18 +57,12 @@ extraResources:
     filter:
       - '**/*'
       - '!bin/**'
+      - '!icon.svg'
       - '!locales/**/!(*.min).json'
   - from: src/githubDesktop/out
     to: githubDesktop/out
     filter:
       - '**/*'
-      - '!**/*.map'
-      - '!**/*.map'
-      - '!**/*.map'
-      - '!**/*.map'
-      - '!**/*.map'
-      - '!**/*.map'
-      - '!**/*.map'
       - '!**/*.map'
   - from: src/githubDesktop/upstream/vendor/desktop-trampoline/build/Release
     to: githubDesktop/out/desktop-trampoline
@@ -89,6 +83,10 @@ extraResources:
       - '**/*'
       - '!js/diagramly/**'
       - '!js/grapheditor/**'
+      - '!js/integrate.min.js'
+      - '!js/viewer.min.js'
+      - '!js/viewer-static.min.js'
+      - '!stencils/**/*.xml'
       - '!**/*.map'
   - from: src/mindMapWebApp/mind-map
     to: mindmap
