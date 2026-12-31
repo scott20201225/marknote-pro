@@ -327,11 +327,6 @@
     "type": "string",
     "default": ""
   },
-  "frostedGlass": {
-    "description": "Theme--Enable frosted glass background across the application.",
-    "type": "boolean",
-    "default": false
-  },
   "spellcheckerEnabled": {
     "description": "Spelling--Whether spell checking is enabled.",
     "type": "boolean",

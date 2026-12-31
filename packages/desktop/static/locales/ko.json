@@ -803,8 +803,7 @@
       "importCustomThemes": "사용자 정의 테마 가져오기",
       "importTheme": "테마 가져오기",
       "openFolder": "폴더 열기",
-      "openThemesFolder": "테마 폴더 열기",
-      "frostedGlass": "반투명 블러 효과 사용"
+      "openThemesFolder": "테마 폴더 열기"
     },
     "keybindings": {
       "title": "키 바인딩",
@@ -2444,8 +2443,6 @@
     "sortFiles": "파일 정렬",
     "sortAscending": "오름차순",
     "sortDescending": "내림차순",
-    "frostedGlassEnabled": "반투명 블러: 켜짐",
-    "frostedGlassDisabled": "반투명 블러: 꺼짐",
     "refreshWorkspace": "파일 새로 고침",
     "locateActiveFile": "현재 파일 위치 찾기"
   },

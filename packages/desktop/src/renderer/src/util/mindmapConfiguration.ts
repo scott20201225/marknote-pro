@@ -49,7 +49,7 @@ export const getMindMapConfiguration = (): MindMapConfiguration => {
     backgroundColor: themeInfo.backgroundColor,
     themeConfig: themeInfo.themeConfig,
     colors: readThemeColors(),
-    frostedGlass: preferencesStore.frostedGlass === true
+    frostedGlass: false
   }
 }
 

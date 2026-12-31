@@ -803,8 +803,7 @@
       "importCustomThemes": "Importar temas personalizados",
       "importTheme": "Importar Tema",
       "openFolder": "Abrir Pasta",
-      "openThemesFolder": "Abrir pasta de temas",
-      "frostedGlass": "Ativar vidro fosco"
+      "openThemesFolder": "Abrir pasta de temas"
     },
     "keybindings": {
       "title": "Atalhos de Teclado",
@@ -2444,8 +2443,6 @@
     "sortFiles": "Ordenar arquivos",
     "sortAscending": "Crescente",
     "sortDescending": "Decrescente",
-    "frostedGlassEnabled": "Vidro fosco: Ativado",
-    "frostedGlassDisabled": "Vidro fosco: Desativado",
     "refreshWorkspace": "Atualizar arquivos",
     "locateActiveFile": "Localizar arquivo atual"
   },

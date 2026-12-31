@@ -803,8 +803,7 @@
       "importCustomThemes": "Importer des thèmes personnalisés",
       "importTheme": "Importer un thème",
       "openFolder": "Ouvrir le dossier",
-      "openThemesFolder": "Ouvrir le dossier des thèmes",
-      "frostedGlass": "Activer l'effet verre dépoli"
+      "openThemesFolder": "Ouvrir le dossier des thèmes"
     },
     "keybindings": {
       "title": "Raccourcis clavier",
@@ -2444,8 +2443,6 @@
     "sortFiles": "Trier les fichiers",
     "sortAscending": "Croissant",
     "sortDescending": "Décroissant",
-    "frostedGlassEnabled": "Effet verre dépoli : Activé",
-    "frostedGlassDisabled": "Effet verre dépoli : Désactivé",
     "refreshWorkspace": "Actualiser les fichiers",
     "locateActiveFile": "Localiser le fichier actuel"
   },

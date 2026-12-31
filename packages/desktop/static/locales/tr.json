@@ -803,8 +803,7 @@
       "importCustomThemes": "Özel temaları içe aktar",
       "importTheme": "Temayı İçe Aktar",
       "openFolder": "Klasör Aç",
-      "openThemesFolder": "Temalar klasörünü aç",
-      "frostedGlass": "Buzlu cam efektini etkinleştir"
+      "openThemesFolder": "Temalar klasörünü aç"
     },
     "keybindings": {
       "title": "Kısayol Tuşları",
@@ -2444,8 +2443,6 @@
     "sortFiles": "Dosyaları Sırala",
     "sortAscending": "Artan",
     "sortDescending": "Azalan",
-    "frostedGlassEnabled": "Buzlu Cam: Açık",
-    "frostedGlassDisabled": "Buzlu Cam: Kapalı",
     "refreshWorkspace": "Dosyaları Yenile",
     "locateActiveFile": "Geçerli Dosyayı Bul"
   },

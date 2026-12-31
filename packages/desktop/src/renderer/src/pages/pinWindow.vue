@@ -4,7 +4,7 @@
       'pin-window-container',
       isDarkTheme ? 'theme-dark' : 'theme-light',
       isOsx ? 'platform-mac' : 'platform-other',
-      { 'is-opaque': !isFrosted, 'is-hovered': isHovered, 'is-editing': isEditing }
+      { 'is-opaque': true, 'is-hovered': isHovered, 'is-editing': isEditing }
     ]"
     :style="{ opacity: windowOpacity }"
     @mousedown="onMouseDown"
@@ -206,7 +206,6 @@ import { isDarkThemeId } from '../../../common/theme'
 import { isOsx as isMacPlatform } from '@/util'
 
 const isDarkTheme = ref(false)
-const isFrosted = ref(false)
 const currentLang = ref('zh-CN')
 const pinModZ = isMacPlatform ? '⌘Z' : 'Ctrl+Z'
 const pinModS = isMacPlatform ? '⌘S' : 'Ctrl+S'
@@ -2404,11 +2403,6 @@ onMounted(async () => {
         }
         if (prefs.language) {
           currentLang.value = prefs.language
-        }
-        if (typeof prefs.frostedGlass === 'boolean') {
-          isFrosted.value = isOsx && prefs.frostedGlass
-        } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-          isFrosted.value = isOsx && prefs.editorFrostedGlass
         }
       }
     })

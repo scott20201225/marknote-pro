@@ -803,8 +803,7 @@
       "importCustomThemes": "カスタムテーマをインポート",
       "importTheme": "テーマをインポート",
       "openFolder": "フォルダを開く",
-      "openThemesFolder": "テーマフォルダを開く",
-      "frostedGlass": "すりガラス効果を有効にする"
+      "openThemesFolder": "テーマフォルダを開く"
     },
     "keybindings": {
       "title": "キーバインド",
@@ -2444,8 +2443,6 @@
     "sortFiles": "ファイル並び替え",
     "sortAscending": "昇順",
     "sortDescending": "降順",
-    "frostedGlassEnabled": "すりガラス：オン",
-    "frostedGlassDisabled": "すりガラス：オフ",
     "refreshWorkspace": "ファイルを更新",
     "locateActiveFile": "現在のファイルを特定"
   },

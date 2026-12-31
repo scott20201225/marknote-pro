@@ -1,5 +1,5 @@
 <template>
-  <div :class="['clipboard-modal-container', isDarkTheme ? 'theme-dark' : 'theme-light', { 'is-opaque': !isFrosted }]">
+  <div :class="['clipboard-modal-container', isDarkTheme ? 'theme-dark' : 'theme-light', 'is-opaque']">
     <!-- Header Search Bar -->
     <div class="search-header">
       <div class="search-icon">
@@ -697,7 +697,6 @@ const detectLanguage = (): void => {
 // Theme Support (Light / Dark)
 // =============================================================
 const isDarkTheme = ref(false)
-const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -1051,7 +1050,6 @@ onMounted(() => {
       if (prefs.language) {
         currentLang.value = prefs.language
       }
-      isFrosted.value = false
     }
   })
 
@@ -1075,7 +1073,6 @@ onMounted(() => {
       if (payload.lang) {
         currentLang.value = payload.lang
       }
-      isFrosted.value = false
     }
     showRiskConfirm.value = false
     searchQuery.value = ''

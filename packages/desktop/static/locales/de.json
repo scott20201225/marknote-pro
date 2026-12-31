@@ -803,8 +803,7 @@
       "importCustomThemes": "Benutzerdefinierte Designs importieren",
       "importTheme": "Design importieren",
       "openFolder": "Ordner öffnen",
-      "openThemesFolder": "Design-Ordner öffnen",
-      "frostedGlass": "Milchglas-Effekt aktivieren"
+      "openThemesFolder": "Design-Ordner öffnen"
     },
     "keybindings": {
       "title": "Tastenkürzel",
@@ -2445,8 +2444,6 @@
     "sortFiles": "Dateien sortieren",
     "sortAscending": "Aufsteigend",
     "sortDescending": "Absteigend",
-    "frostedGlassEnabled": "Milchglas: Ein",
-    "frostedGlassDisabled": "Milchglas: Aus",
     "refreshWorkspace": "Dateien aktualisieren",
     "locateActiveFile": "Aktuelle Datei anzeigen"
   },

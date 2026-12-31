@@ -1,7 +1,7 @@
 <template>
   <div
     ref="containerRef"
-    :class="['capture-fullscreen-container', isDarkTheme ? 'theme-dark' : 'theme-light', { 'is-opaque': !isFrosted }]"
+    :class="['capture-fullscreen-container', isDarkTheme ? 'theme-dark' : 'theme-light', 'is-opaque']"
     :style="{ cursor: currentCursor }"
     @mousedown="onMouseDown"
     @mousemove="onMouseMove"
@@ -1201,7 +1201,6 @@ const toolbarRef = ref<HTMLDivElement | null>(null)
 
 // Theme adaptation for MarkNotePro
 const isDarkTheme = ref(false)
-const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -3627,11 +3626,6 @@ onMounted(async () => {
         }
         if (prefs.language) {
           currentLang.value = prefs.language
-        }
-        if (typeof prefs.frostedGlass === 'boolean') {
-          isFrosted.value = isOsx && prefs.frostedGlass
-        } else if (typeof prefs.editorFrostedGlass === 'boolean') {
-          isFrosted.value = isOsx && prefs.editorFrostedGlass
         }
       }
     })

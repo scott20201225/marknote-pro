@@ -218,27 +218,6 @@
           </button>
         </el-tooltip>
 
-        <el-tooltip
-          v-if="showFrostedGlassControl"
-          :content="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
-          placement="bottom"
-          :open-delay="400"
-        >
-          <button
-            type="button"
-            class="titlebar-quick-button titlebar-left-button"
-            :class="{ 'is-active': frostedGlass }"
-            :aria-label="frostedGlass ? t('titleBar.frostedGlassEnabled') : t('titleBar.frostedGlassDisabled')"
-            :aria-pressed="frostedGlass"
-            @click.stop="toggleFrostedGlass"
-          >
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <rect x="4" y="4" width="16" height="16" rx="4" />
-              <line x1="9" y1="9" x2="14" y2="9" opacity="0.7" />
-              <line x1="9" y1="14" x2="15" y2="14" opacity="0.45" />
-            </svg>
-          </button>
-        </el-tooltip>
       </div>
     </div>
 
@@ -377,7 +356,6 @@ const projectStore = useProjectStore()
 const { t } = useI18n()
 
 const isOsx = isOsxPlatform
-const showFrostedGlassControl = false
 const windowIconMinimize = minimizePath
 const windowIconRestore = restorePath
 const windowIconMaximize = maximizePath
@@ -396,7 +374,7 @@ onMounted(async () => {
   } catch {}
 })
 
-const { titleBarStyle, sourceCode, frostedGlass, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
+const { titleBarStyle, sourceCode, fileSortBy, fileSortOrder } = storeToRefs(preferencesStore)
 const { effectiveSideBarWidth, showDocumentToc } = storeToRefs(layoutStore)
 const { currentFile, tabs } = storeToRefs(editorStore)
 const { projectTree } = storeToRefs(projectStore)
@@ -522,13 +500,6 @@ const setFileSortOrder = (value: 'asc' | 'desc') => {
   })
 }
 
-const toggleFrostedGlass = () => {
-  if (!showFrostedGlassControl) return
-  preferencesStore.SET_SINGLE_PREFERENCE({
-    type: 'frostedGlass',
-    value: !frostedGlass.value
-  })
-}
 
 watch(
   () => props.filename,

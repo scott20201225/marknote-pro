@@ -26,12 +26,6 @@
       :on-change="(value) => onSelectChange('followSystemTheme', value)"
     />
 
-    <Bool
-      v-if="showFrostedGlassControl"
-      :description="t('preferences.theme.frostedGlass')"
-      :bool="frostedGlass"
-      :on-change="(value) => onSelectChange('frostedGlass', value)"
-    />
 
     <compound v-if="followSystemTheme">
       <template #head>
@@ -116,10 +110,9 @@ interface ThemePreview {
 const themes = ref<ThemePreview[]>([])
 
 const { t } = useI18n()
-const showFrostedGlassControl = false
 const preferenceStore = usePreferencesStore()
 
-const { followSystemTheme, lightModeTheme, darkModeTheme, theme, customCss, frostedGlass } =
+const { followSystemTheme, lightModeTheme, darkModeTheme, theme, customCss } =
   storeToRefs(preferenceStore)
 
 // Generate dropdown options from configThemes

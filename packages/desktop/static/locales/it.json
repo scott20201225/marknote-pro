@@ -803,8 +803,7 @@
       "importCustomThemes": "Importa temi personalizzati",
       "importTheme": "Importa tema",
       "openFolder": "Apri cartella",
-      "openThemesFolder": "Apri cartella temi",
-      "frostedGlass": "Abilita effetto vetro satinato"
+      "openThemesFolder": "Apri cartella temi"
     },
     "keybindings": {
       "title": "Keybindings",
@@ -2444,8 +2443,6 @@
     "sortFiles": "Ordina file",
     "sortAscending": "Crescente",
     "sortDescending": "Decrescente",
-    "frostedGlassEnabled": "Vetro satinato: Attivo",
-    "frostedGlassDisabled": "Vetro satinato: Disattivo",
     "refreshWorkspace": "Aggiorna file",
     "locateActiveFile": "Individua file corrente"
   },

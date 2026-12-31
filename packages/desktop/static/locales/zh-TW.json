@@ -835,8 +835,7 @@
       "importCustomThemes": "匯入自訂主題",
       "importTheme": "匯入主題",
       "openFolder": "開啟資料夾",
-      "openThemesFolder": "開啟主題資料夾",
-      "frostedGlass": "開啟毛玻璃效果"
+      "openThemesFolder": "開啟主題資料夾"
     },
     "keybindings": {
       "title": "按鍵綁定",
@@ -2481,8 +2480,6 @@
     "sortFiles": "檔案排序",
     "sortAscending": "升冪",
     "sortDescending": "降冪",
-    "frostedGlassEnabled": "毛玻璃：已開啟",
-    "frostedGlassDisabled": "毛玻璃：已關閉",
     "refreshWorkspace": "重新整理檔案列表",
     "locateActiveFile": "定位目前檔案"
   },

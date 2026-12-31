@@ -1,7 +1,7 @@
 <template>
   <div
     class="pin-toolbar-window-container"
-    :class="[isDarkTheme ? 'theme-dark' : 'theme-light', 'placement-' + placement, { 'is-opaque': !isFrosted }]"
+    :class="[isDarkTheme ? 'theme-dark' : 'theme-light', 'placement-' + placement, 'is-opaque']"
   >
     <div class="pin-edit-floating-palette" @mousedown.stop="focusToolbar" @click.stop>
       <!-- Row 1: Primary Tools (Order and Icons 100% identical to Screen Capture) -->
@@ -537,7 +537,6 @@ const placement = ref<'top' | 'bottom'>(
 )
 
 const isDarkTheme = ref(false)
-const isFrosted = ref(false)
 
 const detectTheme = (): void => {
   const urlTheme = new URLSearchParams(window.location.search).get('theme')
@@ -828,11 +827,6 @@ onMounted(() => {
     window.electron.ipcRenderer.on('mt::user-preference', (_e, prefs: any) => {
       if (prefs?.theme) {
         isDarkTheme.value = isDarkThemeId(prefs.theme)
-      }
-      if (typeof prefs?.frostedGlass === 'boolean') {
-        isFrosted.value = isOsx && prefs.frostedGlass
-      } else if (typeof prefs?.editorFrostedGlass === 'boolean') {
-        isFrosted.value = isOsx && prefs.editorFrostedGlass
       }
     })
   } catch {}

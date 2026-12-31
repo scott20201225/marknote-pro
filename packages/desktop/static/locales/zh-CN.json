@@ -1074,8 +1074,7 @@
       "importCustomThemes": "导入自定义主题",
       "importTheme": "导入主题",
       "openFolder": "打开文件夹",
-      "openThemesFolder": "打开主题文件夹",
-      "frostedGlass": "开启毛玻璃效果"
+      "openThemesFolder": "打开主题文件夹"
     },
     "keybindings": {
       "title": "快捷键",
@@ -2682,8 +2681,6 @@
     "sortFiles": "文件排序",
     "sortAscending": "升序",
     "sortDescending": "降序",
-    "frostedGlassEnabled": "毛玻璃：已开启",
-    "frostedGlassDisabled": "毛玻璃：已关闭",
     "refreshWorkspace": "刷新文件列表",
     "locateActiveFile": "定位当前文件"
   },

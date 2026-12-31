@@ -80,14 +80,6 @@ const searchQuery = ref('')
 
 function syncWebglRenderer(): void {
   if (!term) return
-  const frosted = preferencesStore.frostedGlass === true
-  if (frosted) {
-    if (webglAddon) {
-      webglAddon.dispose()
-      webglAddon = null
-    }
-    return
-  }
   if (!webglAddon) {
     try {
       const addon = new WebglAddon()
@@ -103,9 +95,9 @@ function syncWebglRenderer(): void {
   }
 }
 
-function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme>, frosted: boolean) {
+function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme>) {
   return {
-    background: frosted ? 'rgba(0, 0, 0, 0)' : themeColors.background,
+    background: themeColors.background,
     foreground: themeColors.foreground,
     cursor: themeColors.cursor || themeColors.foreground,
     cursorAccent: themeColors.cursorAccent || themeColors.background,
@@ -132,7 +124,6 @@ function buildXtermTheme(themeColors: ReturnType<typeof getAdaptiveTerminalTheme
 
 function applyTheme(): void {
   const appTheme = preferencesStore.theme || 'light'
-  const frosted = preferencesStore.frostedGlass === true
   const themeColors = getAdaptiveTerminalTheme(appTheme)
 
   syncWebglRenderer()
@@ -142,10 +133,10 @@ function applyTheme(): void {
   }
 
   if (term) {
-    term.options.theme = buildXtermTheme(themeColors, frosted)
+    term.options.theme = buildXtermTheme(themeColors)
     const vp = term.element?.querySelector('.xterm-viewport') as HTMLElement | null
     if (vp) {
-      vp.style.backgroundColor = frosted ? 'transparent' : themeColors.background
+      vp.style.backgroundColor = themeColors.background
     }
   }
 }
@@ -181,7 +172,6 @@ function fitAndSyncSize(forceResize = false): void {
 function initTerminal(): void {
   if (!xtermRef.value) return
 
-  const initialFrosted = preferencesStore.frostedGlass === true
   const initialTheme = getAdaptiveTerminalTheme(preferencesStore.theme || 'light')
   if (containerRef.value) {
     containerRef.value.style.backgroundColor = 'transparent'
@@ -198,7 +188,7 @@ function initTerminal(): void {
     // translating bare LF (\n) into CRLF breaks readline/TUI line-wrap & cursor movement.
     convertEol: props.session.type === 'serial' || props.session.type === 'rawSocket',
     cursorStyle: 'block',
-    theme: buildXtermTheme(initialTheme, initialFrosted)
+    theme: buildXtermTheme(initialTheme)
   })
 
   fitAddon = new FitAddon()
@@ -419,9 +409,9 @@ watch(
   }
 )
 
-// Watch app theme and frosted glass changes
+// Watch app theme changes
 watch(
-  () => [preferencesStore.theme, preferencesStore.frostedGlass],
+  () => preferencesStore.theme,
   () => {
     applyTheme()
   }
